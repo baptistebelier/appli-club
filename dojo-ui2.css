@@ -74,6 +74,8 @@
 :root[data-ui="2"] .u2hs.ok .u2hd { background: var(--c-lime); color: var(--c-dark); }
 :root[data-ui="2"] .u2hs.ex .u2hd { background: var(--c-orange); color: var(--c-dark); }
 :root[data-ui="2"] .u2hs.ab .u2hd { background: var(--c-pink); color: var(--c-dark); }
+:root[data-ui="2"] .u2gb-seances .u2hs.ok .u2hd { background: var(--c-surface-2); color: var(--c-text); }
+:root[data-ui="2"] .u2gb-seances .u2hs.next .u2hd { background: var(--c-lime); color: var(--c-dark); }
 :root[data-ui="2"] .u2hb { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: center; gap: 2px; padding: 8px 0; }
 :root[data-ui="2"] .u2ht { flex: none; display: flex; align-items: center; padding-right: 10px; }
 
@@ -277,3 +279,10 @@
 :root #main .tile:not(.on), :root .sheet .tile:not(.on) { background: transparent !important; color: var(--c-kick, var(--c-lime)) !important; box-shadow: none !important; }
 :root #main .colist .tag.ac { background: var(--c-surface-sub, var(--c-surface-2)) !important; color: var(--c-text) !important; }
 :root #main .tile:not(.on) svg, :root .sheet .tile:not(.on) svg { color: inherit !important; stroke: currentColor; }
+
+/* Listes et favoris. */
+.co-list-tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.co-groupe-ligne { width: 100%; flex-direction: row; align-items: center; text-align: left; color: inherit; cursor: pointer; font: inherit; }
+.co-groupe-ligne .grow { min-width: 0; }
+.cofr:has(.costar) { padding: 0 8px; min-width: 0; }
+.cofr .costar { margin: 0; }
