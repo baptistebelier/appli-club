@@ -293,3 +293,139 @@
 .co-groupe-ligne .grow { min-width: 0; }
 .cofr:has(.costar) { padding: 0 8px; min-width: 0; }
 .cofr .costar { margin: 0; }
+/* affiche d'une publication (tournoi /Pista, événement) : hauteur de son contenu, comme dans /Buvette (Baptiste, 30/11/2026) ;
+   avec une photo de couverture, une hauteur modérée pour la laisser voir, sans obliger à faire défiler pour les détails */
+.poster { aspect-ratio: auto; min-height: 0; padding: 18px; }
+.poster.photo { min-height: 200px; max-height: 280px; }
+/* liste des élèves (abonnés) : la jauge du mois est une petite barre sur la même ligne que « 3/4 ce mois-ci »,
+   au lieu d'un trait vertical sur sa propre ligne (la jauge était un élément en ligne, sans largeur) — 30/11/2026 */
+.coabm { display: flex; align-items: center; gap: 8px; margin: 4px 0 0; }
+.coabm .cobarre { display: block; flex: none; width: 96px; max-width: 96px; height: 8px; margin: 0; padding: 0; border: var(--bw, 2px) solid var(--c-ink); background: var(--c-surface-2); box-sizing: content-box; }
+.coabm .cobarre i { display: block; height: 100%; }
+/* ---------- Tableau façon Trello (coach/11-tableau.js, 30/11/2026) : colonnes côte à côte qui défilent sur le côté ;
+   chaque colonne est une boîte, chaque carte une sous-boîte (trait noir, autre fond, sans ombre) ---------- */
+#main > .card.tbpage { padding: 20px !important; margin: 0 16px 40px !important; }
+.tbbarre { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-bottom: 8px; }
+.tbseg { display: inline-flex; border: var(--bw, 2px) solid var(--c-ink); box-shadow: var(--sh-sm, 2px 2px 0 #000); }
+.tbseg button { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 14px; background: var(--c-surface); color: var(--c-text); border: 0; border-left: var(--bw, 2px) solid var(--c-ink); font: 700 14px/1 var(--f-sub, inherit); cursor: pointer; }
+.tbseg button:first-child { border-left: 0; }
+.tbseg button svg { width: 16px; height: 16px; }
+.tbseg button[aria-pressed="true"] { background: var(--c-lime, #E0F50A); color: var(--c-dark, #1A0509); }
+.tbaide { margin: 0 0 16px; }
+.tbcols { display: flex; gap: 16px; align-items: flex-start; overflow-x: auto; padding: 0 0 12px; scroll-snap-type: x proximity; }
+.tbcol { flex: none; width: 300px; display: flex; flex-direction: column; background: var(--c-surface-2); border: var(--bw, 2px) solid var(--c-ink); box-shadow: none; scroll-snap-align: start; max-height: calc(100vh - 260px); max-height: calc(100dvh - 260px); }
+.tbcolh { display: flex; align-items: center; gap: 8px; padding: 12px 12px 8px 16px; }
+.tbcolh b { flex: 1; min-width: 0; font: 700 16px/1.2 var(--f-sub, inherit); text-transform: uppercase; letter-spacing: .04em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tbn { padding: 1px 7px; border: var(--bw, 2px) solid var(--c-ink); background: var(--c-surface); font-size: 12px; font-weight: 700; }
+.tbliste { flex: 1; min-height: 56px; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; padding: 4px 12px 8px; transition: background-color .15s; }
+.tbliste.survol { background: color-mix(in srgb, var(--c-lime, #E0F50A) 12%, transparent); }
+.tbvide { margin: 8px 0; text-align: center; }
+.tbcarte { position: relative; display: flex; flex-direction: column; gap: 8px; padding: 10px 12px 10px 14px; background: var(--c-surface); border: var(--bw, 2px) solid var(--c-ink); cursor: grab; text-align: left; }
+.tbcarte:hover { outline: var(--bw, 2px) solid var(--c-lime, #E0F50A); outline-offset: -4px; }
+.tbcarte.glisse { opacity: .45; }
+.tbcarte::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 5px; background: transparent; }
+.tbcarte.c-rose::before, .tbcoul.c-rose span::before { background: #FF3D6B; }
+.tbcarte.c-citron::before, .tbcoul.c-citron span::before { background: #E0F50A; }
+.tbcarte.c-bleu::before, .tbcoul.c-bleu span::before { background: #2467D6; }
+.tbcarte.c-vert::before, .tbcoul.c-vert span::before { background: #9BD43C; }
+.tbcarte.c-orange::before, .tbcoul.c-orange span::before { background: #FF8A1F; }
+.tbtitre { font: 700 15px/1.3 var(--f-body, inherit); overflow-wrap: anywhere; }
+.tbinfos { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; font-size: 12px; color: var(--c-muted); }
+.tbi { display: inline-flex; align-items: center; gap: 4px; }
+.tbi svg { width: 14px; height: 14px; }
+.tbi.retard { color: var(--c-pink, #FF3D6B); font-weight: 700; }
+.tbi.bientot { color: var(--c-text); font-weight: 700; }
+.tbqui { margin-left: auto; }
+.tbqui .av { width: 24px; height: 24px; font-size: 11px; }
+.tbadd { display: flex; gap: 6px; padding: 8px 12px 12px; }
+.tbadd input { flex: 1; min-width: 0; min-height: 38px; }
+.tbform { display: flex; flex-direction: column; gap: 10px; }
+.tbform2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.tbform2 > span { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.tbcouls { display: flex; flex-wrap: wrap; gap: 6px; }
+.tbcoul { position: relative; }
+.tbcoul input { position: absolute; opacity: 0; pointer-events: none; }
+.tbcoul span { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 10px; border: var(--bw, 2px) solid var(--c-ink); background: var(--c-surface-2); font-size: 13px; cursor: pointer; }
+.tbcoul span::before { content: ''; width: 12px; height: 12px; border: 1px solid var(--c-ink); background: transparent; }
+.tbcoul:not(.tbcoule) input:checked + span { background: var(--c-lime, #E0F50A); color: var(--c-dark, #1A0509); }
+.tbcoul input:focus-visible + span { outline: 2px solid var(--c-lime, #E0F50A); outline-offset: 2px; }
+@media (max-width: 1023px) {
+  #main > .card.tbpage { padding: 16px !important; margin: 0 12px 32px !important; }
+  .tbcol { width: min(86vw, 320px); max-height: none; }
+  .tbliste { overflow: visible; }
+}
+@media (max-width: 480px) {
+  .tbbarre .tbseg button { padding: 0 10px; }
+  .tbform2 { grid-template-columns: 1fr; }
+}
+/* ---------- Fiche élève > Séances (30/11/2026) ----------
+   étiquette (Présent, Excusé…) juste à droite du titre, plus au bord droit (la corbeille ne la recouvre plus) */
+:root[data-ui="2"] .u2htl { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 10px; min-width: 0; }
+:root[data-ui="2"] .u2htl > .nm { min-width: 0; }
+:root[data-ui="2"] .u2htl > .u2ht { padding-right: 0; }
+:root[data-ui="2"] .u2hb { padding-right: 12px; }
+/* À venir / Faites : une colonne à la fois au téléphone et sur iPad en portrait */
+.u2ses2[data-f="avenir"] .u2sesfa, .u2ses2[data-f="faites"] .u2sesav { display: none; }
+/* ordinateur et iPad en paysage : les deux colonnes côte à côte, les boutons deviennent leurs titres (non cliquables) */
+@media (min-width: 1024px) and (orientation: landscape) {
+  .u2ses2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px 16px; align-items: start; }
+  .u2ses2 > .u2sesf { display: contents; }
+  .u2ses2 > .u2sesf .chip, .u2ses2 > .u2sesf .chip[aria-pressed="true"] { pointer-events: none; justify-self: start; background: var(--c-surface-2); color: var(--c-text); box-shadow: none; }
+  .u2ses2 > .u2sesf .chip:first-child { grid-column: 1; grid-row: 1; }
+  .u2ses2 > .u2sesf .chip:last-child { grid-column: 2; grid-row: 1; }
+  .u2ses2 .u2sesav, .u2ses2 .u2sesfa { display: block !important; grid-row: 2; min-width: 0; }
+  .u2ses2 .u2sesav { grid-column: 1; }
+  .u2ses2 .u2sesfa { grid-column: 2; }
+  .u2ses2 .u2sesfa .cotiles { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+}
+/* corbeille au survol (souris) : elle glisse depuis l'intérieur de la carte */
+@media (hover: hover) and (pointer: fine) {
+  :root[data-ui="2"] .u2swd { transform: translateX(24px); transition: opacity .18s ease, transform .22s cubic-bezier(.2, .9, .3, 1.2); }
+  :root[data-ui="2"] .u2sw:hover .u2swd, :root[data-ui="2"] .u2sw:focus-within .u2swd { transform: translateX(0); }
+}
+/* sous-menu vertical (ordinateur, iPad en paysage) : collé en haut de l'écran, seulement un trait à droite ; il prenait le cadre
+   d'une boîte (trait en haut, à gauche, en bas et ombre), d'où un liseré sombre tout en haut, signalé par Baptiste le 30/11/2026 */
+@media (min-width: 1024px) {
+  /* au-dessus de la bande .phone::before (10 px couleur du fond, z-index 7) qui rognait le haut du sous-menu */
+  #subnav > .seg, #main > .seg.seg-in { z-index: 8 !important; border-top: 0 !important; border-left: 0 !important; border-bottom: 0 !important; box-shadow: none !important; }
+}
+/* iPad avec souris ou pavé tactile : la carte survolée se décale et la corbeille apparaît (coach/8-ui2.js, classe « souris ») */
+:root[data-ui="2"] .u2sw.souris > .u2hs { transform: translateX(-88px); }
+
+/* ---------- Tableau (30/11, suite) : description, étiquettes, sport, glisser au doigt ---------- */
+.tbcarte { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; transition: transform .15s ease, box-shadow .15s ease; }
+.tbcarte.appui { transform: scale(.98); }
+.tbcarte.glisse { display: none; }
+.tbcopie { position: fixed; left: 0; top: 0; z-index: 9999; pointer-events: none; margin: 0; box-shadow: 6px 8px 0 var(--c-ink); opacity: .96; cursor: grabbing; }
+html.tbglisse, html.tbglisse * { cursor: grabbing !important; }
+.tbplace { border: var(--bw, 2px) dashed var(--c-ink); background: var(--c-lime, #E0F50A); opacity: .35; flex: none; }
+.tbliste.survol { outline: 0; }
+.tbdesc { margin: 0; font-size: 13px; line-height: 1.4; color: var(--c-text); white-space: pre-line; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
+.tbinfos .tag { margin: 0; }
+.tbetqs { display: flex; flex-wrap: wrap; gap: 4px; }
+.tbetq { display: inline-flex; align-items: center; min-height: 20px; padding: 1px 8px; border: 1px solid var(--c-ink); font: 700 11px/1.2 var(--f-body, inherit); letter-spacing: .02em; color: #fff; background: #8A8A8A; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tbetq.e-rose { background: #FF3D6B; }
+.tbetq.e-orange { background: #FF8A1F; color: #1A0509; }
+.tbetq.e-citron { background: #E0F50A; color: #1A0509; }
+.tbetq.e-vert { background: #9BD43C; color: #1A0509; }
+.tbetq.e-bleu { background: #2467D6; }
+.tbetq.e-violet { background: #7C4DDB; }
+.tbetq.e-bordeaux { background: #6B0F2A; }
+.tbetq.e-gris { background: #6E6E6E; }
+.tbetqchoix { display: flex; flex-wrap: wrap; gap: 6px; }
+.tbetqc { position: relative; display: inline-flex; cursor: pointer; }
+.tbetqc input { position: absolute; opacity: 0; pointer-events: none; }
+.tbetqc .tbetq { min-height: 32px; padding: 0 12px; font-size: 13px; opacity: .45; }
+.tbetqc input:checked + .tbetq { opacity: 1; box-shadow: inset 0 0 0 2px var(--c-ink); }
+.tbetqc input:checked + .tbetq::before { content: ''; width: 6px; height: 10px; margin: -3px 8px 0 0; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg); }
+.tbetqc input:focus-visible + .tbetq { outline: 2px solid var(--c-lime, #E0F50A); outline-offset: 2px; }
+.tbgerer { align-self: flex-start; }
+.tbetqliste { display: flex; flex-direction: column; gap: 6px; }
+.tbetqligne { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 6px 12px; border: var(--bw, 2px) solid var(--c-ink); background: var(--c-surface-2); color: var(--c-text); text-align: left; cursor: pointer; }
+.tbetqligne .tbetq { font-size: 13px; min-height: 26px; }
+.tbetqligne > svg { width: 16px; height: 16px; margin-left: auto; }
+.tbcoule span.tbetq { min-height: 36px; padding: 0 12px; font-size: 13px; border-width: var(--bw, 2px); }
+.tbcoule span.tbetq::before { display: none; }
+.tbcoule input:checked + span.tbetq { box-shadow: inset 0 0 0 3px var(--c-ink); color: inherit; }
+.tbcoule input:checked + span.tbetq.e-rose, .tbcoule input:checked + span.tbetq.e-bleu, .tbcoule input:checked + span.tbetq.e-violet, .tbcoule input:checked + span.tbetq.e-bordeaux, .tbcoule input:checked + span.tbetq.e-gris { color: #fff; }
+.tbcoule input:checked + span.tbetq::after { content: ''; width: 6px; height: 10px; margin: -3px 0 0 8px; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg); }
