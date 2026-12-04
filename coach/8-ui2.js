@@ -547,7 +547,7 @@ if (UI2) {
       gs = coGroups('', true).filter(g => coClubOf(g) === id && coIsGrp(g) && !coOver(g));
     return (
       h.slice(0, i) +
-      `<div class="pad u2grp">${gs.length ? gs.map(coGrpCard).join('') : none('users', 'Aucun groupe', 'Un groupe rassemble des élèves qui jouent ensemble chaque semaine.')}<button class="btn ghost full" data-a="coNewGrp">${ic('plus')}Créer un groupe</button></div>`
+      `<div class="pad u2grp">${gs.length ? gs.map(coGrpCard).join('') : none('users', 'Aucun groupe', 'Un groupe rassemble des élèves qui jouent ensemble chaque semaine.')}<button class="btn ghost full" data-a="coNewGrp">${ic('plus')}Créer un groupe</button>${coFinis(id)}</div>`
     );
   };
 
@@ -985,7 +985,9 @@ if (UI2) {
       reste = E ? E.seances.filter(x => x.etat === 'next').length : 0,
       etat = E
         ? reste <= 1
-          ? '<span class="tag hot">À renouveler</span>'
+          ? REGLES.cycleOuvert(g)
+          ? '<span class="tag ac">Dates à poser</span>'
+          : '<span class="tag hot">À renouveler</span>'
           : reste <= 3
             ? '<span class="tag ac">Fin proche</span>'
             : '<span class="tag ok">En cours</span>'
@@ -1673,10 +1675,12 @@ if (UI2) {
       }
       st = null;
     });
-    // un toucher sur une carte ouverte la referme (il n'ouvre pas la séance) ; juste après un glissement, aucun clic ne passe
+    // un toucher sur une carte ouverte la referme (il n'ouvre pas la séance) ; juste après un glissement, aucun clic ne passe,
+    // sauf sur la corbeille qui vient d'apparaître : un doigt rapide (moins de 350 ms) perdait son appui
     document.addEventListener(
       'click',
       e => {
+        if (e.target.closest && e.target.closest('.u2swd')) return;
         const carte = e.target.closest && e.target.closest('.u2sw > .u2hs');
         if (Date.now() - vu < 350 || (carte && carte.parentNode.classList.contains('open'))) {
           e.preventDefault();

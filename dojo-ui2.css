@@ -431,3 +431,51 @@ html.tbglisse, html.tbglisse * { cursor: grabbing !important; }
 .tbcoule input:checked + span.tbetq { box-shadow: inset 0 0 0 3px var(--c-ink); color: inherit; }
 .tbcoule input:checked + span.tbetq.e-rose, .tbcoule input:checked + span.tbetq.e-bleu, .tbcoule input:checked + span.tbetq.e-violet, .tbcoule input:checked + span.tbetq.e-bordeaux, .tbcoule input:checked + span.tbetq.e-gris { color: #fff; }
 .tbcoule input:checked + span.tbetq::after { content: ''; width: 6px; height: 10px; margin: -3px 0 0 8px; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg); }
+
+/* Groupes terminés : repliés sous les groupes en cours */
+.cofinis { margin-top: 16px; }
+.cofinis > summary svg { flex: none; width: 20px; height: 20px; }
+.cofinis > summary { display: flex; align-items: center; gap: 10px; min-height: 44px; cursor: pointer; font-weight: 700; list-style: none; }
+.cofinis > summary::-webkit-details-marker { display: none; }
+
+/* abonnés : étiquette dans les séances du planning, segments de rattrapage dans la jauge du mois */
+.coabos { display: inline-block; padding: 0 5px; border: 1px solid #16171a; background: #16171a; color: #fff; font: 700 12px/16px var(--f-label, inherit); letter-spacing: 0.02em; vertical-align: baseline; overflow-wrap: normal; }
+.coabos.rat { margin-left: 3px; background: #fff; color: #16171a; }
+.cogb.cowb .coabos { padding: 0 3px; line-height: 14px; }
+.coabs i.rat { border-style: dashed; }
+.coabs i.rat.on { background: repeating-linear-gradient(45deg, var(--co-lime, #e0f50a) 0 5px, #16171a 5px 7px); }
+
+/* historique mois par mois d'un abonnement */
+.coabhist { margin-top: 12px; border-top: 1px solid color-mix(in srgb, currentColor 25%, transparent); }
+.coabhist > summary { display: flex; align-items: center; gap: 10px; min-height: 44px; cursor: pointer; font-weight: 700; list-style: none; }
+.coabhist > summary::-webkit-details-marker { display: none; }
+.coabhist ul { margin: 0; padding: 0; list-style: none; }
+.coabhist li { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-top: 1px solid color-mix(in srgb, currentColor 15%, transparent); }
+.coabhist li .grow > b { display: block; text-transform: capitalize; }
+.coabhh { flex: none; font-variant-numeric: tabular-nums; }
+
+/* planning : les élèves dans chaque boîte de séance */
+.cogb:not(.cocr) { display: flex; flex-direction: column; align-items: stretch; justify-content: flex-start; gap: 4px; }
+.cogt { flex: none; min-width: 0; line-height: 1.2; }
+.cowb .cogt { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+.cogel { display: flex; flex-direction: column; gap: 2px; min-width: 0; min-height: 0; overflow: hidden; pointer-events: none; }
+.cogel.large { flex-flow: row wrap; gap: 4px 14px; }
+.cogk { display: flex; align-items: center; gap: 5px; min-width: 0; height: 20px; font-size: 12px; font-weight: 600; text-decoration: none; }
+.cogk > .cogn { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cogel.large .cogk { font-size: 14px; max-width: 240px; }
+.cogk .av { flex: none; width: 18px !important; height: 18px !important; margin: 0; font-size: 9px !important; border-width: 1px !important; box-shadow: none !important; }
+:root .cogb .cogplus { display: inline; flex: none; font-weight: 800; }
+@media (max-width: 767px) {
+  /* téléphone, vue Semaine : sept colonnes étroites, l'avatar seul */
+  .cowb .cogel { flex-flow: row wrap; }
+  .cowb .cogn { display: none; }
+}
+
+/* jauge d'un cycle : une graduation par séance prévue ; vide (à poser), foncée (posée, à venir), citron (faite) */
+:root #main .cocycb { gap: 4px; }
+:root #main .cocycb i { height: 16px; min-height: 16px; border: 2px solid color-mix(in srgb, var(--c-text) 60%, transparent) !important; box-shadow: none !important; }
+:root #main .cocycl i { border: 2px solid color-mix(in srgb, var(--c-text) 60%, transparent) !important; box-shadow: none !important; }
+:root #main :is(.cocycb, .cocycl) i.pose { background: transparent !important; }
+:root #main :is(.cocycb, .cocycl) i.next { background: color-mix(in srgb, var(--c-lime, #e0f50a) 42%, #000) !important; }
+:root #main :is(.cocycb, .cocycl) i.done { background: var(--c-lime, #e0f50a) !important; border-color: #0b0b0b !important; }
+:root #main :is(.cocycb, .cocycl) i.vide { background: transparent !important; border-color: var(--hot, #ff3d6b) !important; }

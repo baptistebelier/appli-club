@@ -42,7 +42,9 @@ function coDates(g, from, to) {
 /* un groupe : des élèves qui jouent ensemble chaque semaine (avec sa discussion) ; une séance ponctuelle n'en est pas un */
 const coIsGrp = g => !g.once;
 // cycle terminé : sa dernière séance est passée, ou l'enseignant l'a terminé lui-même (fini)
-const coOver = g => !!g.to && (g.to < TODAY || !!g.fini);
+// — mais un cycle dont il reste des séances à poser n'est pas terminé tant que sa dernière date a moins de 3 mois
+const coInacheve = g => !!g.to && !g.fini && g.to >= isoIn(-92) && !!REGLES.cycleOuvert(g);
+const coOver = g => !!g.to && (!!g.fini || (g.to < TODAY && !coInacheve(g)));
 /* créneau d'un groupe : « mardi 18 h » chaque semaine, ou la date d'une séance ponctuelle */
 const coSlot = g =>
   g.once ? fmtD(g.once) + ' · ' + g.h : g.libre ? 'Sans créneau, dates une par une' : DAYS[g.day] + ' ' + g.h;
@@ -119,6 +121,17 @@ const coStack = (ks, n = 4) =>
         .map(k => coAv(k))
         .join('')}${ks.length > n ? `<span class="av sm">+${ks.length - n}</span>` : ''}</span>`
     : '';
+/* les élèves dans une boîte du planning : photo (ou initiales) et nom ; la boîte reste le seul bouton (l'avatar n'ouvre pas de
+   fiche). Autant d'élèves que la hauteur le permet, puis « +3 » ; large (vue Jour) : plusieurs par ligne */
+function coSesEleves(g, h, large) {
+  const l = coStu(g).slice().sort((a, b) => svName(a).localeCompare(svName(b), 'fr'));
+  if (!l.length) return '';
+  const lignes = Math.max(1, Math.floor((h - (large ? 34 : 44)) / 22)),
+    max = large ? lignes * 4 : lignes,
+    vus = l.slice(0, max),
+    plus = l.length - vus.length;
+  return `<span class="cogel${large ? ' large' : ''}">${vus.map((k, i) => `<span class="cogk">${coAv(k, 'xs').replace(/ data-pk="[^"]*"/, '')}<span class="cogn">${esc(svName(k))}</span>${plus && i === vus.length - 1 ? `<b class="cogplus">+${plus}</b>` : ''}</span>`).join('')}</span>`;
+}
 /* élèves d'une séance : les présents si l'appel est fait, sinon les inscrits */
 const coWho = x => {
   const p = x.s && x.s.pres ? Object.keys(x.s.pres).filter(k => x.s.pres[k] === 'P') : [];
@@ -503,7 +516,7 @@ const coTopClub = () =>
         .join('')}</select></label>`
     : '';
 /* ---------- vue jour : un quadrillage d'heures ; le libre en fond, les cours dessus ---------- */
-const CO_H = 56; // hauteur d'une heure, en pixels
+const CO_H = 76; // hauteur d'une heure, en pixels
 /* ligne de l'heure actuelle, comme dans un agenda : sur le jour d'aujourd'hui, elle descend en temps réel
    (data-lo : première heure de la grille, data-h : hauteur d'une heure en pixels) */
 const coMinNow = () => {
@@ -587,7 +600,7 @@ function coPlanJour() {
     .map(b => [b, b.x, b.du, b.au])
     .map(
       ([b, x, du, au]) =>
-        `<button class="cogb${isCx(x.g, x.d) ? ' cx' : ''}" data-a="open" data-v="seance" data-id="${sesKey(x.g, x.d)}" style="top:${y(du)}px;height:${y(au) - y(du)}px;${place(b)}"><b>${esc(hAt(x.g, x.d))}${isCx(x.g, x.d) ? ' · annulé' : ''}</b> ${esc(x.g.name)}</button>`
+        `<button class="cogb${isCx(x.g, x.d) ? ' cx' : ''}" data-a="open" data-v="seance" data-id="${sesKey(x.g, x.d)}" style="top:${y(du)}px;height:${y(au) - y(du)}px;${place(b)}"><span class="cogt"><b>${esc(hAt(x.g, x.d))}${isCx(x.g, x.d) ? ' · annulé' : ''}</b> ${coAboTagSes(x.g, x.d)} ${esc(x.g.name)}</span>${coSesEleves(x.g, y(au) - y(du), 1)}</button>`
     )
     .join(
       ''
@@ -611,7 +624,7 @@ function coPlanMois() {
     cases.push(
       `<button class="comc${d.slice(0, 7) === mois ? '' : ' hors'}${d === TODAY ? ' today' : ''}" data-a="coJourOpen" data-d="${d}" aria-label="${DAYS[coDow(d)]} ${+d.slice(8)} ${MO[+d.slice(5, 7) - 1]}, ${plural(x.length, 'séance')}"><b>${+d.slice(8)}</b>${x
         .slice(0, 3)
-        .map(s => `<span class="comev">${esc(hAt(s.g, s.d))} ${esc(s.g.name)}</span>`)
+        .map(s => `<span class="comev">${esc(hAt(s.g, s.d))} ${coAboTagSes(s.g, s.d)} ${esc(s.g.name)}</span>`)
         .join('')}${x.length > 3 ? `<span class="comore">+${x.length - 3}</span>` : ''}${crs
         .slice(0, x.length >= 3 ? 1 : 2)
         .map(crLigneMois)
@@ -624,7 +637,7 @@ function coPlanMois() {
   return `<div class="pad covuem">${coPlanTools()}<div class="card coweek" style="display:flex"><button class="ib" data-a="coMois" data-n="-1" aria-label="Mois précédent">${ic('back')}</button><span class="grow" style="text-align:center"><b style="text-transform:capitalize">${titre}</b><br><span class="muted small">${plural(l.filter(s => s.d.slice(0, 7) === mois && !isCx(s.g, s.d)).length, 'séance')}</span></span><button class="ib flip" data-a="coMois" data-n="1" aria-label="Mois suivant">${ic('back')}</button></div><div class="cogm">${['L', 'M', 'M', 'J', 'V', 'S', 'D'].map(j => `<span class="comj">${j}</span>`).join('')}${cases.join('')}</div></div>`;
 }
 /* ---------- vue semaine : 7 petites colonnes, comme un agenda ; toucher un jour l'ouvre ---------- */
-const CO_HW = 46; // hauteur d'une heure, en pixels
+const CO_HW = 92; // hauteur d'une heure, en pixels
 /* vacances à afficher : les miennes, et celles du club choisi (ou de tous mes clubs) */
 function coVacSemaine(from, to) {
   const clubs = S.coClub && S.coClub !== 'all' ? [S.coClub] : Object.keys(OFFRES.vacClubs || {}),
@@ -690,7 +703,7 @@ function coPlanning() {
           blocs
             .map(
               ({ x, du, au, lane, nb, span }) =>
-                `<button class="cogb cowb${isCx(x.g, x.d) ? ' cx' : ''}" data-a="open" data-v="seance" data-id="${sesKey(x.g, x.d)}" aria-label="${esc(x.g.name)}, ${DAYS[coDow(d)]} ${+d.slice(8)} à ${esc(hAt(x.g, x.d))}${isCx(x.g, x.d) ? ', annulé' : ''}" style="top:${y(du)}px;height:${y(au) - y(du) - 1}px;${pos(i, lane, nb, span)}"><b>${esc(hAt(x.g, x.d))}</b> ${esc(x.g.name)}</button>`
+                `<button class="cogb cowb${isCx(x.g, x.d) ? ' cx' : ''}" data-a="open" data-v="seance" data-id="${sesKey(x.g, x.d)}" aria-label="${esc(x.g.name)}, ${DAYS[coDow(d)]} ${+d.slice(8)} à ${esc(hAt(x.g, x.d))}${isCx(x.g, x.d) ? ', annulé' : ''}" style="top:${y(du)}px;height:${y(au) - y(du) - 1}px;${pos(i, lane, nb, span)}"><span class="cogt"><b>${esc(hAt(x.g, x.d))}</b> ${coAboTagSes(x.g, x.d)} ${esc(x.g.name)}</span>${coSesEleves(x.g, y(au) - y(du))}</button>`
             )
             .join('') +
           crb
@@ -1370,6 +1383,13 @@ function coClubs() {
 /* un groupe dans la liste : la ligne ouvre le groupe ; l'interrupteur le remet en cours ou termine son cycle */
 const coGrpRow = g =>
   `<div class="item cofr"><button class="cofav" data-a="open" data-v="cgroupe" data-id="${g.id}"><span class="tile">${ic('users')}</span><span class="grow"><span class="nm">${esc(g.name)}</span><br><span class="muted small">${coOver(g) ? (g.from ? 'Du ' + fmtD(g.from) + ' au ' : 'Jusqu’au ') + fmtD(g.to) : coSlot(g) + ' · ' + g.dur} · ${plural(coStu(g).length, 'élève')}${g.max ? ' sur ' + g.max : ''}${g.coach && M[g.coach] ? ' · ' + esc(first(g.coach)) : ''}</span></span>${coStack(coStu(g))}</button>${coCycleTg(g)}</div>`;
+/* les groupes au cycle terminé d'un club : jamais introuvables, repliés sous les groupes en cours */
+const coFinis = id => {
+  const l = coGroups('', true).filter(g => coClubOf(g) === id && coIsGrp(g) && coOver(g));
+  return l.length
+    ? `<details class="card cofinis"><summary>${ic('check')}<span class="grow">Groupes terminés</span><span class="cnt">${l.length}</span></summary>${list(l.map(coGrpRow).join(''))}</details>`
+    : '';
+};
 const coCycleTg = g =>
   `<button class="ib cogon" data-a="coCycle" data-id="${g.id}" aria-pressed="${!coOver(g)}" title="${coOver(g) ? 'Cycle terminé' : 'Groupe actif'}" aria-label="${esc(g.name)} : ${coOver(g) ? 'cycle terminé, remettre le groupe en cours' : 'groupe actif, terminer le cycle'}">${ic('actif')}</button>`;
 function coClubPage(id) {
