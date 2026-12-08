@@ -141,7 +141,7 @@ function coElPreview(k) {
     gs = coGroupsOf(k),
     tel = (M[k] && M[k].tel) || (coEl(k) || {}).tel,
     mail = (M[k] && M[k].mail) || (coEl(k) || {}).mail;
-  return `<div class="card coprev"><div class="row" style="gap:12px">${coAv(k, 'lg')}<span class="grow"><span class="h3">${esc(svName(k))}</span><br>${lv ? `<span class="tag ac">Niv ${esc(String(lv.n))}${lv.name ? ' · ' + esc(lv.name) : ''}</span> ` : ''}${M[k] ? '' : '<span class="tag">Sans compte</span>'}</span></div>${gs.length ? `<p class="muted small">${gs.map(g => esc(g.name)).join(' · ')}</p>` : ''}<div class="ecacts">${tel ? `<a class="btn ghost" href="tel:${esc(String(tel).replace(/[^+\d]/g, ''))}" aria-label="Appeler">${ic('phone')}</a>` : ''}${mail ? `<a class="btn ghost" href="mailto:${esc(mail)}" aria-label="Écrire un e-mail">${ic('mail')}</a>` : ''}<button class="btn grow" data-a="coOpenEl" data-id="${k}">${ic('back')}Ouvrir la fiche</button></div>${M[k] ? '' : `<button class="btn ghost full" data-a="coLink" data-id="${k}">${ic('link')}Relier à un compte /RAM</button>`}</div>`;
+  return `<div class="card coprev"><div class="row" style="gap:12px">${coAv(k, 'lg')}<span class="grow"><span class="h3">${esc(svName(k))}</span><br>${lv ? `<span class="tag ac">Niv ${esc(String(lv.n))}${lv.name ? ' · ' + esc(lv.name) : ''}</span> ` : ''}${M[k] ? '' : (coEl(k) || {}).ramU ? '<span class="tag">Compte /RAM</span>' : '<span class="tag">Sans compte</span>'}</span></div>${gs.length ? `<p class="muted small">${gs.map(g => esc(g.name)).join(' · ')}</p>` : ''}<div class="ecacts">${tel ? `<a class="btn ghost" href="tel:${esc(String(tel).replace(/[^+\d]/g, ''))}" aria-label="Appeler">${ic('phone')}</a>` : ''}${mail ? `<a class="btn ghost" href="mailto:${esc(mail)}" aria-label="Écrire un e-mail">${ic('mail')}</a>` : ''}<button class="btn grow" data-a="coOpenEl" data-id="${k}">${ic('back')}Ouvrir la fiche</button></div>${M[k] ? '' : `<button class="btn ghost full" data-a="coLink" data-id="${k}">${ic('link')}${(coEl(k) || {}).ramU ? 'Changer de compte' : 'Relier à un compte /RAM'}</button>`}</div>`;
 }
 const coElevesBase = V.eleves;
 V.eleves = () => {
@@ -259,7 +259,10 @@ V.clubs = () => {
   const side =
     coHistoCard(id) +
     `<div class="card ecs"><div class="calh">${ic('club')}<b>Autre club</b></div><p class="muted small">J’enseigne dans un autre club : ajoute-le pour y retrouver groupes, planning et élèves.</p><button class="btn ghost" data-a="coOtherClub">${ic('plus')}Ajouter un club</button></div>`;
-  return seg + `<div class="cobento"><div class="cobm"><div class="cogrid2">${main}</div>${coFinis(id)}</div><aside class="cobs">${side}</aside></div>`;
+  return (
+    seg +
+    `<div class="cobento"><div class="cobm"><div class="cogrid2">${main}</div>${coFinis(id)}</div><aside class="cobs">${side}</aside></div>`
+  );
 };
 
 /* ---------- Suivi : sous-menu Bilans à écrire / Paiements ---------- */
