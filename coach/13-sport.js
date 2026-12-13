@@ -1,11 +1,10 @@
 /* =========================================================================
    /Dojo · direction artistique « sport » (maquette Figma validée le 10/12/2026)
    Noir, lime #C6FF34 pour agir, violet #7F3AED pour l'information.
-   Active par défaut ; ?da=0 revient à l'ancien style (choix mémorisé sur l'appareil), ?da=1 y revient.
+   Toujours active depuis le 13/12/2026 (plus de retour à l'ancien style) : coach.html pose <html data-da="sport">.
    Ce fichier : couleurs jour / nuit, les 9 fonds au choix, et la suppression immédiate avec « Annuler » 5 s.
    Le dessin des éléments est dans dojo-sport.css.
    ========================================================================= */
-const DA_SPORT = document.documentElement.dataset.da === 'sport';
 
 /* couleurs de la maquette (variables Figma « Dojo · DA sport », modes Jour et Nuit) */
 const SPORT = {
@@ -19,7 +18,8 @@ const SPORT = {
     fg: '#0B0B0B',
     muted: '#5C574E',
     ink: '#0B0B0B',
-    accent: '#4F6200',
+    // violet pour l'accent (plus d'olive : revue du 12/12/2026)
+    accent: '#7F3AED',
     onAccent: '#FFFFFF',
     second: '#7F3AED',
     secondPale: '#E9DFFC',
@@ -52,7 +52,8 @@ const SPORT = {
 };
 const LIME = '#C6FF34';
 
-if (DA_SPORT) {
+// bloc : ses variables restent locales (les scripts du Club partagent leurs variables globales)
+{
   const themeClub = setTheme;
   // les couleurs du club restent réglées par setTheme, puis la palette sport les remplace pour /Dojo
   setTheme = function (i) {
