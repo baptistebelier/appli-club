@@ -53,6 +53,15 @@
   --f-body: 'Work Sans', system-ui, sans-serif;
   /* espacements */
   --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 22px; --s6: 28px;
+  /* jetons du socle commun (13/12/2026) sans équivalent ancien : valeurs par défaut (/Buvette, pages publiques) */
+  --c-accent-2: var(--accent2, var(--c-accent));
+  --c-accent-2-pale: color-mix(in srgb, var(--c-accent-2) 18%, var(--c-surface));
+  --c-on-accent-2: #FFFFFF;
+  --c-ok: #16875A; --c-warn: #C2410C; --c-danger: #D92D20; --c-on-danger: #FFFFFF; --c-info: var(--c-accent-2);
+  --c-sh: var(--c-ink);
+  --c-btn-edge: var(--c-ink);
+  /* tailles de texte (Figma « Socle · Mesures ») ; /Buvette et /Dojo gardent leurs --t1 à --t3 (club.css, dojo.css) */
+  --t1: 12px; --t2: 14px; --t3: 16px; --t4: 19px; --t5: 24px; --t6: 30px;
 }
 :root[data-coins='arrondis'] { --rad: 12px; --rad-sm: 8px; --rad-pill: 999px; }
 /* nuit : bordeaux validé (sans teinte du club) — appliqué par setTheme dans l'appli, par data-mode dans le catalogue */
@@ -60,6 +69,114 @@
   --bg: #2A1B21; --card: #46303A; --card2: #533A45; --field: #33222A;
   --ink: #000000; --fg: #F7EFF0; --muted: #DCCBD0; --off: #5C4450; --kick: #FF6B8E;
   --hero: #74102A; --on-hero: #FFFFFF;
+}
+
+/* ---------- 1 bis. SOCLE COMMUN : un jeu de valeurs par appli, un par thème (13/12/2026) ----------
+   Source : Figma IjMK608nhnzoq0pxl7TnJO, collections « Applis » (variables jour/c-… et nuit/c-…) et « Socle · Mesures ».
+   - l'appli : <html data-app="pista|dojo|buvette"> ; le thème : un seul attribut, <html data-mode="jour|nuit">
+     (posé par public/js/theme.js pour /Pista, par coach/13-sport.js pour /Dojo) ;
+   - les anciens noms (--bg, --card, --fg, --accent-bg, --menu…) ne sont plus que des renvois vers ces jetons ;
+     ils disparaîtront une fois le socle en place (point 7) ;
+   - /Buvette garde pour l'instant ses valeurs (couleurs du club posées par app/2-couleurs.js) : bloc :root ci-dessus ;
+   - écarts avec Figma gardés pour ne pas changer le rendu à ce lot : --c-surface (Figma translucide, ici opaque, la
+     transparence passe par --sp-carte), --c-ink la nuit (Figma : texte à 28 %, ici noir ; le trait à 28 % est --sp-contour),
+     /Dojo : --c-kick du jour (#7F3AED au lieu de #6D28D9), --c-on-hero (#F3F3EE), --c-on-menu (texte du menu ; le picto
+     de la barre garde --sp-nav-icone), --c-hero de nuit (#0B0B0B).
+   - --c-btn-edge : contour ET ombre dure des boutons principaux, toujours le même jeton (Baptiste, 13/12) ; la nuit,
+     une couleur claire qui va avec l'accent (rose pâle /Pista, violet /Dojo). */
+html:is([data-app="pista"], [data-app="dojo"]) {
+  /* mesures communes de la DA sport */
+  --bw: 2px; --rad: 24px; --rad-sm: 12px; --rad-pill: 999px;
+  --rad-box: 16px; --rad-row: 14px; --rad-in: 10px;   /* sous-boîte, ligne de liste encadrée, donnée dans une boîte */
+  /* retours : toast sombre (clair la nuit), alertes pâles ; voir club/composants.css, sections 12 et 14 */
+  --c-toast: #0B0B0B; --c-on-toast: #F3F3EE;
+  --c-warn-pale: #F6DDE3; --c-on-warn-pale: #3A0B16;
+  --c-err: #FF7A93; --c-on-err: #1A0509;
+  --f-display: "Barlow Condensed", "Arial Narrow", sans-serif;
+  --f-label: "Barlow Condensed", "Arial Narrow", sans-serif;
+  --f-body: "Work Sans", system-ui, sans-serif;
+  --sh: 3px 3px 0 var(--c-btn-edge);
+  --sh-sm: 2px 2px 0 var(--c-btn-edge);
+  --sh-hero: 6px 6px 0 var(--c-hero-sh);
+  --c-menu-2: var(--c-menu);
+  --c-ok: #16875A; --c-warn: #C2410C;
+  /* boutons secondaires (club/composants.css) : fond et contour ; le jour, contour noir */
+  --c-btn-sec: var(--c-surface);
+  --c-btn-edge-sec: var(--c-sh);
+}
+/* la nuit, contour clair des secondaires (texte à 45 % /Pista, 55 % /Dojo) et fond de sous-boîte (/Dojo) */
+html[data-app="pista"][data-mode="nuit"] { --c-btn-edge-sec: color-mix(in srgb, var(--c-text) 45%, transparent); }
+html[data-app="dojo"][data-mode="nuit"] { --c-btn-edge-sec: color-mix(in srgb, var(--c-text) 55%, transparent); --c-btn-sec: var(--c-surface-2); }
+/* cartes (club/composants.css, section 3) : fond translucide, ombre douce, trait fin */
+html:is([data-app="pista"], [data-app="dojo"]) { --bw-fin: 1px; }
+html[data-app="pista"] { --c-card: rgba(255, 255, 255, .8); --sh-card: 0 12px 32px rgba(0, 42, 50, .10); }
+html[data-app="pista"][data-mode="nuit"] { --c-card: rgba(3, 39, 46, .84); --sh-card: 0 12px 32px rgba(0, 0, 0, .45); }
+html[data-app="dojo"] { --c-card: color-mix(in srgb, var(--c-surface) 78%, transparent); --sh-card: 0 12px 32px color-mix(in srgb, #000000 10%, transparent); }
+html[data-app="dojo"][data-mode="nuit"] { --c-card: color-mix(in srgb, var(--c-surface) 82%, transparent); --sh-card: 0 12px 32px color-mix(in srgb, #000000 40%, transparent); }
+/* fenêtres (club/composants.css, section 5) : voile, fenêtre centrée (contour = ombre dure le jour), panneau du bas, volet */
+html:is([data-app="pista"], [data-app="dojo"]) {
+  --c-voile: rgba(0, 0, 0, .45);
+  --c-sheet-edge: var(--c-sh); --sh-sheet: 6px 6px 0 var(--c-sh);
+  --sh-panneau: 0 -12px 40px rgba(0, 0, 0, .25);
+}
+html:is([data-app="pista"], [data-app="dojo"])[data-mode="nuit"] { --c-sheet-edge: color-mix(in srgb, var(--c-text) 30%, transparent); --sh-sheet: 0 24px 60px #000000; }
+html[data-app="pista"] { --sh-volet: -12px 0 32px rgba(0, 42, 50, .16); }
+html[data-app="pista"][data-mode="nuit"] { --sh-volet: -12px 0 40px rgba(0, 0, 0, .55); }
+html[data-app="dojo"] { --sh-volet: -12px 0 40px rgba(0, 0, 0, .18); }
+html[data-app="dojo"][data-mode="nuit"] { --sh-volet: -12px 0 40px #000000; }
+html:is([data-app="pista"], [data-app="dojo"])[data-mode="nuit"] { --c-toast: #F3F3EE; --c-on-toast: #0B0B0B; --c-warn-pale: #3A0B16; --c-on-warn-pale: #F6DDE3; }
+/* champs (club/composants.css, section 7) : contour noir 2 px le jour, trait clair 1 px la nuit ; anneau de focus accent-2 */
+html:is([data-app="pista"], [data-app="dojo"]) { --c-field-edge: var(--c-sh); --bw-field: var(--bw); --c-focus: color-mix(in srgb, var(--c-accent-2) 40%, transparent); }
+html:is([data-app="pista"], [data-app="dojo"])[data-mode="nuit"] { --c-field-edge: color-mix(in srgb, var(--c-text) 30%, transparent); --bw-field: var(--bw-fin); }
+/* anciens noms : renvois (sélecteur plus fort que les :root[data-mode='nuit'] de ds.css et pista.css) */
+html:root:is([data-app="pista"], [data-app="dojo"]) {
+  --bg: var(--c-bg); --card: var(--c-surface); --card2: var(--c-surface-2); --field: var(--c-field); --off: var(--c-off);
+  --ink: var(--c-ink); --fg: var(--c-text); --muted: var(--c-muted); --kick: var(--c-kick);
+  --accent-bg: var(--c-accent); --on-accent-bg: var(--c-on-accent); --c-lime: var(--c-accent);
+  --hero: var(--c-hero); --on-hero: var(--c-on-hero); --hero-sh: var(--c-hero-sh);
+  --menu: var(--c-menu); --menu2: var(--c-menu-2); --on-menu: var(--c-on-menu); --menu-act: var(--c-menu-act); --on-menu-act: var(--c-on-menu-act);
+}
+html[data-app="pista"] {
+  --c-bg: #E8EDEE; --c-surface: #FFFFFF; --c-surface-2: #EEF3F3; --c-field: #FFFFFF; --c-off: #CBD6D8;
+  --c-text: #002A32; --c-muted: #4A6268; --c-kick: #B0123F;
+  --c-on-accent: #FFFFFF; --c-on-hero: #FFFFFF; --c-on-menu: #E9A9B8;
+  --c-ink: #0B0B0B; --c-sh: #0B0B0B; --c-btn-edge: #0B0B0B;
+  --c-accent: #ED254E; --c-accent-2: #0B5563; --c-accent-2-pale: #D6EBEE; --c-on-accent-2: #FFFFFF;
+  /* danger : orange brûlé, distinct du rouge d'action (point 1) */
+  --c-danger: #C2410C; --c-on-danger: #FFFFFF; --c-info: #0B5563;
+  --c-hero: #0B0B0B; --c-hero-sh: #ED254E;
+  --c-menu: #74102A; --c-menu-act: #ED254E; --c-on-menu-act: #000000;
+}
+html[data-app="pista"][data-mode="nuit"] {
+  --c-bg: #00161B; --c-surface: #03272E; --c-surface-2: #0A333B; --c-field: #00161B; --c-off: #14444D;
+  --c-text: #EAF4F5; --c-muted: #9DB6BA; --c-kick: #FF7A93;
+  /* texte foncé sur le rouge de nuit #FF3D62 (point 3) */
+  --c-on-accent: #0B0B0B; --c-on-hero: #FFFFFF; --c-on-menu: #F2B3C2;
+  --c-ink: #000000; --c-sh: #0B0B0B; --c-btn-edge: #F6DDE3;
+  --c-accent: #FF3D62; --c-accent-2: #63C7D3; --c-accent-2-pale: #0D3B44; --c-on-accent-2: #0B0B0B;
+  --c-ok: #3DD68C; --c-warn: #FF8A4C; --c-danger: #FB8A4C; --c-on-danger: #0B0B0B; --c-info: #63C7D3;
+  --c-hero: #000000; --c-hero-sh: #FF3D62;
+  --c-menu: #A30F35; --c-menu-act: #F6DDE3; --c-on-menu-act: #74102A;
+}
+html[data-app="dojo"] {
+  --c-bg: #EEEAE2; --c-surface: #FFFFFF; --c-surface-2: #F4F0E8; --c-field: #FFFFFF; --c-off: #DDD6C8; --line: var(--c-off);
+  --c-text: #0B0B0B; --c-muted: #5C574E; --c-kick: #7F3AED;
+  --c-on-accent: #0B0B0B; --c-on-hero: #F3F3EE; --c-on-menu: #F3F3EE;
+  --c-ink: #0B0B0B; --c-sh: #0B0B0B; --c-btn-edge: #0B0B0B;
+  --c-accent: #C6FF34; --c-accent-2: #7F3AED; --c-accent-2-pale: #E9DFFC; --c-on-accent-2: #FFFFFF;
+  --c-danger: #D92D20; --c-on-danger: #FFFFFF; --c-info: #7F3AED;
+  --c-hero: #0B0B0B; --c-hero-sh: #C6FF34;
+  --c-menu: #000000; --c-menu-2: #141416; --c-menu-act: #C6FF34; --c-on-menu-act: #000000;
+}
+html[data-app="dojo"][data-mode="nuit"] {
+  --c-bg: #0A0A0B; --c-surface: #17171A; --c-surface-2: #202024; --c-field: #141416; --c-off: #2C2C31;
+  --c-text: #F3F3EE; --c-muted: #A5A5A0; --c-kick: #A47BF7;
+  --c-on-accent: #0B0B0B; --c-on-hero: #F3F3EE; --c-on-menu: #0B0B0B;
+  --c-ink: #000000; --c-sh: #0B0B0B; --c-btn-edge: #A47BF7;
+  --c-accent: #C6FF34; --c-accent-2: #A47BF7; --c-accent-2-pale: #2B2140; --c-on-accent-2: #0B0B0B;
+  --c-ok: #3DD68C; --c-warn: #FF8A4C; --c-danger: #FF6B5E; --c-on-danger: #0B0B0B; --c-info: #A47BF7;
+  --c-hero: #0B0B0B; --c-hero-sh: #C6FF34;
+  --c-menu: #C6FF34; --c-menu-2: #A8DB1F; --c-menu-act: #000000; --c-on-menu-act: #A47BF7;
 }
 
 /* ---------- 2. BASE ---------- */
@@ -450,3 +567,68 @@ button.rtfr-b, button.rtfr-m { cursor: pointer; }
 .rtpasse > summary { cursor: pointer; font: 700 14px/1.2 var(--f-label); text-transform: uppercase; padding: 4px 0; }
 .rtpasse > .rtsb { margin-top: var(--s2); }
 @media (max-width: 600px) { .rtbox { padding: var(--s3); } .rtfr-in { --w: 40px; } }
+
+/* =========================================================================
+   5. SOCLE COMMUN DA SPORT (/Pista et /Dojo ; /Buvette au lot 3) — règles écrites une seule fois (13/12/2026)
+   ========================================================================= */
+/* ---------- 5.1 Contour = ombre dure (Baptiste, 13/12) : tout élément néo-brutaliste (ombre portée décalée, sans flou)
+   a un contour de la couleur de son ombre, de jour comme de nuit. Boutons principaux : --c-btn-edge (ombres --sh, --sh-sm) ;
+   carte « une » : --c-hero-sh. Les adoucissements de nuit (color-mix du contour avec le texte) ne les touchent plus. ---------- */
+/* boutons : club/composants.css (section 1) */
+:root[data-app="pista"] .ps-secbar :is(.r-select, #psSec) {
+  border-color: var(--c-btn-edge) !important;
+}
+
+/* ---------- 5.2 Puces de filtre et petits boutons : 44 px de haut, coins de 12 px (point 4) ---------- */
+:root:is([data-app="pista"], [data-app="dojo"]) :is(button.chip, .chip[aria-pressed], .chip[role="button"]),
+:root[data-app="dojo"] button.sm:not(.btn) {
+  min-height: 44px !important;
+  border-radius: 12px !important;
+}
+
+/* ---------- 5.3 Interrupteurs, jauges et compteurs : accent-2 de chaque appli (pétrole, violet) (point 5) ---------- */
+/* interrupteurs : club/composants.css (section 8) */
+:root:is([data-app="pista"], [data-app="dojo"]) :is(.r-gauge > i, .prog > i, .bar > i, .ps-bar.on i, .ps-bar.ps-plein i) { background: var(--c-accent-2) !important; }
+/* compteurs : club/composants.css (section 6) */
+
+/* ---------- 5.4 Intercalaires collés à leur boîte, sans contour (Baptiste, 13/12 ; maquette « Socle commun ») ----------
+   Le moteur (empilement.js) repère la boîte qui suit la barre (data-ong-boite), aligne le premier intercalaire sur son bord
+   gauche (--ong-dx) et dit si les intercalaires remplissent toute la largeur (data-ong-plein).
+   - intercalaires et boîte ont le style des cartes simples : fond, ombre douce, AUCUN trait (règle du 13/12, lot 2) ;
+   - coin haut gauche de la boîte anguleux (et le coin haut droit si la barre est pleine) ; écart nul ;
+   - l'actif a le fond de la boîte et s'y fond, sans ligne entre les deux ; seul repère : le liseré de couleur en haut ;
+   - les inactifs sont un peu plus foncés que la boîte. */
+:root[data-app="pista"] { --ong-lisere: var(--c-accent); }
+:root[data-app="dojo"] { --ong-lisere: var(--c-accent-2); }
+:root:is([data-app="pista"], [data-app="dojo"]) [data-onglets] {
+  translate: var(--ong-dx, 0px) 0;
+  z-index: 3 !important;
+  margin-bottom: 0 !important;
+}
+:root:is([data-app="pista"], [data-app="dojo"]) [data-onglets] > [data-onglet] {
+  position: relative;
+  border: 0 !important;
+  border-radius: 14px 14px 0 0 !important;
+  font: 600 14px/1.2 var(--f-body) !important;
+  letter-spacing: 0 !important;
+  text-transform: none !important;
+  background: color-mix(in srgb, var(--ong-fond, var(--c-surface)) 90%, var(--c-sh)) !important;
+  color: var(--c-text) !important;
+  box-shadow: none !important;
+  margin-bottom: 0 !important;
+}
+:root:is([data-app="pista"], [data-app="dojo"]) [data-onglets] > [data-onglet]:is([aria-selected="true"], [aria-current]:not([aria-current="false"]), .on, .cur) {
+  background: var(--ong-fond, var(--c-surface)) !important;
+  box-shadow: inset 0 3px 0 var(--ong-lisere) !important;
+  z-index: 2;
+}
+:root:is([data-app="pista"], [data-app="dojo"]) [data-onglet] :is(span, svg, .lb) { color: inherit !important; }
+/* :is(…, #ong-socle×3) : poids de trois identifiants, plus fort que les règles #phone #main des cartes */
+:root:is([data-app="pista"], [data-app="dojo"]) :is([data-ong-boite], #ong-socle#ong-socle#ong-socle)[data-ong-boite] {
+  border: 0 !important;
+  border-top-left-radius: 0 !important;
+  /* fond opaque de la carte : l'intercalaire actif, du même fond, s'y fond exactement (un fond translucide laissait voir le motif
+     au travers de l'un et flouté sous l'autre) ; l'ombre reste celle de la carte */
+  background-color: var(--c-surface) !important;
+}
+:root:is([data-app="pista"], [data-app="dojo"]) :is([data-ong-boite], #ong-socle#ong-socle#ong-socle)[data-ong-plein] { border-top-right-radius: 0 !important; }
