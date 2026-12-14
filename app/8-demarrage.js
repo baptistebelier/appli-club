@@ -39,26 +39,42 @@ setInterval(() => {
   if (['home', 'chans'].includes(v.v) && !$('sheet')) render(true);
 }, 24000);
 
-/* Le bandeau du haut reste toujours affiché (demande de Baptiste) : il flotte au-dessus de la page, fond opaque,
-   et le contenu défile dessous ; la zone qui défile commence juste sous lui */
+/* Règle commune du 14/12 (Baptiste) : plus d'en-tête posée au-dessus de la page. Le titre et ses boutons sont le premier
+   bloc de la page qui défile (#main) : ils montent avec le contenu, sans bandeau ni marge qui coupe le contenu en haut.
+   #main est réécrit à chaque affichage (innerHTML) : on intercepte cette réécriture pour remettre aussitôt l'en-tête en tête,
+   si bien que $('top') la trouve toujours, dans tous les scripts. */
+const TOP_EL = $('top');
+(() => {
+  const m = $('main'),
+    d = Object.getOwnPropertyDescriptor(Element.prototype, 'innerHTML');
+  if (!m || !TOP_EL || !d) return;
+  Object.defineProperty(m, 'innerHTML', {
+    configurable: true,
+    get() {
+      return d.get.call(this);
+    },
+    set(v) {
+      d.set.call(this, v);
+      this.prepend(TOP_EL);
+    }
+  });
+  m.prepend(TOP_EL);
+})();
 function topPad() {
-  const t = $('top'),
+  const t = TOP_EL,
     m = $('main');
   if (!t || !m) return;
-  const h = Math.ceil(t.getBoundingClientRect().height) + 'px';
-  /* La marge du haut est une BORDURE transparente, pas un padding : la zone qui défile commence sous l'en-tête, donc le contenu
-     ET tout ce qui reste collé en haut (sticky, top: 0) se placent sous lui, dans tous les navigateurs. Avec un padding, Safari (iPhone,
-     appli installée) collait ces éléments derrière l'en-tête alors que Chrome les décalait de la marge. */
-  m.style.paddingTop = '0px';
-  m.style.borderTop = h + ' solid transparent';
-  m.style.scrollPaddingTop = '0px';
-  /* --top-h : hauteur réelle de l'en-tête (zone sûre de l'iPhone comprise, une ou deux rangées), lisible par les styles */
-  document.documentElement.style.setProperty('--top-h', h);
+  if (m.firstElementChild !== t) m.prepend(t);
+  m.style.paddingTop = '';
+  m.style.borderTop = '';
+  m.style.scrollPaddingTop = '';
+  // --top-h : plus rien n'est posé en haut de l'écran ; les éléments collants se calent tout en haut
+  document.documentElement.style.setProperty('--top-h', '0px');
   m.style.setProperty('--segt', '0px');
 }
 /* recalcul à chaque changement de taille de l'en-tête (retour à la ligne, bouton ajouté), au chargement des polices (le titre
    change de largeur), à la rotation, au redimensionnement et à chaque changement de page */
-new ResizeObserver(topPad).observe($('top'), { box: 'border-box' });
+if (TOP_EL) new ResizeObserver(topPad).observe(TOP_EL, { box: 'border-box' });
 if (document.fonts && document.fonts.ready) document.fonts.ready.then(topPad);
 addEventListener('resize', topPad);
 addEventListener('load', () => [0, 300, 1000, 2500].forEach(t => setTimeout(topPad, t))); // en-tête recomposé après coup (polices, sélecteur de club)
@@ -78,13 +94,15 @@ render = function () {
 /* Curseur de la barre du bas (comme Instagram) : il suit le doigt pendant le glissé, puis se cale sur l'onglet le plus proche.
    Il fait exactement la largeur d'un onglet : la marge entre le curseur et le bord de la barre est la même en haut, en bas et sur les côtés. */
 let pillPos = null;
-const tabBtns = () => [...$('tabs').querySelectorAll(':scope > button')];
+const tabBtns = () => [...$('tabs').querySelectorAll(':scope > button')].filter(b => b.offsetWidth); // un onglet masqué ne compte pas
+/* « réduire les animations » : le curseur saute directement à sa place */
+const tabCalme = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 /* Sur ordinateur (1024 px et plus), la barre devient un menu latéral : le curseur se déplace à la verticale */
 const sideNav = () => matchMedia('(min-width:1024px)').matches;
 function pillSet(l, w, anim) {
   const p = $('tpill');
   if (!p) return;
-  p.style.transition = anim ? '' : 'none';
+  p.style.transition = anim && !tabCalme() ? '' : 'none';
   p.style.opacity = '1';
   if (sideNav()) {
     p.style.transform = `translateY(${l}px)`;
@@ -125,6 +143,27 @@ const nearestTab = x => {
 };
 let tabSw = null,
   tabDragged = false;
+/* le curseur sous le doigt, sans sortir de la barre (même marge aux deux bouts que les onglets) ; l'onglet visé s'allume */
+function tabSuit(s, x, anim) {
+  const t = $('tabs'),
+    bs = tabBtns();
+  if (!bs.length) return;
+  const w = bs[0].offsetWidth,
+    pad = bs[0].offsetLeft,
+    l = Math.min(t.clientWidth - pad - w, Math.max(pad, x - s.left - w / 2));
+  pillSet(l, w, anim);
+  const b = nearestTab(l + w / 2);
+  if (b !== s.el) {
+    bs.forEach(x => x.classList.remove('hov'));
+    if (b) b.classList.add('hov');
+    // petite vibration en passant d'un onglet à l'autre, si l'appareil le permet (et après un premier toucher)
+    if (s.el && s.moved && navigator.vibrate && navigator.userActivation && navigator.userActivation.hasBeenActive)
+      try {
+        navigator.vibrate(8);
+      } catch (_) {}
+    s.el = b;
+  }
+}
 $('tabs').addEventListener('pointerdown', e => {
   if (e.button > 0 || sideNav()) return;
   const t = $('tabs');
@@ -135,6 +174,9 @@ $('tabs').addEventListener('pointerdown', e => {
     id: e.pointerId,
     el: null
   };
+  // doigt posé n'importe où sur la barre : le curseur vient dessous (un simple toucher ouvre ensuite l'onglet, comme avant)
+  const p = $('tpill');
+  if (p && getComputedStyle(p).display !== 'none') tabSuit(tabSw, e.clientX, true);
 });
 $('tabs').addEventListener('pointermove', e => {
   const s = tabSw;
@@ -150,16 +192,7 @@ $('tabs').addEventListener('pointermove', e => {
     } catch (_) {}
     t.classList.add('drag');
   }
-  const w = bs[0].offsetWidth,
-    pad = bs[0].offsetLeft,
-    l = Math.min(t.clientWidth - pad - w, Math.max(pad, e.clientX - s.left - w / 2));
-  pillSet(l, w, false);
-  const b = nearestTab(l + w / 2);
-  if (b !== s.el) {
-    bs.forEach(x => x.classList.remove('hov'));
-    if (b) b.classList.add('hov');
-    s.el = b;
-  }
+  tabSuit(s, e.clientX, false);
 });
 function tabEnd(cancel) {
   const s = tabSw,
@@ -167,13 +200,18 @@ function tabEnd(cancel) {
   tabSw = null;
   t.classList.remove('drag');
   tabBtns().forEach(x => x.classList.remove('hov'));
-  if (!s || !s.moved) return;
+  if (s && !s.moved) {
+    // simple toucher : le « clic » qui suit ouvre l'onglet ; s'il ne change rien (onglet déjà ouvert), le curseur y revient
+    if (s.el) setTimeout(() => pillTo(t.querySelector('[aria-current]')), 0);
+    return;
+  }
+  if (!s) return;
   tabDragged = true;
   setTimeout(() => (tabDragged = false), 60);
   const b = !cancel && s.el;
   if (b) {
     pillTo(b);
-    if (b.getAttribute('aria-current') !== 'page') setTimeout(() => A[b.dataset.a](b.dataset, b), 200);
+    if (b.getAttribute('aria-current') !== 'page') setTimeout(() => A[b.dataset.a](b.dataset, b), tabCalme() ? 0 : 200);
   } else pillTo(t.querySelector('[aria-current]'));
 }
 $('tabs').addEventListener('pointerup', () => tabEnd(false));
@@ -971,3 +1009,13 @@ A.logout = () => {
       location.href = (location.pathname.startsWith('/club/') ? '/club/' : '/') + 'connexion';
     });
 };
+/* Curseur de la barre du bas : replacé une fois la page et les polices chargées (au tout premier affichage, les cases
+   n'avaient pas encore leur largeur finale et le curseur restait plus étroit que sa case) */
+(() => {
+  const recaler = () => {
+    const t = $('tabs');
+    if (t && !t.classList.contains('drag')) pillTo(t.querySelector('[aria-current]'));
+  };
+  addEventListener('load', () => [0, 400].forEach(d => setTimeout(recaler, d)));
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(recaler);
+})();
