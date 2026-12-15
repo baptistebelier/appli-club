@@ -18,8 +18,9 @@
       racines: '#main, .sheet, main, .modal-box, dialog[open]',
       ignore: '#tabs, #subnav, .seg.haut, .rl, .tabs, .rbot, .rail, .r-rail, .r-itabs, .tsec-tabs, .ps-side',
       // exceptions à « rien posé sur l'arrière-plan » (Baptiste, 30/11) : les raccourcis colorés (favoris, déjà des carrés
-      // pleins) et le repère « Tu es à jour » du mur restent posés sur le fond, sans boîte autour
-      libres: '.story, .ajour'
+      // pleins) et le repère « Tu es à jour » du mur restent posés sur le fond, sans boîte autour ;
+      // le titre de l'en-tête de page aussi, directement sur l'arrière-plan (Baptiste, 14/12)
+      libres: '.story, .ajour, .top h1, .appbar h1'
     },
     window.RamEmpilement || {}
   );
@@ -502,10 +503,14 @@
   /* socle commun (13/12/2026, /Pista et /Dojo) : l'intercalaire prolonge la bordure de sa boîte.
      La boîte : l'élément qui suit la barre (ou qui suit son parent) ; s'il n'a ni fond ni trait (simple enveloppe),
      son premier enfant, jusqu'à trois niveaux. */
-  const SOCLE = '[data-app="pista"], [data-app="dojo"]';
+  const SOCLE = '[data-app="pista"], [data-app="dojo"], [data-app="buvette"]';
   function boiteDessous(barre) {
     let n = barre.nextElementSibling || (barre.parentElement && barre.parentElement.nextElementSibling);
     for (let i = 0; n && i < 3; i++) {
+      // boîte masquée (contenu d'un autre intercalaire, ex. « Ordre des matchs » /Pista) : on prend la suivante,
+      // sinon sa position nulle décalait toute la barre de 410 px par-dessus le menu (14/12/2026)
+      while (n && !n.getClientRects().length) n = n.nextElementSibling;
+      if (!n) break;
       const cs = getComputedStyle(n);
       if (n.hasAttribute('data-ong-boite') || rgbOk(cs.backgroundColor) || parseFloat(cs.borderTopWidth) > 0) return n;
       n = n.firstElementChild;
@@ -542,6 +547,15 @@
       fin = gauche(dern) + dern.offsetWidth + dx,
       plein = fin >= gb + boite.offsetWidth - 1;
     if (plein !== boite.hasAttribute('data-ong-plein')) boite.toggleAttribute('data-ong-plein', plein);
+    /* onglets « dossier » (règle 24, 14/12/2026) : l'actif se raccorde à la boîte par des coins inversés ; quand c'est le
+       premier (ou le dernier d'une barre pleine), il prolonge le bord de la boîte, dont ce coin devient droit */
+    const iA = onglets.findIndex(o => o.matches(ACTIF)),
+      g = iA === 0,
+      d = plein && iA === onglets.length - 1;
+    [boite, b].forEach(x => {
+      if (g !== x.hasAttribute('data-ong-g')) x.toggleAttribute('data-ong-g', g);
+      if (d !== x.hasAttribute('data-ong-d')) x.toggleAttribute('data-ong-d', d);
+    });
   }
   function prepare() {
     const socle = document.documentElement.matches(SOCLE),
@@ -584,7 +598,8 @@
     // une boîte qui n'a plus d'intercalaires au-dessus d'elle retrouve ses coins
     if (socle)
       document.querySelectorAll('[data-ong-boite]').forEach(x => {
-        if (!vues.has(x)) (x.removeAttribute('data-ong-boite'), x.removeAttribute('data-ong-plein'));
+        if (!vues.has(x))
+          ['data-ong-boite', 'data-ong-plein', 'data-ong-g', 'data-ong-d'].forEach(a => x.removeAttribute(a));
       });
   }
   /* un intercalaire touché : l'appli ne fait pas glisser la page (voir app/1-affichage.js) */

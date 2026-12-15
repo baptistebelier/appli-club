@@ -131,6 +131,8 @@ function render(keep) {
   const v = view(),
     key = v.v + (v.id || ''),
     main = $('main'),
+    // les blocs qui changent de place glissent (club/mouvement.js), seulement quand on reste sur le même écran
+    avant = key === lastKey && window.ramAvant ? window.ramAvant(main) : null,
     y = main.scrollTop,
     atEnd = main.scrollHeight - main.clientHeight - y < 80;
   let t, sub;
@@ -234,14 +236,25 @@ function render(keep) {
         const n = cnt(k);
         return `<button data-a="tab" data-t="${k}" ${actif === k ? 'aria-current="page"' : ''} title="${l}" aria-label="${l}${n ? ` (${n} nouveauté${n > 1 ? 's' : ''})` : ''}">${ic(i)}${l}${n ? `<span class="cnt">${n > 99 ? '99+' : n}</span>` : ''}</button>`;
       };
-    tabs.innerHTML = TABBAR.map(x => tb(x[0], x[1], x[2])).join('');
-    tabs.insertAdjacentHTML('afterbegin', '<span class="pill" id="tpill" aria-hidden="true"></span>');
+    // la pastille en plein trajet : sa position vue est retenue, le nouveau trajet repartira de là
+    // la même pastille traverse le redessin : son trajet en cours continue au lieu de repartir de zéro (15/12 : il
+    // repartait du point de départ 150 ms après le toucher, d'où le curseur qui « tremblait » en arrière). Sa cible
+    // retenue (pillPos) reste donc celle du trajet ; pillMemo ne sert plus qu'à une barre sans pastille
+    const pastille = $('tpill');
+    if (!pastille && typeof pillMemo === 'function') pillMemo();
+    // /Buvette : les pages hors menu (École, Moi) n'ont pas de case ; les écarter ici, avant que la pastille mesure sa cible
+    // (retirées après coup, la pastille visait une case de la barre à sept)
+    tabs.innerHTML = TABBAR.filter(x => !(typeof bvHors === 'function' && bvHors(x[0])))
+      .map(x => tb(x[0], x[1], x[2]))
+      .join('');
+    if (pastille) tabs.insertAdjacentElement('afterbegin', pastille);
+    else tabs.insertAdjacentHTML('afterbegin', '<span class="pill" id="tpill" aria-hidden="true"></span>');
     // grand écran : l'écusson du club en tête du menu (son logo, ou son sigle)
     tabs.insertAdjacentHTML(
       'afterbegin',
       `<span class="rcrest" aria-hidden="true"${club().logo ? ` style="background-image:url(${club().logo})"` : ''}>${club().logo ? '' : esc(club().short || '')}</span>`
     );
-    pillTo(tabs.querySelector('[aria-current]'), true);
+    pillTo(window.pillCible ? pillCible() : tabs.querySelector('[aria-current]'), !pastille);
   }
   if (pending() && !lockOk(v)) foot.hidden = true;
   $('phone').classList.toggle('notabs', tabs.hidden);
@@ -308,7 +321,12 @@ function render(keep) {
     slide('pg-' + (S.dir > 0 ? 'r' : 'l'));
   S.dir = 0;
   lastRacine = racine;
-  if (key !== lastKey) repeint();
+  if (key === lastKey && avant) window.ramApres(main, avant);
+  if (key !== lastKey) {
+    repeint();
+    // nouvel écran : les premières cartes arrivent l'une après l'autre (club/mouvement.js, lot V4)
+    if (window.ramCascade) window.ramCascade(main);
+  }
   lastKey = key;
   lastFoot = fk;
 }
@@ -354,25 +372,35 @@ function toast(msg, undo) {
   [...st.querySelectorAll('.tst.on')].slice(2).forEach(x => banHide(x));
 }
 function sheet(title, body, quiet) {
-  closeSheet();
+  closeSheet(true);
+  document.querySelectorAll('.back.ferme').forEach(e => e.remove());
   const d = document.createElement('div');
   d.className = 'back' + (quiet ? '' : ' anim');
   d.id = 'sheet';
   d.innerHTML = `<div class="sheet" role="dialog" aria-modal="true" aria-label="${esc(title)}" tabindex="-1"><span class="grab" aria-hidden="true"></span><header><span class="h3">${title}</span><button class="ib" data-a="close" aria-label="Fermer">${ic('x')}</button></header>${body}</div>`;
   $('layer').appendChild(d);
+  // la feuille part du bloc qu'on vient de toucher (club/mouvement.js) ; sinon, son entrée habituelle
+  if (!quiet && window.ramDepuis && window.ramDepuis(d.firstChild)) d.classList.add('depuis');
   d.firstChild.focus({ preventScroll: true });
 }
-/* le volet latéral (notifications) ressort par la droite en glissant ; les autres feuilles se ferment aussitôt */
-function closeSheet() {
+/* le volet latéral (notifications) ressort par la droite en glissant ; les autres feuilles redescendent (téléphone) ou
+   s'effacent (grand écran) au lieu de disparaître d'un coup (lot V4, 15/12/2026). « sec » : remplacement par une autre
+   feuille, sans animation. La feuille qui part perd son id tout de suite : le reste de l'appli ne la voit plus. */
+function closeSheet(sec) {
   const s = $('sheet');
   if (!s) return;
-  if (
-    s.classList.contains('side') &&
-    matchMedia('(min-width: 1024px) and (prefers-reduced-motion: no-preference)').matches
-  ) {
+  const calme = !matchMedia('(prefers-reduced-motion: no-preference)').matches;
+  if (s.classList.contains('side') && !calme && matchMedia('(min-width: 1024px)').matches) {
     s.id = '';
     s.classList.add('out');
     setTimeout(() => s.remove(), 230);
+  } else if (!sec && !calme) {
+    // ce qui s'en va n'est plus qu'une image : ni identifiants (une nouvelle feuille peut s'ouvrir aussitôt), ni clic
+    s.id = '';
+    s.inert = true;
+    s.querySelectorAll('[id]').forEach(e => e.removeAttribute('id'));
+    s.classList.add('ferme');
+    setTimeout(() => s.remove(), 240);
   } else s.remove();
 }
 const menuSheet = (title, items) =>

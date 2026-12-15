@@ -1,6 +1,6 @@
 /* ---------- Service worker de l'appli du club : hors connexion + notifications push ----------
    Changer VERSION à chaque mise en ligne : l'ancien cache est supprimé à l'activation. */
-const VERSION = '2026-12-14-barre-instagram-1';
+const VERSION = '2026-12-15-dojo-plus-barre';
 /* /Dojo (coach.html) enregistre ce même fichier avec « ?app=coach » : sa page et ses fichiers à lui */
 const APP = new URL(location.href).searchParams.get('app') === 'coach' ? 'coach' : 'club';
 const SHELL = APP === 'coach' ? 'coach.html' : 'index.html';
@@ -14,6 +14,7 @@ const CORE = [
   'index.html',
   'ds.css',
   'composants.css',
+  'buvette-sport.css',
   'club.css',
   'dojo.css',
   'ram-sync.js',
@@ -72,6 +73,7 @@ const CORE = [
   'app/18-stage.js',
   'app/19-formulaires.js',
   'empilement.js',
+  'mouvement.js',
   'app/20-interne.js',
   'app/21-equipes.js',
   'app/22-suggestions.js',
@@ -113,6 +115,7 @@ if (APP === 'coach')
     'coach/12-retro.js',
     'coach/13-sport.js',
     'coach/14-mobile.js',
+    'coach/15-pile.js',
     'dojo-ui2.css',
     'dojo-sport.css',
     'img/dojo-picto-masque.svg',
