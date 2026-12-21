@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="fr" data-app="dojo">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>/Dojo</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="/Dojo">
+<link rel="icon" type="image/png" href="img/dojo-favicon.png">
+<!-- Nouvelle /Dojo, écrite de zéro (21/12/2026). Elle ne charge AUCUN fichier de l'ancienne appli (coach/, ui/, app/,
+     ram-sync.js, anciennes feuilles) : seulement le socle commun, les règles de calcul partagées avec le serveur
+     (regles.js) et son propre code (dojo/). Les données sont celles du serveur : /api/ram/c/:club/sync et /ops. -->
+<link rel="stylesheet" href="fonts/fonts.css">
+<link rel="stylesheet" href="socle/jetons.css">
+<link rel="stylesheet" href="socle/base.css">
+<link rel="stylesheet" href="socle/composants.css">
+<link rel="stylesheet" href="dojo/dojo.css">
+<script src="socle/pictos.js"></script>
+<script src="socle/logos.js"></script>
+<script src="socle/socle.js"></script>
+<script src="regles.js"></script>
+</head>
+<body>
+<div class="dj" id="dj">
+  <aside class="laterale dj-laterale" id="dj-laterale" aria-label="Menu"></aside>
+  <div class="dj-zone">
+    <header class="entete dj-entete" id="dj-entete"></header>
+    <main class="dj-page" id="dj-page" tabindex="-1"></main>
+  </div>
+  <nav class="barre-bas dj-bas" id="dj-bas" aria-label="Menu principal"></nav>
+</div>
+<dialog class="panneau" id="dj-panneau" aria-labelledby="dj-panneau-titre"></dialog>
+<dialog class="fenetre" id="dj-fenetre" aria-labelledby="dj-fenetre-titre"></dialog>
+<script src="dojo/outils.js"></script>
+<script src="dojo/demo.js"></script>
+<script src="dojo/donnees.js"></script>
+<script src="dojo/metier.js"></script>
+<script src="dojo/coque.js"></script>
+<script src="dojo/formulaires.js"></script>
+<script src="dojo/aujourdhui.js"></script>
+<script src="dojo/planning.js"></script>
+<script src="dojo/seance.js"></script>
+<script src="dojo/eleves.js"></script>
+<script src="dojo/feuilles.js"></script>
+<script src="dojo/messages.js"></script>
+<script src="dojo/groupes.js"></script>
+<script src="dojo/argent.js"></script>
+<script src="dojo/statistiques.js"></script>
+<script src="dojo/tableau.js"></script>
+<script src="dojo/reglages.js"></script>
+<script src="dojo/recherche.js"></script>
+<script src="dojo/demarrage.js"></script>
+</body>
+</html>
