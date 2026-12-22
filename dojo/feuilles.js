@@ -11,6 +11,18 @@
     esc = DJ.esc;
 
   /* ---------- règles d'écriture ---------- */
+  /* la date d'un cours ouvert appartient à ses inscriptions : le serveur annulerait un cours déplacé à la main */
+  M.inscriptionsFigees = id => {
+    const x = M.trouver(id);
+    if (!x || !x.g.nv) return false;
+    window.Socle.message({
+      etat: 'info',
+      titre: 'Cours ouvert aux inscriptions',
+      detail: 'Retire cette date dans Groupes, puis propose-en une autre.',
+      action: { nom: 'Voir', faire: h => (h.fermer(), DJ.aller('collectif', x.g.nv)) }
+    });
+    return true;
+  };
   M.coll = g => (D.get('group', g.id) ? 'group' : 'cours');
   M.lieux = () => {
     const l = new Set(['En salle', 'Extérieur']);
@@ -69,6 +81,7 @@
         g.once = vers;
         g.day = DJ.date(vers).getDay();
         g.h = h;
+        g.sub = `${vers.split('-').reverse().join('/')} ${h}${g.dur ? ' · ' + g.dur : ''}`;
       } else {
         (g.cycles || []).forEach(c => (c.dates = [...new Set((c.dates || []).map(d => (d === de ? vers : d)))].sort()));
         g.hr = Object.assign({}, g.hr);
@@ -121,6 +134,7 @@
 
   /* ---------- Reporter ---------- */
   DJ.A.reporter = d => {
+    if (M.inscriptionsFigees(d.id)) return;
     const x = M.trouver(d.id);
     if (!x) return;
     const n = M.eleves(x.g).length,
@@ -128,7 +142,7 @@
     DJ.panneau(
       'Reporter',
       `<form class="dj-feuille" data-feuille="reporter" data-id="${esc(x.id)}">
-        <p class="t-corps t-second">Du ${esc(DJ.jourLong(x.d).toLowerCase())} au ${esc(DJ.jourLong(DJ.plus(x.d, 7)).toLowerCase())}, ${esc(x.h)}.${x.g.once ? '' : ' Les séances suivantes glissent d’une semaine.'}</p>
+        <p class="t-corps t-second">Séance du ${esc(DJ.jourLong(x.d).toLowerCase())}, ${esc(x.h)}.${x.g.once ? '' : ' Les séances suivantes glissent d’autant.'}</p>
         ${DJ.choix('semaines', 'Reporter au', opts, '1')}
         ${n ? `<div class="reglages__groupe">${DJ.inter('prevenir', `Prévenir ${n > 1 ? 'les ' + n + ' élèves' : 'l’élève'}`, true, 'message')}</div>` : ''}
         <button class="bouton bouton--principal bouton--plein" type="submit">${P('reporter')}<span class="bouton__nom">Reporter</span></button>
@@ -141,7 +155,7 @@
   const occupe = (d, h, dur, sauf) => {
     const a = DJ.minutes(h),
       b = a + R.durMin(dur);
-    return M.seances(d, d, 'moi').some(y => {
+    return M.partout(d, d, 'moi', true).some(y => {
       if (y.id === sauf || y.annulee) return false;
       const c = DJ.minutes(y.h);
       return c < b && a < c + R.durMin(y.dur);
@@ -192,7 +206,7 @@
       </form>`;
     }
   };
-  DJ.A.deplacer = d => DJ.aller('deplacer', d.id);
+  DJ.A.deplacer = d => M.inscriptionsFigees(d.id) || DJ.aller('deplacer', d.id);
   DJ.A.depJour = d => {
     SD.jour = d.id;
     DJ.redessiner();
@@ -213,7 +227,7 @@
     const fin = DJ.minutes(x.h) + R.durMin(x.dur);
     const l = M.enseignants().filter(k => k !== x.coach);
     const dispo = k => {
-      const conflit = M.seances(x.d, x.d, 'tous').find(
+      const conflit = M.partout(x.d, x.d, 'tous', true).find(
         y => y.coach === k && !y.annulee && DJ.minutes(y.h) < fin && DJ.minutes(x.h) < DJ.minutes(y.h) + R.durMin(y.dur)
       );
       return conflit

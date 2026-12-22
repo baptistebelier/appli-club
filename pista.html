@@ -7,6 +7,8 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="/Pista">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/img/app-icon-180.png?v=ja3">
 <link rel="icon" type="image/png" href="img/favicon.png">
 <!-- Nouvelle /Pista, écrite de zéro (21/12/2026). Elle ne charge AUCUN fichier de l'ancienne appli (public/*.html,
      editor.js, client.js, anciennes feuilles) : seulement le socle commun, le moteur de tournoi partagé avec le serveur
@@ -15,10 +17,14 @@
 <link rel="stylesheet" href="socle/jetons.css">
 <link rel="stylesheet" href="socle/base.css">
 <link rel="stylesheet" href="socle/composants.css">
+<link rel="stylesheet" href="socle/ambiance.css">
 <link rel="stylesheet" href="pista/pista.css">
 <script src="socle/pictos.js"></script>
 <script src="socle/logos.js"></script>
 <script src="socle/socle.js"></script>
+<script src="socle/graphes.js"></script>
+<script src="socle/ambiance.js"></script>
+<script src="socle/appareil.js"></script>
 <script src="/js/engine.js"></script>
 </head>
 <body>
@@ -32,6 +38,8 @@
 </div>
 <dialog class="panneau" id="pi-panneau" aria-labelledby="pi-panneau-titre"></dialog>
 <dialog class="fenetre" id="pi-fenetre" aria-labelledby="pi-fenetre-titre"></dialog>
+<script src="/js/animation.js"></script>
+<script src="/js/interne.js"></script>
 <script src="pista/outils.js"></script>
 <script src="pista/donnees.js"></script>
 <script src="pista/demo.js"></script>
@@ -41,6 +49,18 @@
 <script src="pista/programme.js"></script>
 <script src="pista/pointage.js"></script>
 <script src="pista/bureau.js"></script>
+<script src="pista/statistiques.js"></script>
+<script src="pista/preparer.js"></script>
+<script src="pista/simulation.js"></script>
+<script src="pista/tirage.js"></script>
+<script src="pista/envoi.js"></script>
+<script src="pista/documents.js"></script>
+<script src="pista/organiser.js"></script>
+<script src="pista/animation.js"></script>
+<script src="pista/interne.js"></script>
+<script src="pista/championnats.js"></script>
+<script src="pista/admin.js"></script>
+<script src="pista/profil.js"></script>
 <script src="pista/demarrage.js"></script>
 </body>
 </html>

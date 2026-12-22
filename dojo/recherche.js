@@ -15,15 +15,16 @@
     const t = DJ.plat(q.trim());
     if (t.length < 2)
       return DJ.etat('recherche', 'Cherche un élève, un groupe ou une séance', 'Deux lettres suffisent.');
-    const eleves = M.mesEleves()
+    const eleves = M.elevesAffiches()
         .filter(e => DJ.plat(e.n).includes(t))
         .slice(0, 6),
-      groupes = M.groupes()
+      groupes = D.reunir(() => M.groupes().map(g => ({ id: g.id, name: g.name, once: g.once, detail: M.creneau(g) })))
         .filter(g => !g.once && DJ.plat(g.name).includes(t))
         .slice(0, 6),
       cles = new Set(eleves.map(e => e.k)),
       ids = new Set(groupes.map(g => g.id));
-    const seances = M.seances(DJ.auj(), DJ.plus(DJ.auj(), 30), 'tous')
+    const seances = D.reunir(() => M.seances(DJ.auj(), DJ.plus(DJ.auj(), 30), 'tous'))
+      .sort((a, b) => a.d.localeCompare(b.d))
       .filter(
         x => !x.annulee && (ids.has(x.g.id) || M.eleves(x.g).some(k => cles.has(k)) || DJ.plat(x.g.name).includes(t))
       )
@@ -33,19 +34,19 @@
     const un = eleves.length === 1 ? eleves[0] : null;
     return (
       (eleves.length
-        ? `<h2 class="dj-section">Élèves</h2><div class="liste">${eleves.map(e => `<a class="ligne" href="#/eleve/${encodeURIComponent(e.k)}">${DJ.avatar(e.n)}<span class="ligne__textes"><span class="ligne__titre">${esc(e.n)}</span><span class="ligne__detail">${esc(M.situation(e.k).txt)}</span></span>${P('droite', 'ligne__chevron')}</a>`).join('')}</div>`
+        ? `<h2 class="dj-section">Élèves</h2><div class="liste">${eleves.map(e => `<a class="ligne" href="#/eleve/${encodeURIComponent(D.ref(e, e.k))}">${DJ.avatar(e.n)}<span class="ligne__textes"><span class="ligne__titre">${esc(e.n)}</span><span class="ligne__detail">${esc([e.sit.txt, D.tous && D.nomDe(e.dans)].filter(Boolean).join(' · '))}</span></span>${P('droite', 'ligne__chevron')}</a>`).join('')}</div>`
         : '') +
       (groupes.length
-        ? `<h2 class="dj-section">Groupes</h2><div class="liste">${groupes.map(g => `<a class="ligne" href="#/groupe/${encodeURIComponent(g.id)}">${DJ.avatar(g.name)}<span class="ligne__textes"><span class="ligne__titre">${esc(g.name)}</span><span class="ligne__detail">${esc(M.creneau(g))}</span></span>${P('droite', 'ligne__chevron')}</a>`).join('')}</div>`
+        ? `<h2 class="dj-section">Groupes</h2><div class="liste">${groupes.map(g => `<a class="ligne" href="#/groupe/${encodeURIComponent(D.ref(g, g.id))}">${DJ.avatar(g.name)}<span class="ligne__textes"><span class="ligne__titre">${esc(g.name)}</span><span class="ligne__detail">${esc([g.detail, D.tous && D.nomDe(g.dans)].filter(Boolean).join(' · '))}</span></span>${P('droite', 'ligne__chevron')}</a>`).join('')}</div>`
         : '') +
       (seances.length
-        ? `<h2 class="dj-section">Séances</h2><div class="liste">${seances.map(x => `<a class="ligne" href="#/seance/${encodeURIComponent(x.id)}"><span class="dj-pastille">${DJ.date(x.d).getDate()}</span><span class="ligne__textes"><span class="ligne__titre">${esc(`${DJ.jourLong(x.d)}, ${x.h}`)}</span><span class="ligne__detail">${esc([x.g.name, x.lieu].filter(Boolean).join(' · '))}</span></span>${P('droite', 'ligne__chevron')}</a>`).join('')}</div>`
+        ? `<h2 class="dj-section">Séances</h2><div class="liste">${seances.map(x => `<a class="ligne" href="#/seance/${encodeURIComponent(D.ref(x, x.id))}"><span class="dj-pastille">${DJ.date(x.d).getDate()}</span><span class="ligne__textes"><span class="ligne__titre">${esc(`${DJ.jourLong(x.d)}, ${x.h}`)}</span><span class="ligne__detail">${esc([x.g.name, x.lieu, D.tous && D.nomDe(x.dans)].filter(Boolean).join(' · '))}</span></span>${P('droite', 'ligne__chevron')}</a>`).join('')}</div>`
         : '') +
       (un
         ? `<h2 class="dj-section">Actions</h2><div class="liste">
-            <button class="ligne" type="button" data-a="nouvelleSeance" data-id="${esc(un.k)}">${P('agenda')}<span class="ligne__textes"><span class="ligne__titre">Programmer une séance</span></span><span class="t-petit t-second">${esc(un.n)}</span>${P('droite', 'ligne__chevron')}</button>
-            <button class="ligne" type="button" data-a="notePaiement" data-id="${esc(un.k)}">${P('argent')}<span class="ligne__textes"><span class="ligne__titre">Noter un paiement</span></span><span class="t-petit t-second">${esc(un.n)}</span>${P('droite', 'ligne__chevron')}</button>
-            <button class="ligne" type="button" data-a="eleveEcrire" data-id="${esc(un.k)}">${P('message')}<span class="ligne__textes"><span class="ligne__titre">Écrire</span></span><span class="t-petit t-second">${esc(un.n)}</span>${P('droite', 'ligne__chevron')}</button>
+            <button class="ligne" type="button" data-a="nouvelleSeance" data-club="${esc(un.dans)}" data-id="${esc(un.k)}">${P('agenda')}<span class="ligne__textes"><span class="ligne__titre">Programmer une séance</span></span><span class="t-petit t-second">${esc(un.n)}</span>${P('droite', 'ligne__chevron')}</button>
+            <button class="ligne" type="button" data-a="notePaiement" data-club="${esc(un.dans)}" data-id="${esc(un.k)}">${P('argent')}<span class="ligne__textes"><span class="ligne__titre">Noter un paiement</span></span><span class="t-petit t-second">${esc(un.n)}</span>${P('droite', 'ligne__chevron')}</button>
+            <button class="ligne" type="button" data-a="eleveEcrire" data-club="${esc(un.dans)}" data-id="${esc(un.k)}">${P('message')}<span class="ligne__textes"><span class="ligne__titre">Écrire</span></span><span class="t-petit t-second">${esc(un.n)}</span>${P('droite', 'ligne__chevron')}</button>
           </div>`
         : '')
     );
@@ -95,17 +96,33 @@
     });
     return l.sort((a, b) => b.at - a.at).slice(0, 30);
   };
+  /* réservations, absences, paiements, alertes : gardés par le serveur 30 jours (les messages sont déjà lus dans le club) */
+  let avis = [];
+  DJ.lireAvis = async () => {
+    if (D.mode !== 'live') return;
+    const lus = await D.api('/api/ram/notifs?app=coach').catch(() => null);
+    if (!lus) return;
+    const nb = avis.length;
+    avis = (lus.items || []).filter(x => !/#\/(dm|chan)\//.test(x.url || ''));
+    if (avis.length !== nb) DJ.redessiner();
+  };
+  setInterval(() => document.visibilityState === 'visible' && DJ.lireAvis(), 60000);
+  DJ.A.ouvrirAvis = d => DJ.ouvrirLien(d.url);
+  const notifs = () =>
+    D.reunir(M.notifications)
+      .concat(avis.map(x => ({ at: x.at, qui: x.title, txt: x.body, url: x.url || '' })))
+      .sort((a, b) => b.at - a.at);
   DJ.nNotifs = () => {
     const v = vu();
-    return M.notifications().filter(n => n.at > v).length;
+    return notifs().filter(n => n.at > v).length;
   };
   DJ.A.notifications = () => {
-    const l = M.notifications(),
+    const l = notifs(),
       v = vu(),
       nouvelles = l.filter(n => n.at > v),
       avant = l.filter(n => n.at <= v);
     const ligne = n =>
-      `<button class="ligne" type="button" data-fermer data-a="ouvrirConv" data-id="${esc(n.cid)}">${DJ.avatar(n.qui)}<span class="ligne__textes"><span class="ligne__titre">${esc(n.txt)}</span><span class="ligne__detail">${esc(DJ.depuis(n.at))}</span></span>${P('droite', 'ligne__chevron')}</button>`;
+      `<button class="ligne" type="button" data-fermer data-a="${n.url === undefined ? 'ouvrirConv' : 'ouvrirAvis'}" data-url="${esc(n.url || '')}" data-club="${esc(n.dans)}" data-id="${esc(n.cid)}">${DJ.avatar(n.qui)}<span class="ligne__textes"><span class="ligne__titre">${esc(n.txt)}</span><span class="ligne__detail">${esc(DJ.depuis(n.at))}</span></span>${P('droite', 'ligne__chevron')}</button>`;
     DJ.panneau(
       'Notifications',
       l.length
@@ -132,16 +149,19 @@
   };
 
   /* ---------- Nouveau ---------- */
-  DJ.A.nouveau = () => {
+  /* depuis une case vide du planning : le jour et l'heure sont déjà choisis */
+  DJ.A.nouveau = d => {
+    const quand = d && d.jour ? ` data-jour="${esc(d.jour)}" data-h="${esc(d.h || '')}"` : '';
     const ligne = (a, picto, nom, detail) =>
-      `<button class="ligne" type="button" data-a="${a}">${P(picto)}<span class="ligne__textes"><span class="ligne__titre">${esc(nom)}</span></span><span class="t-petit t-second">${esc(detail)}</span>${P('droite', 'ligne__chevron')}</button>`;
+      `<button class="ligne" type="button" data-a="${a}"${quand}>${P(picto)}<span class="ligne__textes"><span class="ligne__titre">${esc(nom)}</span></span><span class="t-petit t-second">${esc(detail)}</span>${P('droite', 'ligne__chevron')}</button>`;
     DJ.panneau(
-      'Nouveau',
+      quand ? `${DJ.jourCourt(d.jour)} · ${d.h}` : 'Nouveau',
       `<div class="liste dj-nouveau">
         ${ligne('nouvelleSeance', 'agenda', 'Séance', 'Une date, 1 à 4 élèves')}
         ${ligne('nouveauGroupe', 'groupe', 'Groupe', 'Chaque semaine')}
-        ${ligne('nouvelAchat', 'argent', 'Achat d’un élève', 'Pack, abonnement, séance')}
-        ${ligne('nouveauMessage', 'message', 'Message', 'Élève ou groupe')}
+        ${ligne('nouveauCollectif', 'cours', 'Cours ouvert', 'Inscriptions, stage')}
+        ${ligne('nouveauCreneau', 'interdit', 'Créneau bloqué', 'Pas de réservation')}
+        ${quand ? '' : ligne('nouvelAchat', 'argent', 'Achat d’un élève', 'Pack, abonnement, séance') + ligne('nouveauMessage', 'message', 'Message', 'Élève ou groupe')}
       </div>`
     );
   };
@@ -154,10 +174,10 @@
     const eleves = M.mesEleves();
     DJ.panneau(
       'Nouvelle séance',
-      `<form class="dj-feuille" data-form="seancePonctuelle">
+      `${d.id ? '' : DJ.ouCreer('nouvelleSeance', d)}<form class="dj-feuille" data-form="seancePonctuelle">
         ${eleves.length ? `<p class="t-petit-fort">Élèves</p><div class="filtres dj-eleves-choix" data-coche-nom="eleves">${eleves.map(e => `<button class="filtre" type="button" aria-pressed="${e.k === d.id}" data-v="${esc(e.k)}">${e.k === d.id ? P('cocher') : ''}${esc(e.n)}</button>`).join('')}</div>` : ''}
         ${DJ.champ('nouveau', eleves.length ? 'Ou un nouvel élève (prénom et nom)' : 'Élève (prénom et nom)', '', { max: 60 })}
-        <div class="dj-champs-2">${DJ.champ('date', 'Date', DJ.plus(DJ.auj(), 1), { type: 'date', requis: true })}${DJ.choix('h', 'Heure', heures(), '18 h')}</div>
+        <div class="dj-champs-2">${DJ.champ('date', 'Date', d.jour || DJ.plus(DJ.auj(), 1), { type: 'date', requis: true })}${DJ.choix('h', 'Heure', heures(), d.h || '18 h')}</div>
         <div class="dj-champs-2">${DJ.choix(
           'dur',
           'Durée',
@@ -197,17 +217,18 @@
     if (!eleves.length || !produits.length)
       return DJ.panneau(
         'Achat d’un élève',
-        DJ.etat(
-          'argent',
-          !eleves.length ? 'Pas encore d’élève' : 'Pas encore de formule',
-          !eleves.length
-            ? 'Ajoute d’abord un élève à un cours.'
-            : 'Tes packs et abonnements apparaîtront ici une fois créés.'
-        )
+        (d.id ? '' : DJ.ouCreer('nouvelAchat', d)) +
+          DJ.etat(
+            'argent',
+            !eleves.length ? 'Pas encore d’élève' : 'Pas encore de formule',
+            !eleves.length
+              ? 'Ajoute d’abord un élève à un cours.'
+              : 'Tes packs et abonnements apparaîtront ici une fois créés.'
+          )
       );
     DJ.panneau(
       'Achat d’un élève',
-      `<form class="dj-feuille" data-form="achat">
+      `${d.id ? '' : DJ.ouCreer('nouvelAchat', d)}<form class="dj-feuille" data-form="achat">
         ${DJ.choix(
           'eleve',
           'Élève',

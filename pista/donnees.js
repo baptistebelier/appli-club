@@ -10,6 +10,10 @@
 (function () {
   const PI = window.PI,
     E = window.Engine;
+  /* le moteur du tournoi ouvert : animation, tournoi interne, ou tournoi homologué */
+  const moteur = T => (T && T.kind === 'animation' ? window.Ani : T && T.kind === 'interne' ? window.Int : E),
+    migrer = T => (moteur(T) === E ? E.migrate(T) : T),
+    resoudre = T => (moteur(T) === E ? E.resolve(T) : {});
   const D = (PI.D = {
     mode: 'chargement', // chargement | demo | live | erreur
     tournois: [],
@@ -18,6 +22,7 @@
     R: null, // qui joue quoi (Engine.resolve), recalculé à chaque état
     rev: 0,
     canUndo: false,
+    simu: null, // simulation ouverte : { reel, histo } ; D.T est alors une copie, et rien ne part au serveur
     connecte: false,
     erreur: ''
   });
@@ -50,32 +55,54 @@
     const T = PI.copie(etat);
     file.concat(envoyees).forEach(a => {
       try {
-        E.reduce(T, a);
+        moteur(T).reduce(T, a);
       } catch (e) {
         /* refusée par le serveur entre-temps : sans effet */
       }
     });
+    if (D.simu) {
+      D.simu.reel = T; // le vrai tournoi continue de se mettre à jour derrière la simulation
+      return prevenir();
+    }
     D.T = T;
-    D.R = E.resolve(T);
+    D.R = resoudre(T);
     prevenir();
   }
 
   /* ---------- la liste des tournois ---------- */
   D.demarrer = async () => {
-    let r;
-    try {
-      r = await fetch('/api/tournaments', { credentials: 'include' });
-    } catch (e) {
-      r = null;
+    if (!/^https?:$/.test(location.protocol)) return demo(); // ouverte depuis un fichier : pas de serveur
+    const lireListe = () => fetch('/api/tournaments', { credentials: 'include' }).catch(() => null);
+    let r = await lireListe();
+    if (!r || r.status >= 500) {
+      await new Promise(ok => setTimeout(ok, 1500)); // réseau qui accroche : un second essai
+      r = await lireListe();
     }
-    if (!r || r.status === 401 || r.status === 404) return demo();
-    if (!r.ok) {
+    if (r && (r.status === 401 || r.status === 404)) {
+      window.Appareil.memoire.vider(); // plus de compte ici : rien de lui ne reste sur l'appareil
+      return demo();
+    }
+    const garde = r ? null : await window.Appareil.memoire.lire('pista'); // sans réseau : la dernière liste vue
+    if (!garde && (!r || !r.ok)) {
+      // une panne n'est pas une démonstration : on le dit, sinon on croit ses données perdues
       D.mode = 'erreur';
-      D.erreur = 'Le serveur ne répond pas.';
+      D.erreur = 'Pas de réseau, ou le serveur ne répond pas. Tes tournois sont bien gardés.';
       return prevenir();
     }
-    const d = await r.json();
+    const d = garde || (await r.json());
+    if (!garde) window.Appareil.memoire.ecrire('pista', d);
     D.mode = 'live';
+    D.modeles = d.presets || [];
+    D.mesModeles = d.mine || [];
+    // le compte connecté : montré dans les réglages et quand la liste est vide (on voit tout de suite un mauvais compte)
+    fetch('/api/me', { credentials: 'include' })
+      .then(x => x.json())
+      .then(x => {
+        D.moi = x.user || null;
+        D.compte = (x.user && x.user.email) || '';
+        prevenir();
+      })
+      .catch(() => {});
     D.tournois = (d.tournaments || []).filter(t => !t.example);
     prevenir(); // la liste s'affiche tout de suite, sans attendre le direct
     const enCours = PI.M.enCours();
@@ -87,13 +114,63 @@
       });
   };
 
+  /* relire la liste (après une création, une copie, une suppression) */
+  D.relire = async () => {
+    if (D.mode !== 'live') return;
+    const d = await fetch('/api/tournaments', { credentials: 'include' })
+      .then(x => x.json())
+      .catch(() => ({}));
+    if (d.tournaments) D.tournois = d.tournaments.filter(t => !t.example);
+    prevenir();
+  };
+  D.fermer = () => {
+    if (flux) flux.close();
+    flux = null;
+    D.tid = '';
+    D.T = D.R = D.simu = null;
+  };
+
+  /* ---------- la simulation : une copie du tournoi, sur cet appareil seulement ---------- */
+  const cleSimu = () => 'pista-simu-' + D.tid;
+  const jouerSimu = T => {
+    D.T = T;
+    D.R = resoudre(T);
+    ecrire(cleSimu(), { at: Date.now(), T });
+    prevenir();
+  };
+  D.simuGardee = () => lire(cleSimu(), null);
+  D.simuler = T => {
+    D.simu = { reel: D.simu ? D.simu.reel : D.T, histo: [] };
+    jouerSimu(T);
+  };
+  D.quitterSimu = () => {
+    if (!D.simu) return;
+    D.T = D.simu.reel;
+    D.simu = null;
+    D.R = resoudre(D.T);
+    prevenir();
+  };
+  /* attendre que le serveur ait confirmé les actions parties (5 s au plus) */
+  D.confirme = async () => {
+    for (let i = 0; i < 50 && envoyees.length; i++) await new Promise(ok => setTimeout(ok, 100));
+  };
+
   /* ---------- ouvrir un tournoi en direct ---------- */
-  let flux = null;
+  let flux = null,
+    attendu = 0;
+  function retenir(id) {
+    clearTimeout(attendu);
+    attendu = setTimeout(
+      () => D.tid === id && serveur && window.Appareil.memoire.ecrire('pista-tournoi', { id, etat: serveur }),
+      1500
+    );
+  }
+  addEventListener('online', () => D.relire());
   D.ouvrir = id => {
     if (D.tid === id && D.T) return Promise.resolve();
     if (flux) flux.close();
     D.tid = id;
-    D.T = null;
+    D.T = D.simu = null;
     if (D.mode === 'demo') {
       if (id === PI.DEMO.ID) poser(PI.DEMO.etat());
       else prevenir(); // les autres tournois de démonstration n'ont que leur résumé
@@ -130,15 +207,23 @@
             }
             brut = { rev: d.rev, state: E.applyDiff(brut.state, d.patch) };
           } else brut = { rev: d.rev, state: d.state };
-          serveur = E.migrate(PI.copie(brut.state));
+          serveur = migrer(PI.copie(brut.state));
           D.rev = d.rev;
           D.canUndo = !!d.canUndo;
           envoyees = envoyees.filter(a => a.cid !== d.cid && (!a.rev || a.rev > d.rev));
           D.connecte = true;
+          retenir(id);
           poser(serveur);
         };
         flux.onerror = () => {
           D.connecte = false;
+          // pas de réseau et rien à l'écran : le tournoi tel que cet appareil l'a vu la dernière fois
+          if (!D.T && flux.readyState === EventSource.CONNECTING)
+            window.Appareil.memoire.lire('pista-tournoi').then(g => {
+              if (!g || g.id !== id || D.tid !== id || D.T) return;
+              serveur = g.etat;
+              poser(serveur);
+            });
           prevenir();
           ok();
         };
@@ -155,15 +240,20 @@
     if (!D.T) return Promise.reject(new Error('Aucun tournoi ouvert'));
     const essai = PI.copie(D.T);
     try {
-      E.reduce(essai, { type, payload }); // refusée ici = refusée au serveur : on le dit tout de suite
+      moteur(essai).reduce(essai, { type, payload }); // refusée ici = refusée au serveur : on le dit tout de suite
     } catch (e) {
       window.Socle.message({ etat: 'erreur', titre: e.message });
       return Promise.reject(e);
     }
+    if (D.simu) {
+      D.simu.histo = D.simu.histo.slice(-29).concat([D.T]);
+      jouerSimu(essai);
+      return Promise.resolve({ ok: true });
+    }
     if (D.mode === 'demo') {
       PI.DEMO.historique.push(PI.copie(D.T));
       D.T = essai;
-      D.R = E.resolve(essai);
+      D.R = resoudre(essai);
       prevenir();
       return Promise.resolve({ ok: true });
     }
@@ -219,11 +309,16 @@
 
   /* défaire la dernière action (bandeau « Annuler ») */
   D.annuler = async () => {
+    if (D.simu) {
+      const avant = D.simu.histo.pop();
+      if (avant) jouerSimu(avant);
+      return;
+    }
     if (D.mode === 'demo') {
       const avant = PI.DEMO.historique.pop();
       if (avant) {
         D.T = avant;
-        D.R = E.resolve(avant);
+        D.R = resoudre(avant);
         prevenir();
       }
       return;
@@ -233,7 +328,7 @@
     );
   };
 
-  D.adresseConnexion = () => '/club/connexion?retour=' + encodeURIComponent(location.pathname);
+  D.adresseConnexion = () => '/club/acces.html?app=pista&retour=' + encodeURIComponent(location.pathname);
 
   function demo() {
     D.mode = 'demo';

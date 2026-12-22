@@ -31,12 +31,19 @@
 
   /* ---------- séances ---------- */
   M.idSeance = (g, d) => g.id + '.' + d;
-  M.seance = (g, d) =>
-    D.get('seance', M.idSeance(g, d)) || D.liste('seance').find(s => s.g === g.id && s.d === d) || null;
+  const parGroupeEtJour = () =>
+    D.uneFois('seances rangées', () => {
+      const m = new Map();
+      D.liste('seance').forEach(s => m.has(s.g + ' ' + s.d) || m.set(s.g + ' ' + s.d, s));
+      return m;
+    });
+  M.seance = (g, d) => D.get('seance', M.idSeance(g, d)) || parGroupeEtJour().get(g.id + ' ' + d) || null;
   M.annulee = (g, d) => (g.cancel || []).includes(d);
   /* toutes les séances d'une période, triées par jour puis par heure.
      qui : 'moi' (celles que j'enseigne) ou 'tous' (tous les cours du club) */
-  M.seances = (du, au, qui = 'moi') => {
+  M.seances = (du, au, qui = 'moi') =>
+    D.uneFois(`seances ${du} ${au} ${qui}`, () => compter(du, au, qui)).map(x => Object.assign({}, x));
+  const compter = (du, au, qui) => {
     const out = [];
     M.groupes().forEach(g => {
       for (let d = du; d <= au; d = DJ.plus(d, 1)) {
@@ -56,6 +63,45 @@
           lieu: (g.loc || {})[d] || g.defLoc || ''
         });
       }
+    });
+    return out.sort((a, b) => a.d.localeCompare(b.d) || DJ.minutes(a.h) - DJ.minutes(b.h));
+  };
+  /* mes séances dans tous mes clubs : celles du club ouvert, et celles que j'enseigne ailleurs (x.club : leur club).
+     Leur identifiant « club~groupe.date » ouvre la séance dans son club (coque.js). */
+  /* « toujours » : même quand un seul club est affiché (deux cours à la même heure, dans deux clubs) */
+  M.partout = (du, au, qui = 'moi', toujours = false) => {
+    const out = M.seances(du, au, qui);
+    if (!D.tous && !toujours) return out;
+    D.autres.forEach(a => {
+      const parId = new Map(),
+        parJour = new Map(),
+        cours = [];
+      a.items.forEach((v, k) => {
+        if (k.startsWith('seance/')) {
+          parId.set(v.id, v);
+          parJour.set(v.g + '.' + v.d, v);
+        } else if (k.startsWith('cours/') || (k.startsWith('group/') && v.type === 'train' && !v.old)) cours.push(v);
+      });
+      cours.forEach(g => {
+        for (let d = du; d <= au; d = DJ.plus(d, 1)) {
+          if (!R.trainOn(g, d)) continue;
+          const id = M.idSeance(g, d),
+            s = parId.get(id) || parJour.get(id) || null;
+          if (R.coachDe(g, d, s) !== a.moi) continue;
+          out.push({
+            g,
+            d,
+            s,
+            id: a.id + '~' + id,
+            club: a,
+            h: R.hAt(g, d),
+            dur: R.durAt(g, d),
+            coach: D.moi,
+            annulee: M.annulee(g, d),
+            lieu: (g.loc || {})[d] || g.defLoc || ''
+          });
+        }
+      });
     });
     return out.sort((a, b) => a.d.localeCompare(b.d) || DJ.minutes(a.h) - DJ.minutes(b.h));
   };

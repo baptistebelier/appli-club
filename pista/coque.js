@@ -16,9 +16,17 @@
   const MENU = [
     ['accueil', 'accueil', 'Accueil'],
     ['tournois', 'trophee', 'Tournois'],
+    ['calendrier', 'agenda', 'Calendrier'],
     ['joueurs', 'joueur', 'Joueurs'],
+    ['championnats', 'groupe', 'Championnats'],
     ['statistiques', 'statistiques', 'Statistiques']
   ];
+  /* une animation ou un tournoi interne a son propre écran */
+  PI.vueDe = t => {
+    const k = t && (t.kind || t.type);
+    return k === 'animation' || k === 'interne' ? k : 'tournoi';
+  };
+  const menuBas = () => (D.moi && D.moi.admin ? [['admin', 'cadenas', 'Administration']] : []).concat(MENU_BAS);
   const MENU_BAS = [
     ['recherche', 'recherche', 'Recherche'],
     ['reglages', 'reglages', 'Réglages']
@@ -46,26 +54,45 @@
   addEventListener('hashchange', () => {
     const avant = PI.S.vue;
     lireAdresse();
-    dessiner(avant !== PI.S.vue);
+    demander(avant !== PI.S.vue);
   });
 
   /* ---------- morceaux de la coque ---------- */
   const actif = () => (PI.ECRANS[PI.S.vue] || {}).menu || PI.S.vue;
   const lien = ([v, p, n]) =>
-    `<a class="lien-menu" href="#/${v}"${actif() === v ? ' aria-current="page"' : ''}>${P(p)}<span class="lien-menu__nom">${n}</span></a>`;
+    `<a class="lien-menu" href="#/${v}" title="${n}" aria-label="${n}"${actif() === v ? ' aria-current="page"' : ''}>${P(p)}<span class="lien-menu__nom">${n}</span></a>`;
+  /* jour ou nuit d'un toucher ; « Automatique » reste dans Réglages */
+  const sombre = () => {
+    const m = document.documentElement.dataset.mode;
+    return m ? m === 'nuit' : matchMedia('(prefers-color-scheme: dark)').matches;
+  };
+  const boutonMode = () => window.Socle.jourNuit(sombre());
+  PI.A.changerMode = () => {
+    try {
+      localStorage.setItem('pista-mode', sombre() ? 'jour' : 'nuit');
+    } catch (e) {
+      /* stockage interdit */
+    }
+    PI.appliquerMode();
+    // le curseur glisse sur place : rien d'autre à redessiner, les couleurs viennent du mode
+    document.querySelectorAll('.jour-nuit').forEach(x => x.setAttribute('aria-checked', String(sombre())));
+    if (PI.S.vue === 'reglages') setTimeout(PI.redessiner, 320);
+  };
+  matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => PI.redessiner());
   function laterale() {
-    const enCours = D.T && M.etape() !== 'preparer';
-    return `<div class="laterale__tete"><span class="laterale__logo"><span data-logo="pista" data-taille="28"></span><span class="pi-nom-appli">/Pista</span></span></div>
-      <button class="bouton bouton--plein laterale__nouveau" type="button" data-a="nouveauTournoi">${P('plus')}<span>Nouveau tournoi</span></button>
+    const vue = PI.vueDe(D.T),
+      nom = D.T ? esc(D.T.tournament.name) : '',
+      plie = document.getElementById('pi-laterale').hasAttribute('data-repliee');
+    return `<div class="laterale__tete"><button class="bouton-picto" type="button" data-a="replierMenu" aria-expanded="${!plie}" aria-label="${plie ? 'Agrandir le menu' : 'Réduire le menu'}" title="${plie ? 'Agrandir le menu' : 'Réduire le menu'}">${P('menu')}</button><span class="laterale__logo"><span data-logo="pista" data-taille="28"></span><span class="pi-nom-appli">/Pista</span></span></div>
+      <button class="bouton bouton--plein laterale__nouveau" type="button" data-a="nouveauTournoi" title="Nouveau tournoi" aria-label="Nouveau tournoi">${P('plus')}<span>Nouveau tournoi</span></button>
       <nav class="laterale__nav">${MENU.map(lien).join('')}${
-        enCours
-          ? `<a class="lien-menu pi-lien-direct" href="#/tournoi/${encodeURIComponent(D.tid)}"${actif() === 'tournoi' ? ' aria-current="page"' : ''}>${P('jouer')}<span class="lien-menu__nom">${esc(D.T.tournament.name)}</span></a>`
+        D.T
+          ? `<a class="lien-menu pi-lien-direct" href="#/${vue}/${encodeURIComponent(D.tid)}" title="${nom}" aria-label="Tournoi ouvert : ${nom}"${(vue === 'tournoi' ? actif() : PI.S.vue) === vue ? ' aria-current="page"' : ''}>${P('jouer')}<span class="lien-menu__nom">${nom}</span></a>`
           : ''
       }</nav>
-      <nav class="laterale__nav laterale__nav--bas">${MENU_BAS.map(lien).join('')}</nav>`;
+      <nav class="laterale__nav laterale__nav--bas">${boutonMode()}${menuBas().map(lien).join('')}</nav>`;
   }
   function barreBas() {
-    if (!D.T) return '';
     return (
       '<span class="barre-bas__curseur"></span>' +
       BARRE.map(
@@ -95,42 +122,79 @@
       `<div class="pi-entete__outils">${outils}</div>`
     );
   }
+  /* le menu réduit à ses pictos : au choix, retenu sur l'appareil ; sans choix, réduit sur iPad et grand sur ordinateur */
+  const etroit = matchMedia('(max-width: 1099px)');
+  function plierMenu() {
+    const c = localStorage.getItem('pista-menu');
+    document.getElementById('pi-laterale').toggleAttribute('data-repliee', c ? c === 'reduit' : etroit.matches);
+  }
+  PI.A.replierMenu = () => {
+    const l = document.getElementById('pi-laterale');
+    localStorage.setItem('pista-menu', l.hasAttribute('data-repliee') ? 'grand' : 'reduit');
+    plierMenu();
+    l.innerHTML = laterale();
+    window.Socle.init(l);
+    if (window.SocleLogos && SocleLogos.poser) SocleLogos.poser(l);
+    l.querySelector('[data-a="replierMenu"]').focus();
+  };
+  etroit.addEventListener('change', () => {
+    plierMenu();
+    PI.redessiner();
+  });
+  plierMenu();
   function bandeau() {
+    if (D.simu)
+      return `<div class="bandeau bandeau--attention pi-bandeau pi-bandeau--simu">${P('jouer')}<span class="bandeau__textes"><span class="bandeau__titre">Simulation</span><span class="bandeau__detail">Le vrai tournoi ne change pas, personne n’est prévenu.</span></span><span class="pi-bandeau__boutons"><button class="bouton bouton--surface bouton--petit" type="button" data-a="bilanSimu">Bilan</button><button class="bouton bouton--surface bouton--petit" type="button" data-a="quitterSimu">Quitter</button></span></div>`;
     if (D.mode === 'demo')
-      return `<div class="bandeau pi-bandeau">${P('info')}<span class="bandeau__textes"><span class="bandeau__titre">Tournoi de démonstration</span><span class="bandeau__detail">Rien n’est enregistré.</span></span>${/^https?:$/.test(location.protocol) ? `<a class="bouton bouton--surface bouton--petit" href="${esc(D.adresseConnexion())}">Se connecter</a>` : ''}</div>`;
+      return `<div class="bandeau pi-bandeau">${P('info')}<span class="bandeau__textes"><span class="bandeau__titre">Tournoi de démonstration</span><span class="bandeau__detail">Tu n’es pas connecté sur cet appareil.</span></span>${/^https?:$/.test(location.protocol) ? `<a class="bouton bouton--surface bouton--petit" href="${esc(D.adresseConnexion())}">Se connecter</a>` : ''}</div>`;
     if (D.mode === 'live' && D.tid && !D.connecte)
       return `<div class="bandeau bandeau--attention pi-bandeau">${P('horsligne')}<span class="bandeau__textes"><span class="bandeau__titre">Hors ligne</span><span class="bandeau__detail">Tes actions sont gardées et partiront au retour du réseau.</span></span></div>`;
     return '';
   }
 
   /* ---------- dessiner ---------- */
-  let prevu = 0;
-  PI.redessiner = () => {
+  /* plusieurs demandes à la suite font un seul dessin, après que l'élément touché s'est montré actif */
+  let prevu = false,
+    neuf = false;
+  PI.redessiner = () => demander(false);
+  function demander(nouvelEcran) {
+    neuf = neuf || !!nouvelEcran;
     if (prevu) return;
-    prevu = setTimeout(() => {
-      prevu = 0;
+    prevu = true;
+    const faire = () => {
+      const n = neuf;
+      prevu = neuf = false;
       try {
-        dessiner();
+        dessiner(n);
       } catch (e) {
         // un écran qui plante ne fige plus la page : on le dit, la navigation reste
         console.error(e);
         const page = document.getElementById('pi-page');
         if (page) page.innerHTML = PI.etat('attention', 'Cet écran n’a pas pu s’afficher', e.message || '');
       }
-    });
-  };
+    };
+    window.Socle.dessinerApres(faire, { cle: PI.S.vue, page: document.getElementById('pi-page') });
+  }
   function dessiner(nouvelEcran) {
     if (!PI.ECRANS[PI.S.vue]) lireAdresse();
+    // les écrans du jour J ne connaissent que le tournoi homologué : une animation ouvre le sien
+    if (PI.ECRANS[PI.S.vue].tournoi && PI.vueDe(D.T) !== 'tournoi') {
+      PI.S.vue = PI.vueDe(D.T);
+      PI.S.id = D.tid;
+    }
     const e = PI.ECRANS[PI.S.vue],
       page = document.getElementById('pi-page'),
       haut = nouvelEcran ? 0 : scrollY,
       racine = document.getElementById('pi');
+    const finir = window.Socle.avantDessin(racine, racine.dataset.vue || '');
     racine.dataset.vue = PI.S.vue;
+    racine.classList.toggle('sans-entree', !nouvelEcran);
     racine.classList.toggle('pi--sous-page', !!e.parent);
-    racine.classList.toggle('pi--sans-barre', !D.T);
+    racine.classList.toggle('pi--sans-barre', D.mode === 'chargement' || D.mode === 'erreur');
     if (D.mode === 'chargement') {
-      page.innerHTML =
-        '<div class="pi-chargement"><div class="squelette"></div><div class="squelette"></div><div class="squelette"></div></div>';
+      page.innerHTML = window.Socle.squelette(PI.S.vue === 'statistiques' ? 'chiffres' : 'page');
+    } else if (e.tournoi && !D.T && D.tid && D.mode === 'live') {
+      page.innerHTML = bandeau() + window.Socle.squelette('page');
     } else if (D.mode === 'erreur') {
       page.innerHTML = PI.etat(
         'attention',
@@ -172,6 +236,7 @@
     document.title = (e.titre ? e.titre(PI.S.id)[0] + ' · ' : '') + '/Pista';
     window.Socle.init(racine);
     if (window.SocleLogos && SocleLogos.poser) SocleLogos.poser(racine);
+    finir(PI.S.vue);
     scrollTo(0, haut);
     if (nouvelEcran) page.focus({ preventScroll: true });
   }
@@ -179,16 +244,18 @@
 
   /* ---------- briques communes ---------- */
   PI.etat = (picto, titre, texte, bouton, genre) =>
-    `<div class="etat${genre ? ' etat--' + genre : ''}"><span class="etat__signe">${P(picto)}</span><p class="etat__titre">${esc(titre)}</p>${texte ? `<p class="etat__texte">${esc(texte)}</p>` : ''}${bouton || ''}</div>`;
+    `<div class="etat${genre ? ' etat--' + genre : ''}">${window.Socle.ko(picto) || `<span class="etat__signe">${P(picto)}</span>`}<p class="etat__titre">${esc(titre)}</p>${texte ? `<p class="etat__texte">${esc(texte)}</p>` : ''}${bouton || ''}</div>`;
   PI.avatar = (nom, classe) => `<span class="avatar${classe ? ' ' + classe : ''}">${esc(PI.initiales(nom))}</span>`;
   PI.panneau = (titre, corps, pied, sous) => {
     const d = document.getElementById('pi-panneau');
     if (PI.panneauAutre) PI.panneauAutre();
     d.innerHTML = `<div class="panneau__poignee" aria-hidden="true"></div><div class="panneau__corps"><div class="panneau__tete"><div><h2 class="panneau__titre" id="pi-panneau-titre">${esc(titre)}</h2>${sous ? `<p class="t-petit t-second">${esc(sous)}</p>` : ''}</div><button class="bouton-picto" type="button" data-fermer aria-label="Fermer">${P('fermer')}</button></div>${corps}${pied || ''}</div>`;
     window.Socle.init(d);
-    if (!d.open) window.Socle.ouvrir(d);
+    window.Socle.ouvrir(d);
     return d;
   };
+  /* « P250 », « AM » : le sigle entier, pas des initiales */
+  PI.sigle = t => `<span class="avatar pi-sigle">${esc(M.sigle(t))}</span>`;
   PI.fermerPanneau = () => window.Socle.fermer(document.getElementById('pi-panneau'));
   PI.confirmer = ({ titre, texte, oui, non = 'Garder', danger }) =>
     new Promise(ok => {
@@ -219,6 +286,19 @@
     });
 
   /* ---------- gestes ---------- */
+  /* un double appui sur « Enregistrer » n'envoie le formulaire qu'une fois */
+  document.addEventListener(
+    'submit',
+    ev => {
+      const f = ev.target,
+        t = Date.now();
+      if (t - (+f.dataset.envoye || 0) < 800) {
+        ev.preventDefault();
+        ev.stopImmediatePropagation();
+      } else f.dataset.envoye = t;
+    },
+    true
+  );
   document.addEventListener('click', ev => {
     const a = ev.target.closest('[data-a]');
     if (a && PI.A[a.dataset.a]) {
@@ -228,18 +308,22 @@
   });
   PI.A.retour = () => {
     const e = PI.ECRANS[PI.S.vue] || {};
-    PI.aller(e.parent || accueil());
+    PI.aller(e.parent || accueil(), e.parent === 'tournoi' ? D.tid : '');
   };
   PI.A.recharger = () => location.reload();
   PI.A.menuTel = () =>
     PI.panneau(
       'Menu',
-      `<nav class="liste pi-menu-tel">${MENU.concat(MENU_BAS)
+      `<nav class="liste pi-menu-tel">${
+        D.T
+          ? `<a class="ligne" href="#/${PI.vueDe(D.T)}/${encodeURIComponent(D.tid)}" data-fermer>${P('crayon')}<span class="ligne__textes"><span class="ligne__titre">Préparer et résultats</span><span class="ligne__detail">${esc(D.T.tournament.name)}</span></span>${P('droite', 'ligne__chevron')}</a>`
+          : ''
+      }${MENU.concat(menuBas())
         .map(
           ([v, p, n]) =>
             `<a class="ligne" href="#/${v}" data-fermer>${P(p)}<span class="ligne__textes"><span class="ligne__titre">${n}</span></span>${P('droite', 'ligne__chevron')}</a>`
         )
-        .join('')}</nav>`
+        .join('')}</nav>${boutonMode()}`
     );
   PI.A.choisirTournoi = () => {
     const l = D.tournois.filter(t => !t.closed);
@@ -249,10 +333,15 @@
         ? `<div class="liste">${l
             .map(
               t =>
-                `<button class="ligne" type="button" data-a="ouvrirTournoi" data-id="${esc(t.id)}"${t.id === D.tid ? ' aria-selected="true"' : ''}>${PI.avatar(M.sigle(t), 'pi-sigle')}<span class="ligne__textes"><span class="ligne__titre">${esc(t.name)}</span><span class="ligne__detail">${esc(M.resume(t))}</span></span>${t.id === D.tid ? P('cocher') : P('droite', 'ligne__chevron')}</button>`
+                `<button class="ligne" type="button" data-a="ouvrirTournoi" data-id="${esc(t.id)}"${t.id === D.tid ? ' aria-selected="true"' : ''}>${PI.sigle(t)}<span class="ligne__textes"><span class="ligne__titre">${esc(t.name)}</span><span class="ligne__detail">${esc(M.resume(t))}</span></span>${t.id === D.tid ? P('cocher') : P('droite', 'ligne__chevron')}</button>`
             )
             .join('')}</div>`
-        : PI.etat('trophee', 'Pas de tournoi', 'Crée ton tournoi sur ordinateur ou iPad.')
+        : PI.etat(
+            'trophee',
+            'Pas de tournoi',
+            D.compte ? 'Aucun tournoi sur le compte ' + D.compte + '.' : '',
+            `<button class="bouton bouton--principal" type="button" data-a="nouveauTournoi">Nouveau tournoi</button>`
+          )
     );
   };
   PI.A.ouvrirTournoi = async d => {
@@ -264,8 +353,13 @@
         titre: 'Démonstration',
         detail: `« ${t ? t.name : 'Ce tournoi'} » n’existe que dans la liste.`
       });
-    await D.ouvrir(d.id);
-    PI.aller(PI.large() ? 'tournoi' : 'terrains', PI.large() ? d.id : '');
+    if (PI.vueDe(t) !== 'tournoi') return PI.aller(PI.vueDe(t), d.id);
+    const ouvert = D.ouvrir(d.id);
+    if (PI.large()) return PI.aller('tournoi', d.id); // l'écran vient tout de suite, en squelette s'il le faut
+    await ouvert;
+    // au téléphone : le jour J s'ouvre sur les terrains, un tournoi pas encore tiré sur sa préparation
+    const etapes = PI.large() || !D.T || !D.T.draw || !D.T.draw.built;
+    PI.aller(etapes ? 'tournoi' : 'terrains', etapes ? d.id : '');
   };
 
   PI.lancer = () => {

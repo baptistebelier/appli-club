@@ -13,6 +13,8 @@ body {
   -webkit-font-smoothing: antialiased;
   -webkit-tap-highlight-color: transparent;
 }
+/* la barre de défilement garde sa place même sur un écran court : passer d’un onglet long à un court ne change plus la largeur */
+@media (min-width: 600px) { html { scrollbar-gutter: stable; } }
 img, svg, video { display: block; max-width: 100%; }
 button, input, select, textarea { font: inherit; color: inherit; }
 button { cursor: pointer; }
@@ -23,7 +25,7 @@ a { color: inherit; }
 /* Coins continus (squircle) partout où le navigateur sait les dessiner ; Safari garde l'arrondi rond */
 @supports (corner-shape: squircle) {
   :where(*, *::before, *::after) { corner-shape: squircle; }
-  :where(.rond, .avatar, .interrupteur__bouton, .pilule) { corner-shape: round; }
+  :where(.rond, .avatar, .nombre, .etape__num, .dj-pastille, .interrupteur__bouton, .pilule) { corner-shape: round; }
 }
 
 /* Textes : une classe par style Figma */

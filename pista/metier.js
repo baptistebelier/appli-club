@@ -16,9 +16,9 @@
       .sort((a, b) => (b.dateStart || '').localeCompare(a.dateStart || ''))[0] || null;
   M.aVenir = () =>
     D.tournois
-      .filter(t => !t.closed && (t.dateStart || '') > PI.auj())
+      .filter(t => !fini(t) && (!t.dateStart || t.dateStart >= PI.auj()))
       .sort((a, b) => (a.dateStart || '').localeCompare(b.dateStart || ''));
-  M.passes = () => D.tournois.filter(t => fini(t) && (t.dateStart || '') <= PI.auj());
+  M.passes = () => D.tournois.filter(t => fini(t) || (t.dateStart && t.dateStart < PI.auj()));
   M.resume = t => {
     const quoi =
       t.type === 'animation' || t.kind === 'animation'
@@ -27,11 +27,7 @@
     return [t.dateStart ? PI.jourCourt(t.dateStart) : '', quoi].filter(Boolean).join(' · ');
   };
   M.sigle = t =>
-    t.type === 'animation' || t.kind === 'animation'
-      ? 'AM'
-      : t.type === 'interne'
-        ? 'IN'
-        : String(t.category || 'T').replace(/^P(\d)\d*$/, 'P$1');
+    t.type === 'animation' || t.kind === 'animation' ? 'AM' : t.type === 'interne' ? 'IN' : String(t.category || 'T');
 
   /* ---------- le tournoi ouvert ---------- */
   const T = () => D.T;
@@ -48,9 +44,19 @@
   /* « Roux – Faure » */
   M.nomPaire = id => {
     const p = M.paire(id);
+    if (p && p.fictif) return 'Paire fictive ' + (String(p.p1.last).match(/\d+/) || [''])[0];
     return p ? `${PI.nomJoueur(p.p1)} – ${PI.nomJoueur(p.p2)}` : '';
   };
   /* le nom d'un côté d'un match, même avant qu'on sache qui joue (« Vainqueur M12 », « 2e poule B ») */
+  /* personne ne viendra de ce côté : un exempt, ou le perdant d'un match qui a un exempt */
+  const vide = (m, s) => {
+    const src = m['src' + s] || {};
+    if (src.pair === 'BYE') return true;
+    const x = src.from && M.match(src.from);
+    if (!x || x.num) return false;
+    const n = vide(x, 'A') + vide(x, 'B');
+    return src.take === 'L' ? n > 0 : n === 2;
+  };
   M.cote = (m, s) => {
     const r = D.R[m.id],
       id = r && r[s];
@@ -60,6 +66,11 @@
     if (src.poule) return `${src.rank}${src.rank === 1 ? 'er' : 'e'} poule ${src.poule}`;
     if (src.from) {
       const x = M.match(src.from);
+      // un match sans numéro a un exempt : on montre directement qui en sort
+      if (x && !x.num && src.take === 'W') {
+        if (vide(x, 'B')) return M.cote(x, 'A');
+        if (vide(x, 'A')) return M.cote(x, 'B');
+      }
       return `${src.take === 'W' ? 'Vainqueur' : 'Perdant'} M${x && x.num ? x.num : '?'}`;
     }
     return 'Exempt';
@@ -146,6 +157,19 @@
     const l = T().matches.filter(M.reel);
     return { faits: l.filter(m => M.etat(m) === 'done').length, total: l.length };
   };
+  /* la ligne du tournoi ouvert, dans la liste, suit son état (clôturé, matchs joués, nom, dates…) */
+  D.ecouter(() => {
+    const l = T() && D.tournois.find(x => x.id === D.tid);
+    if (!l || D.mode === 'demo' || D.simu) return;
+    const t = T().tournament,
+      c = M.compte();
+    ['name', 'category', 'gender', 'dateStart', 'dateEnd', 'startTime', 'club', 'maxPairs'].forEach(k => (l[k] = t[k]));
+    l.closed = !!t.closed;
+    l.drawn = !!(T().draw && T().draw.built);
+    l.pairs = T().pairs.filter(p => !p.withdrawn).length;
+    l.matches = c.total;
+    l.done = c.faits;
+  });
   /* alertes : repos trop court et contrôles du jour (moteur) */
   M.alertes = () => {
     if (!T() || !T().draw) return [];
