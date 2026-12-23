@@ -45,7 +45,19 @@
     const [vue, ...reste] = location.hash.replace(/^#\/?/, '').split('/');
     PI.S.vue = PI.ECRANS[vue] ? vue : accueil();
     PI.S.id = decodeURIComponent(reste.join('/'));
+    // sur grand écran, un réglage s'ouvre à côté de la liste : on reste sur l'écran de la liste
+    const p = PI.ECRANS[(PI.ECRANS[PI.S.vue] || {}).parent];
+    if (p && p.choisir && cote.matches) {
+      p.choisir(PI.S.id);
+      PI.S.vue = PI.ECRANS[PI.S.vue].parent;
+      PI.S.id = '';
+    }
   }
+  const cote = matchMedia('(min-width: 1100px)');
+  cote.addEventListener('change', () => {
+    lireAdresse();
+    dessiner();
+  });
   PI.aller = (vue, id) => {
     const h = '#/' + vue + (id ? '/' + encodeURIComponent(id) : '');
     if (location.hash === h) dessiner();
@@ -106,7 +118,7 @@
   PI.choixTournoi = sous => {
     const t = D.T ? D.T.tournament : null;
     const nom = t ? [t.category, t.name].filter(Boolean).join(' · ') : 'Choisir un tournoi';
-    return `<button class="pi-choix-tournoi" type="button" data-a="choisirTournoi">${esc(sous || nom)}${P('bas', 'picto--petit')}</button>`;
+    return `<button class="pi-choix-tournoi" type="button" data-a="choisirTournoi"><span>${esc(sous || nom)}</span>${P('bas', 'picto--petit')}</button>`;
   };
   function entete(e) {
     const [titre, sous] = e.titre ? e.titre(PI.S.id) : ['', ''];
@@ -119,7 +131,8 @@
       `<div class="entete__titres"><h1 class="entete__titre">${esc(titre)}</h1>${
         e.tournoi && !PI.large() ? PI.choixTournoi(sous) : sous ? `<span class="entete__sous">${esc(sous)}</span>` : ''
       }</div>` +
-      `<div class="pi-entete__outils">${outils}</div>`
+      `<div class="pi-entete__outils">${outils}</div>` +
+      PI.compteEntete()
     );
   }
   /* le menu réduit à ses pictos : au choix, retenu sur l'appareil ; sans choix, réduit sur iPad et grand sur ordinateur */
@@ -147,7 +160,7 @@
       return `<div class="bandeau bandeau--attention pi-bandeau pi-bandeau--simu">${P('jouer')}<span class="bandeau__textes"><span class="bandeau__titre">Simulation</span><span class="bandeau__detail">Le vrai tournoi ne change pas, personne n’est prévenu.</span></span><span class="pi-bandeau__boutons"><button class="bouton bouton--surface bouton--petit" type="button" data-a="bilanSimu">Bilan</button><button class="bouton bouton--surface bouton--petit" type="button" data-a="quitterSimu">Quitter</button></span></div>`;
     if (D.mode === 'demo')
       return `<div class="bandeau pi-bandeau">${P('info')}<span class="bandeau__textes"><span class="bandeau__titre">Tournoi de démonstration</span><span class="bandeau__detail">Tu n’es pas connecté sur cet appareil.</span></span>${/^https?:$/.test(location.protocol) ? `<a class="bouton bouton--surface bouton--petit" href="${esc(D.adresseConnexion())}">Se connecter</a>` : ''}</div>`;
-    if (D.mode === 'live' && D.tid && !D.connecte)
+    if (D.mode === 'live' && D.tid && !D.connecte && !D.enRoute)
       return `<div class="bandeau bandeau--attention pi-bandeau">${P('horsligne')}<span class="bandeau__textes"><span class="bandeau__titre">Hors ligne</span><span class="bandeau__detail">Tes actions sont gardées et partiront au retour du réseau.</span></span></div>`;
     return '';
   }
@@ -173,7 +186,11 @@
         if (page) page.innerHTML = PI.etat('attention', 'Cet écran n’a pas pu s’afficher', e.message || '');
       }
     };
-    window.Socle.dessinerApres(faire, { cle: PI.S.vue, page: document.getElementById('pi-page') });
+    window.Socle.dessinerApres(faire, {
+      cle: PI.S.vue,
+      page: document.getElementById('pi-page'),
+      detail: '.reglages-deux > :last-child'
+    });
   }
   function dessiner(nouvelEcran) {
     if (!PI.ECRANS[PI.S.vue]) lireAdresse();
@@ -186,7 +203,9 @@
       page = document.getElementById('pi-page'),
       haut = nouvelEcran ? 0 : scrollY,
       racine = document.getElementById('pi');
-    const finir = window.Socle.avantDessin(racine, racine.dataset.vue || '');
+    const venu = racine.dataset.vue || '',
+      finir = window.Socle.avantDessin(racine, venu),
+      placer = window.Colonnes.avant(racine, page);
     racine.dataset.vue = PI.S.vue;
     racine.classList.toggle('sans-entree', !nouvelEcran);
     racine.classList.toggle('pi--sous-page', !!e.parent);
@@ -236,8 +255,15 @@
     document.title = (e.titre ? e.titre(PI.S.id)[0] + ' · ' : '') + '/Pista';
     window.Socle.init(racine);
     if (window.SocleLogos && SocleLogos.poser) SocleLogos.poser(racine);
-    finir(PI.S.vue);
+    // plus loin (une fiche), on avance ; vers l'écran d'où l'on vient, on recule ; à côté, simple fondu
+    const rang = v => {
+      let n = 0;
+      for (let x = PI.ECRANS[v]; x && x.parent && n < 5; x = PI.ECRANS[x.parent]) n++;
+      return n;
+    };
     scrollTo(0, haut);
+    placer(nouvelEcran);
+    finir(PI.S.vue, { nouvel: nouvelEcran, sens: Math.sign(rang(PI.S.vue) - rang(venu)) });
     if (nouvelEcran) page.focus({ preventScroll: true });
   }
   PI.dessiner = dessiner;
@@ -248,10 +274,12 @@
   PI.avatar = (nom, classe) => `<span class="avatar${classe ? ' ' + classe : ''}">${esc(PI.initiales(nom))}</span>`;
   PI.panneau = (titre, corps, pied, sous) => {
     const d = document.getElementById('pi-panneau');
+    const suite = window.Socle.suivre(d);
     if (PI.panneauAutre) PI.panneauAutre();
     d.innerHTML = `<div class="panneau__poignee" aria-hidden="true"></div><div class="panneau__corps"><div class="panneau__tete"><div><h2 class="panneau__titre" id="pi-panneau-titre">${esc(titre)}</h2>${sous ? `<p class="t-petit t-second">${esc(sous)}</p>` : ''}</div><button class="bouton-picto" type="button" data-fermer aria-label="Fermer">${P('fermer')}</button></div>${corps}${pied || ''}</div>`;
     window.Socle.init(d);
     window.Socle.ouvrir(d);
+    suite();
     return d;
   };
   /* « P250 », « AM » : le sigle entier, pas des initiales */

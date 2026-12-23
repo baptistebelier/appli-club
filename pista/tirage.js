@@ -154,15 +154,14 @@
     }`;
   }
   PI.A.tirageCartes = () =>
-    D.agir('draw/prepare', { method: 'auto', spectacle: true }).then(
-      () =>
-        window.Socle.message({
-          etat: 'info',
-          titre: 'Les cartes sont mélangées',
-          detail: 'Touche une carte, ou laisse faire le hasard.'
-        }),
-      rien
-    );
+    D.agir('draw/prepare', { method: 'auto', spectacle: true }).then(() => {
+      D.agir('display/set', { tv: 'draw', rotate: false }).catch(() => {}); // la salle suit le tirage
+      window.Socle.message({
+        etat: 'info',
+        titre: 'Les cartes sont mélangées',
+        detail: 'Touche une carte, ou laisse faire le hasard. L’écran TV suit le tirage.'
+      });
+    }, rien);
   const fini = async () => {
     if (!tire()) return;
     await D.agir('schedule/auto', {}).catch(rien);
@@ -192,8 +191,8 @@
               : `<h2 class="pi-section">Convocations</h2>${apercu()}`;
     // pendant le tirage carte par carte, et pour les poules pas encore tirées, le tirage prend la grande place
     if (enCours || !C1 || (poules() && !tire()))
-      return `<div class="pi-bureau"><div class="pi-bureau__principal pi-tirage">${T1}</div><aside class="pi-bureau__cote">${C1}</aside></div>`;
-    return `<div class="pi-bureau"><div class="pi-bureau__principal">${C1}</div><aside class="pi-bureau__cote">${T1}</aside></div>`;
+      return `<div class="colonnes pi-bureau"><div class="pi-bureau__principal pi-tirage">${T1}</div><aside class="pi-bureau__cote">${C1}</aside></div>`;
+    return `<div class="colonnes pi-bureau"><div class="pi-bureau__principal">${C1}</div><aside class="pi-bureau__cote">${T1}</aside></div>`;
   };
 
   /* ---------- le format d'un match ---------- */

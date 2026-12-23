@@ -32,6 +32,13 @@
   /* un écran d'un autre type que le tournoi ouvert : il s'ouvre d'abord, puis l'écran se redessine */
   PI.attendre = id => {
     if (D.T && D.tid === id) return '';
+    if (!id || (D.mode === 'demo' && !D.tournois.some(t => t.id === id)))
+      return PI.etat(
+        'trophee',
+        'Tournoi introuvable',
+        'Ouvre-le depuis la liste de tes tournois.',
+        `<a class="bouton bouton--principal" href="#/tournois"><span class="bouton__nom">Voir mes tournois</span></a>`
+      );
     D.ouvrir(id);
     return window.Socle.squelette('page');
   };
@@ -66,7 +73,7 @@
       lancee = a.rounds.length > 0,
       n = a.players.filter(p => !p.out).length,
       paires = a.format === 'equipes';
-    return `<div class="pi-bureau"><div class="pi-bureau__principal"><h2 class="pi-section">${esc(PI.pluriel(n, 'joueur'))}</h2>${
+    return `<div class="colonnes pi-bureau"><div class="pi-bureau__principal"><h2 class="pi-section">${esc(PI.pluriel(n, 'joueur'))}</h2>${
       a.players.length
         ? `<div class="liste">${a.players
             .map(

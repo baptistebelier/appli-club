@@ -542,6 +542,10 @@ textarea.champ__saisie { resize: vertical; min-height: 4.5rem; }
 .onglet-bas__nom { display: none; color: var(--c-on-structure); white-space: nowrap; }
 .onglet-bas[aria-current="page"] { flex: 0 0 auto; padding: 0 var(--space-4) 0 var(--space-2); color: var(--c-structure-accent); }
 .onglet-bas[aria-current="page"] .onglet-bas__nom { display: inline; }
+@media (max-width: 374px) {
+  .onglet-bas { padding: 0; }
+  .onglet-bas[aria-current="page"] { padding: 0 var(--space-2); gap: var(--space-1); }
+}
 .barre-bas:not(:has(.barre-bas__curseur)) .onglet-bas[aria-current="page"] { background: var(--c-structure-raised); }
 
 /* Barre latérale (ordinateur et iPad) : le bouton de repli est à gauche et ne bouge jamais */
@@ -562,6 +566,7 @@ textarea.champ__saisie { resize: vertical; min-height: 4.5rem; }
 .laterale[data-repliee] { --larg: var(--size-sidebar-folded); }
 .laterale__tete { display: flex; align-items: center; gap: var(--space-2); min-height: var(--size-tap); }
 .laterale__tete .bouton-picto { background: none; box-shadow: none; color: var(--c-on-structure); }
+@media (hover: hover) { .laterale__tete .bouton-picto:hover:not(:disabled) { background: color-mix(in srgb, var(--c-structure-raised) 70%, transparent); } } /* le survol des autres boutons du menu */
 .laterale__logo { display: flex; align-items: center; gap: var(--space-2); font: var(--t-section); text-transform: uppercase; white-space: nowrap; }
 .laterale__club {
   display: flex;
@@ -623,6 +628,8 @@ button.lien-menu { width: 100%; border: 0; background: none; cursor: pointer; te
   font: var(--t-petit-fort);
   cursor: pointer;
 }
+/* menu réduit : le bouton paraît petit, le doigt a 44 px */
+.jour-nuit::before { content: ''; position: absolute; inset: -0.375rem 0; }
 .jour-nuit__curseur {
   position: absolute;
   top: var(--space-1);
@@ -686,7 +693,7 @@ button.lien-menu { width: 100%; border: 0; background: none; cursor: pointer; te
 .dossier:has(.dossier__onglet:first-child[aria-selected="true"]) .dossier__panneau { border-top-left-radius: 0; }
 /* coin haut droit : Socle (coinsPoses), carré seulement si l'onglet ouvert touche vraiment ce bord */
 
-/* En-têtes : le titre est posé sur le fond, sans boîte, et défile avec la page */
+/* En-têtes : le titre est posé sur le fond, sans boîte ; il reste en haut de l'écran, le contenu s'efface dessous */
 .entete {
   display: flex;
   align-items: center;
@@ -694,10 +701,31 @@ button.lien-menu { width: 100%; border: 0; background: none; cursor: pointer; te
   min-height: 4rem;
   padding: calc(var(--space-2) + var(--safe-haut)) var(--space-4) var(--space-2);
 }
+@media (min-height: 480px) { :is(.dj-zone, .pi-zone) > .entete { position: sticky; top: 0; z-index: 10; } }
+@media (min-height: 480px) and (min-width: 768px) { :is(.dj-zone, .pi-zone) > .entete { top: var(--space-4); } }
+/* le voile : seulement quand du contenu passe dessous (colonnes.js pose data-defile) */
+:is(.dj-zone, .pi-zone) > .entete::before { content: ''; position: absolute; z-index: -1; inset: calc(-1 * var(--space-4)) calc(-1 * var(--space-2)) -1.25rem; background: linear-gradient(to bottom, var(--c-background) calc(100% - 1.75rem), transparent); opacity: 0; pointer-events: none; transition: opacity var(--duree-courte) var(--ease-vif); }
+@media (max-width: 767px) { :is(.dj-zone, .pi-zone) > .entete::before { inset-inline: 0; } }
+@media (min-height: 480px) { [data-defile] > :is(.dj-zone, .pi-zone) > .entete::before { opacity: 1; } }
+html { scroll-padding-top: var(--entete, 0px); }
+/* une colonne ou une discussion qui défile seule s'efface de la même façon à son bord haut */
+:is(.colonnes > *, .discussion__fil)[data-defile] { -webkit-mask-image: linear-gradient(to bottom, transparent, #000 1.5rem); mask-image: linear-gradient(to bottom, transparent, #000 1.5rem); }
 .entete__titres { flex: 1; min-width: 0; }
 .entete__titre { font: var(--t-ecran); text-transform: uppercase; overflow-wrap: anywhere; }
 .entete--sous-page .entete__titre { font: var(--t-section); }
 .entete__sous { display: inline-flex; align-items: center; gap: var(--space-1); border: 0; background: none; padding: 0; font: var(--t-petit-fort); color: var(--c-text-secondary); }
+/* le compte connecté : photo et nom ; au téléphone, le prénom passe sous la photo */
+.entete__compte { flex: none; display: flex; align-items: center; gap: var(--space-2); min-height: var(--size-tap); max-width: 14rem; padding: 0.375rem var(--space-4) 0.375rem 0.375rem; border-radius: var(--radius-pill); corner-shape: round; background: var(--c-surface); color: var(--c-text); font: var(--t-petit-fort); text-decoration: none; }
+.entete__compte-nom { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.entete__absent { background: var(--c-sunken); color: var(--c-text-secondary); }
+@media (max-width: 1099px) { .entete__compte-suite { display: none; } }
+@media (max-width: 767px) {
+  .entete--sous-page .entete__compte { display: none; }
+  .entete { gap: var(--space-2); }
+  .entete__compte { gap: 0.375rem; padding: 0; background: none; border-radius: var(--radius-control); font-size: 0.8125rem; }
+  .entete__compte-nom { max-width: 4.25rem; }
+  .entete__compte:has(.entete__absent) .entete__compte-nom { white-space: normal; line-height: 1rem; }
+}
 .entete--ordi { padding: var(--space-6) 0 var(--space-4); }
 .entete--ordi .entete__titre { font: var(--t-ecran); }
 
@@ -770,7 +798,8 @@ button.lien-menu { width: 100%; border: 0; background: none; cursor: pointer; te
     box-shadow var(--duree-entree) var(--ease-vif), opacity var(--duree-entree) var(--ease-vif);
 }
 .ligne__textes { flex: 1; min-width: 0; display: flex; flex-direction: column; }
-.ligne__titre { font: var(--t-corps-fort); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* un nom long passe à la ligne (deux au plus) au lieu d'être coupé */
+.ligne__titre { font: var(--t-corps-fort); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
 .ligne__detail { font: var(--t-petit); color: var(--c-text-secondary); }
 .ligne__chevron { width: var(--size-icon-small); height: var(--size-icon-small); color: var(--c-text-secondary); }
 @media (hover: hover) { a.ligne:hover, button.ligne:hover { background: var(--c-sunken); } }
@@ -910,6 +939,12 @@ a.ligne:active, button.ligne:active { background: var(--c-sunken); }
   padding: 0.75rem;
   border-radius: var(--radius-card);
   background: var(--c-sunken);
+}
+/* au téléphone, le bouton passe sous le texte */
+@media (max-width: 479px) {
+  .bandeau { flex-wrap: wrap; }
+  .bandeau > .bandeau__textes { flex-basis: calc(100% - 3rem); }
+  .bandeau > .bouton { flex: 1 1 100%; }
 }
 .bandeau > .picto { color: var(--c-warning); }
 .bandeau__textes { flex: 1; min-width: 0; display: flex; flex-direction: column; }
@@ -1132,8 +1167,22 @@ dialog[data-sortie]::backdrop { animation: socle-fondu 200ms var(--ease-sortie) 
 .roule__pos { display: inline-block; height: 1lh; overflow: hidden; }
 .roule__col { display: flex; flex-direction: column; transform: translateY(calc(-1lh * var(--d, 0))); transition: transform 600ms var(--ease-vif); }
 .roule__col span { height: 1lh; }
+/* Chiffres qui changent (mouvement.js) : le vrai chiffre garde la place, la colonne défile par-dessus */
+.chiffre-roule { position: relative; display: inline-block; overflow: clip; color: transparent; }
+.chiffre-roule::after {
+  content: attr(data-suite); position: absolute; left: 0; top: 0;
+  white-space: pre; color: var(--encre); pointer-events: none;
+}
+/* Appel complet, ligne qui part, fiche qui s'ouvre : posés par-dessus la page, jamais touchables */
+.eclat, .fantome, .depliee { position: fixed; pointer-events: none; }
+.eclat { z-index: 60; width: 0; height: 0; }
+.eclat i { position: absolute; width: 8px; height: 8px; margin: -4px; border-radius: 50%; background: var(--c-primary); border: 1px solid var(--c-text); }
+.fantome { z-index: 4; margin: 0; overflow: hidden; }
+.depliee { z-index: 40; left: 0; right: 0; bottom: 0; background: var(--c-surface); }
 .progression { display: flex; flex-direction: column; gap: var(--space-1); }
 .progression__tete { display: flex; justify-content: space-between; gap: var(--space-2); font: var(--t-petit-fort); }
+.progression__tete > span { min-width: 0; overflow-wrap: anywhere; }
+.progression__tete > span:last-child { flex: 0 0 auto; max-width: 60%; text-align: right; }
 .progression__tete span:last-child { font: var(--t-petit); color: var(--c-text-secondary); font-variant-numeric: tabular-nums; }
 .progression__piste { height: 0.5rem; border-radius: var(--radius-pill); background: var(--c-border); overflow: hidden; }
 .progression__piste span { display: block; height: 100%; width: var(--v, 0%); border-radius: inherit; background: var(--c-text); transition: width var(--duree-longue) var(--ease-vif); }
@@ -1148,15 +1197,25 @@ dialog[data-sortie]::backdrop { animation: socle-fondu 200ms var(--ease-sortie) 
 }
 .zone-risquee__titre { display: flex; align-items: center; gap: var(--space-2); color: var(--c-error); font: var(--t-corps-fort); }
 .zone-risquee__texte { font: var(--t-petit); color: var(--c-text-secondary); }
-.carte-chiffre { display: flex; flex-direction: column; gap: var(--space-1); padding: var(--space-4); border-radius: var(--radius-control); background: var(--c-surface); box-shadow: var(--elevation-1); }
+.carte-chiffre { display: flex; flex-direction: column; gap: var(--space-1); min-width: 0; padding: var(--space-4); border-radius: var(--radius-control); background: var(--c-surface); box-shadow: var(--elevation-1); container-type: inline-size; overflow-wrap: anywhere; }
+/* des cartes de chiffres côte à côte : la dernière rangée remplit toujours la largeur */
+.rangee-chiffres { display: flex; flex-wrap: wrap; gap: var(--space-4); }
+.rangee-chiffres > * { flex: 1 1 var(--large, 9.5rem); }
+@media (max-width: 479px) {
+  .rangee-chiffres { gap: var(--space-2); }
+  .rangee-chiffres > * { flex-basis: calc(50% - var(--space-2)); }
+  .rangee-chiffres .carte-chiffre { padding: 0.75rem; }
+}
 .carte-chiffre__nom { font: var(--t-petit); color: var(--c-text-secondary); }
-.carte-chiffre__valeur { font: var(--t-ecran); font-variant-numeric: tabular-nums; }
+/* un grand nombre rétrécit avec sa carte, il n'en sort jamais */
+.carte-chiffre__valeur { font: var(--t-ecran); font-size: clamp(1.125rem, 19cqi, 1.75rem); font-variant-numeric: tabular-nums; }
 .carte-chiffre__detail { font: var(--t-petit); color: var(--c-text-secondary); }
 
 /* Graphiques (graphes.js) : la période choisie devant, celle d'avant en pointillés derrière */
-.graphe { display: grid; gap: var(--space-2); min-width: 0; align-content: start; }
+.graphe { display: grid; grid-template-columns: minmax(0, 1fr); container-type: inline-size; gap: var(--space-2); min-width: 0; align-content: start; }
 .graphe > .pile { margin-top: var(--space-2); }
-.graphe__tete { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-2); }
+.graphe__tete { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--space-1) var(--space-2); }
+.graphe__tete > h3 { flex: 1 1 8rem; min-width: 0; overflow-wrap: anywhere; }
 .graphe__total { font: var(--t-ecran); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .courbe { position: relative; height: 11rem; margin-top: var(--space-6); }
 .courbe svg { display: block; width: 100%; height: 100%; overflow: visible; }
@@ -1165,7 +1224,7 @@ dialog[data-sortie]::backdrop { animation: socle-fondu 200ms var(--ease-sortie) 
 .courbe .courbe__aire { fill: var(--c-info); opacity: 0.12; }
 .courbe__ici { stroke: var(--c-info); stroke-width: 3; }
 .courbe__avant { stroke: var(--c-text-secondary); stroke-width: 2; stroke-dasharray: 2 6; opacity: 0.7; }
-.courbe__point { position: absolute; width: 0.75rem; height: 0.75rem; margin: -0.375rem; border-radius: 50%; background: var(--c-info); box-shadow: 0 0 0 3px var(--c-surface); }
+.courbe__point { position: absolute; width: 0.75rem; height: 0.75rem; margin: -0.375rem; border-radius: 50%; corner-shape: round; background: var(--c-info); box-shadow: 0 0 0 3px var(--c-surface); }
 .courbe__max { position: absolute; left: 0; top: -1.25rem; font: var(--t-petit); color: var(--c-text-secondary); }
 .courbe__reperes, .courbe__legende { display: flex; justify-content: space-between; font: var(--t-petit); color: var(--c-text-secondary); }
 .courbe__legende { justify-content: flex-start; flex-wrap: wrap; gap: var(--space-1) var(--space-4); }
@@ -1178,6 +1237,10 @@ dialog[data-sortie]::backdrop { animation: socle-fondu 200ms var(--ease-sortie) 
 .colonnes__une i { width: 100%; max-width: 3rem; flex: 0 1 max(var(--h), 2px); border-radius: var(--radius-small); background: var(--c-text-secondary); }
 .colonnes__une[data-max] i { background: var(--c-primary); box-shadow: inset 0 0 0 1.5px var(--c-text); }
 .colonnes__une span { font: var(--t-petit); color: var(--c-text-secondary); white-space: nowrap; }
+@container (max-width: 24rem) {
+  .colonnes { gap: 2px; }
+  .colonnes__une b, .colonnes__une span { font-size: 0.75rem; letter-spacing: -0.02em; }
+}
 
 /* ============================== Arrondis imbriqués ============================== */
 /* Une boîte posée près du coin d'une autre a le même centre d'arrondi, pas le même rayon :
@@ -1188,7 +1251,6 @@ dialog[data-sortie]::backdrop { animation: socle-fondu 200ms var(--ease-sortie) 
 .ligne > * { --r-dedans: var(--radius-small); }
 
 /* ---------- appareil.js : notifications dans les Réglages ---------- */
-.appareil__boutons { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 .appareil__heure { display: flex; align-items: center; gap: var(--space-2); }
 .appareil__heure select { min-height: 2.75rem; padding: 0 var(--space-2); border: 0; border-radius: var(--radius-small); background: var(--c-sunken); color: inherit; font: inherit; }
 /* bouton qui ouvre le choix d'un fichier : le vrai champ, transparent, couvre tout le bouton (souris, doigt et clavier) */
@@ -1197,3 +1259,98 @@ dialog[data-sortie]::backdrop { animation: socle-fondu 200ms var(--ease-sortie) 
 .bouton-fichier:focus-within { outline: 3px solid var(--c-text); outline-offset: 2px; }
 /* un bouton « surface » posé sur une carte de la même surface : un fond creusé, sinon il disparaît */
 .reglages__groupe .bouton--surface, .carte .bouton--surface { --fond: var(--c-sunken); }
+
+/* ---------- reglages.js : la structure des Réglages, commune à /Dojo et /Pista ---------- */
+.reglages-deux { display: grid; gap: var(--space-6); }
+@media (min-width: 1100px) { .reglages-deux { grid-template-columns: minmax(18rem, 22rem) minmax(0, 1fr); align-items: start; } }
+.reglages__bloc { display: flex; flex-direction: column; gap: var(--space-2); min-width: 0; }
+.reglages__nom { font: var(--t-petit-fort); color: var(--c-text-secondary); }
+.reglages__bloc > p.t-petit { margin: 0; }
+.reglages__page { min-width: 0; }
+.reglages__page > .bouton { align-self: stretch; }
+.reglages__page form { display: flex; flex-direction: column; gap: var(--space-4); }
+.reglages__moi { display: flex; align-items: center; gap: 0.75rem; padding: var(--space-4); border-radius: var(--radius-card); background: var(--c-structure); color: var(--c-on-structure); }
+.reglages__moi .avatar { background: var(--c-structure-raised); color: var(--c-on-structure); }
+.reglages__moi .ligne__detail { color: var(--c-on-structure-secondary); }
+/* des lignes dans une seule boîte : un trait entre deux, l'arrondi reste celui de la boîte */
+.liste.rangs { gap: 0; border-radius: var(--radius-card); background: var(--c-surface); box-shadow: var(--elevation-1); overflow: hidden; }
+.rangs > .ligne { min-height: 3.75rem; border-radius: 0; box-shadow: none; }
+.rangs > .ligne + .ligne { box-shadow: inset 0 1px 0 var(--c-border); }
+.rangs > .ligne > .picto:first-child { flex: none; width: 1.5rem; height: 1.5rem; }
+.rangs > .ligne[aria-selected="true"] > .picto:first-child { color: var(--c-structure-accent); }
+.rang__valeur { flex: none; max-width: 45%; text-align: right; }
+.reglages__champs { display: grid; gap: var(--space-2); }
+@media (min-width: 700px) { .reglages__champs { grid-template-columns: repeat(2, minmax(0, 1fr)); } .reglages__large { grid-column: 1 / -1; } }
+.reglages__fiche { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-4); }
+.reglages__fiche .ligne__textes { flex: 1 1 10rem; }
+.reglages__fiche .avatar img { border-radius: inherit; }
+.reglages__fiche .bouton { flex: 1 1 11rem; }
+@media (min-width: 700px) { .reglages__fiche .bouton { flex: 0 0 auto; } }
+.carte > .ligne-reglage, .reglages__separe > .ligne-reglage { padding-inline: 0; }
+.carte > .reglages__separe { margin-top: var(--space-2); box-shadow: inset 0 1px 0 var(--c-border); }
+.reglages__barre { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); padding: var(--space-2) var(--space-4); border-radius: var(--radius-card); background: var(--c-surface); box-shadow: var(--elevation-1); --r-dedans: calc(var(--radius-card) - var(--space-2)); }
+.reglages__barre [role="status"] { flex: 1 1 100%; }
+.reglages__barre[hidden] { display: none; }
+.reglages__barre .bouton { flex: 1 1 7rem; }
+.reglages__barre .bouton--surface { --fond: var(--c-sunken); }
+/* un changement attend : la barre reste sous les yeux */
+.reglages__barre { position: sticky; bottom: calc(var(--space-2) + var(--safe-bas, 0px)); z-index: 4; box-shadow: var(--elevation-3); }
+@media (min-width: 700px) {
+  .reglages__barre { justify-content: flex-end; }
+  .reglages__barre [role="status"] { flex: 1 1 auto; }
+  .reglages__barre .bouton { flex: 0 0 auto; }
+}
+/* thème : trois petites vues de l'appli */
+.themes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-2); }
+.theme { display: grid; gap: var(--space-2); padding: 0.375rem 0.375rem var(--space-2); border: 0; border-radius: var(--r-dedans); background: none; color: var(--c-text); box-shadow: inset 0 0 0 1px var(--c-border); font: var(--t-petit); cursor: pointer; }
+.theme[aria-checked="true"] { box-shadow: inset 0 0 0 2px var(--c-text); font: var(--t-petit-fort); }
+.theme__vues { display: flex; height: 5rem; border-radius: calc(var(--r-dedans) - 0.375rem); overflow: hidden; }
+.theme__vue { flex: 1; min-width: 0; display: flex; gap: 0.25rem; padding: 0.25rem; background: #f0eef4; --v-carte: #fff; --v-trait: #1b1626; }
+.theme__vue[data-vue="nuit"] { background: #14121a; --v-carte: #2c2838; --v-trait: #e6e8eb; }
+.theme__vue i { flex: 0 0 16%; border-radius: 0.25rem; background: var(--c-structure); }
+.theme__vue > span { flex: 1; display: grid; grid-template-rows: 0.375rem 1fr 1fr; gap: 0.25rem; }
+.theme__vue b { border-radius: 1rem; background: var(--v-trait); }
+.theme__vue u { border-radius: 0.25rem; background: var(--v-carte); }
+.theme__vue u:nth-child(2) { background: radial-gradient(circle at 0.75rem 50%, var(--c-primary) 0.25rem, transparent 0.27rem) var(--v-carte); }
+.theme__nom { display: flex; align-items: center; justify-content: center; gap: var(--space-1); }
+.theme__nom .picto { display: none; width: 1rem; height: 1rem; }
+.theme[aria-checked="true"] .picto { display: block; }
+.appareil__etat { display: flex; align-items: center; gap: var(--space-4); }
+.appareil__etat > .picto { flex: none; width: 1.75rem; height: 1.75rem; }
+.appareil__heures { display: flex; flex-wrap: wrap; gap: var(--space-4); padding: 0 var(--space-4) var(--space-4); }
+.appareil__detail { display: block; }
+
+/* la hauteur du cadre change d'un coup : une transition, même infime, fausserait la place mesurée pour le défilement */
+:is(.dj-zone, .pi-zone, .dj-page, .pi-page, .colonnes, .colonnes > *, .discussion, .discussion__fil) { transition-property: none; }
+/* ---------- colonnes.js : deux colonnes qui défilent chacune de leur côté (iPad couché, ordinateur) ---------- */
+@media (min-width: 1100px) and (min-height: 560px) {
+  .cadre :is(.dj-zone, .pi-zone) { display: flex; flex-direction: column; height: calc(var(--ecran, 100dvh) - 2 * var(--space-4)); min-height: 0; padding-bottom: 0; }
+  .cadre :is(.dj-page, .pi-page) { flex: 1; min-height: 0; display: flex; flex-direction: column; padding-bottom: 0; }
+  .cadre :is(.dj-page, .pi-page) > :not(.colonnes) { flex: none; }
+  .cadre :is(.dj-page, .pi-page) > .colonnes { flex: 1; min-height: 0; grid-template-rows: minmax(0, 1fr); align-items: stretch; column-gap: var(--space-4); margin: 0 calc(-1 * var(--space-2)) calc(-1 * var(--space-4)); }
+  /* la marge de chaque colonne laisse la place aux ombres et au contour de l'élément choisi */
+  .cadre :is(.dj-page, .pi-page) > .colonnes > * { min-width: 0; min-height: 0; overflow: hidden auto; scrollbar-gutter: stable; overscroll-behavior: contain; padding: var(--space-1) var(--space-2) var(--space-6); align-content: start; scrollbar-width: thin; scrollbar-color: var(--c-border) transparent; }
+  .cadre .colonnes > .pile > * { flex-shrink: 0; }
+  /* une discussion à côté de sa liste : seuls les messages défilent */
+  .cadre .colonnes > .dj-conversation { display: flex; flex-direction: column; overflow: visible; padding-bottom: var(--space-4); }
+  .cadre .dj-conversation > .discussion { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+  .cadre .dj-conversation .discussion__fil { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--c-border) transparent; }
+}
+
+/* ---------- les discussions : on écrit toujours en bas de l'écran ---------- */
+.discussion { min-width: 0; }
+.discussion__fil > .dj-echanges { margin-bottom: 0; padding-block: var(--space-2); }
+.discussion__neufs { align-self: center; margin: var(--space-2) 0; padding: var(--space-1) var(--space-4); border-radius: var(--radius-pill); background: var(--c-structure); color: var(--c-on-structure); font: var(--t-petit-fort); }
+.discussion > form { position: sticky; bottom: 0; z-index: 3; padding-block: var(--space-2) calc(var(--space-2) + var(--safe-bas)); background: var(--c-background); }
+.dossier__panneau .discussion > form { margin-bottom: calc(-1 * var(--space-4)); background: var(--fond-dossier); border-radius: var(--r); }
+@media (min-height: 320px) {
+  .cadre--fil :is(.dj-zone, .pi-zone) { display: flex; flex-direction: column; height: var(--ecran, 100dvh); min-height: 0; padding-bottom: 0; }
+  .cadre--fil :is(.dj-page, .pi-page) { flex: 1; min-height: 0; display: flex; flex-direction: column; padding-bottom: 0; }
+  .cadre--fil :is(.dj-page, .pi-page) > .discussion { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+  .cadre--fil .discussion__fil { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+}
+@media (min-height: 320px) and (min-width: 768px) { .cadre--fil :is(.dj-zone, .pi-zone) { height: calc(var(--ecran, 100dvh) - 2 * var(--space-4)); } }
+/* peu de messages : ils se posent en bas, contre la zone d'écriture */
+.discussion__fil { display: flex; flex-direction: column; }
+.discussion__fil > .dj-echanges { margin-top: auto; }
+.discussion__fil > .etat { margin-block: auto; }

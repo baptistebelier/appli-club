@@ -109,7 +109,10 @@
   };
   DJ.retour = () => {
     if (history.length > 1 && DJ.S.depuis) history.back();
-    else DJ.aller((DJ.ECRANS[DJ.S.vue] || {}).parent || 'aujourdhui');
+    else {
+      const e = DJ.ECRANS[DJ.S.vue] || {};
+      DJ.aller(...(e.retour ? e.retour(DJ.S.id) : [e.parent || 'aujourdhui']));
+    }
   };
   addEventListener('hashchange', () => {
     const avant = DJ.S.vue;
@@ -190,6 +193,12 @@
       `<button class="onglet-bas" type="button" data-a="menuTel"${BARRE.includes(actif()) ? '' : ' aria-current="page"'}>${P('menu')}<span class="onglet-bas__nom">Plus</span></button>`
     );
   }
+  const compte = () =>
+    D.mode === 'demo'
+      ? window.Reglages.quiEstLa({ absent: true })
+      : D.mode === 'live' && D.moi
+        ? window.Reglages.quiEstLa({ nom: DJ.M.nom(D.moi), photo: DJ.maPhoto() })
+        : '';
   function entete(e) {
     const [titre, sous] = e.titre ? e.titre(DJ.S.id) : ['', ''];
     const sousPage = !!e.parent;
@@ -202,7 +211,8 @@
       `<div class="dj-entete__outils">${outils}</div>` +
       (sousPage && !DJ.large()
         ? ''
-        : `<button class="bouton-picto dj-cloche" type="button" data-a="notifications" aria-label="Notifications${DJ.nNotifs && DJ.nNotifs() ? ', ' + DJ.nNotifs() + ' nouvelles' : ''}">${P('cloche')}${DJ.nNotifs && DJ.nNotifs() ? `<span class="nombre">${Math.min(DJ.nNotifs(), 99)}</span>` : ''}</button>`)
+        : `<button class="bouton-picto dj-cloche" type="button" data-a="notifications" aria-label="Notifications${DJ.nNotifs && DJ.nNotifs() ? ', ' + DJ.nNotifs() + ' nouvelles' : ''}">${P('cloche')}${DJ.nNotifs && DJ.nNotifs() ? `<span class="nombre">${Math.min(DJ.nNotifs(), 99)}</span>` : ''}</button>`) +
+      compte()
     );
   }
   function bandeauDemo() {
@@ -227,7 +237,11 @@
         prevu = neuf = false;
         if (n || !DJ.enGlisse) dessiner(n); // on ne redessine pas sous le doigt (le lâcher redessine)
       },
-      { cle: DJ.S.vue, page: document.getElementById('dj-page'), detail: '.dj-deux > :last-child' }
+      {
+        cle: DJ.S.vue,
+        page: document.getElementById('dj-page'),
+        detail: '.dj-deux > :last-child, .reglages-deux > :last-child'
+      }
     );
   }
   DJ.redessiner = () => demander(false);
@@ -242,7 +256,9 @@
       page = document.getElementById('dj-page'),
       haut = nouvelEcran ? 0 : scrollY;
     const racine = document.getElementById('dj');
-    const finir = window.Socle.avantDessin(racine, racine.dataset.vue || '');
+    const venu = racine.dataset.vue || '',
+      finir = window.Socle.avantDessin(racine, venu),
+      placer = window.Colonnes.avant(racine, page);
     racine.dataset.vue = DJ.S.vue;
     racine.classList.toggle('sans-entree', !nouvelEcran);
     racine.classList.toggle('dj--sous-page', !!e.parent);
@@ -296,8 +312,15 @@
       const o = b.querySelector('[aria-selected="true"]');
       if (o && b.scrollWidth > b.clientWidth) b.scrollLeft = o.offsetLeft - (b.clientWidth - o.offsetWidth) / 2;
     });
-    finir(DJ.S.vue);
+    // plus loin (une fiche), on avance ; vers l'écran d'où l'on vient, on recule ; à côté, simple fondu
+    const rang = v => {
+      let n = 0;
+      for (let x = DJ.ECRANS[v]; x && x.parent && n < 5; x = DJ.ECRANS[x.parent]) n++;
+      return n;
+    };
     scrollTo(0, haut);
+    placer(nouvelEcran);
+    finir(DJ.S.vue, { nouvel: nouvelEcran, sens: Math.sign(rang(DJ.S.vue) - rang(venu)) });
     if (nouvelEcran) page.focus({ preventScroll: true });
   }
   DJ.dessiner = dessiner;
@@ -311,9 +334,11 @@
   /* ---------- panneau du bas (au téléphone) ou fenêtre posée (ordinateur) ---------- */
   DJ.panneau = (titre, corps, pied) => {
     const d = document.getElementById('dj-panneau');
+    const suite = window.Socle.suivre(d);
     d.innerHTML = `<div class="panneau__poignee" aria-hidden="true"></div><div class="panneau__corps"><div class="panneau__tete"><h2 class="panneau__titre" id="dj-panneau-titre">${esc(titre)}</h2><button class="bouton-picto" type="button" data-fermer aria-label="Fermer">${P('fermer')}</button></div>${corps}${pied || ''}</div>`;
     window.Socle.init(d);
     window.Socle.ouvrir(d);
+    suite();
     return d;
   };
   DJ.fermerPanneau = () => window.Socle.fermer(document.getElementById('dj-panneau'));

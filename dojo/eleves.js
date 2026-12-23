@@ -80,7 +80,7 @@
           ? `<div class="liste">${l
               .map(
                 e =>
-                  `<a class="ligne" href="#/eleve/${encodeURIComponent(D.ref(e, e.k))}"${e.k === choisi && e.dans === D.club ? ' aria-selected="true"' : ''}>${DJ.avatar(e.n)}<span class="ligne__textes"><span class="ligne__titre">${esc(e.n)}</span><span class="ligne__detail">${esc([DJ.detailTri('eleves', e) || e.sit.txt, D.tous && D.nomDe(e.dans)].filter(Boolean).join(' · '))}</span></span>${+e.fiche.lvl ? `<span class="etiquette etiquette--neutre dj-niveau">${P('etoile')}Niveau ${esc(String(e.fiche.lvl))}</span>` : ''}${P('droite', 'ligne__chevron')}</a>`
+                  `<a class="ligne" href="#/eleve/${encodeURIComponent(D.ref(e, e.k))}"${e.k === choisi && e.dans === D.club ? ' aria-selected="true"' : ''}>${DJ.avatar(e.n)}<span class="ligne__textes"><span class="ligne__titre">${esc(e.n)}</span><span class="ligne__detail">${esc([DJ.detailTri('eleves', e) || e.sit.txt, D.tous && D.nomDe(e.dans)].filter(Boolean).join(' · '))}</span></span>${+e.fiche.lvl ? `<span class="etiquette etiquette--neutre dj-niveau">${P('etoile')}<span class="dj-niveau__mot">Niveau </span>${esc(String(e.fiche.lvl))}</span>` : ''}${P('droite', 'ligne__chevron')}</a>`
               )
               .join('')}</div>`
           : DJ.etat(
@@ -208,17 +208,15 @@
       video: 'Vidéo',
       contenu: 'Exercice'
     };
-    return `${
-      l.length
-        ? `<div class="dj-echanges">${l
-            .map(s => {
-              const moi = s.by === D.moi;
-              return `<div class="dj-bulle${moi ? ' dj-bulle--moi' : ''}"><span class="t-petit-fort">${esc(moi ? nom[s.k] || 'Message' : M.nom(s.by))}</span><p>${esc(s.txt || '')}</p>${DJ.lienSur(s.url)}<span class="t-petit t-second">${esc(s.at ? DJ.jourCourt(DJ.iso(new Date(s.at))) : '')}</span></div>`;
-            })
-            .join('')}</div>`
-        : DJ.etat('message', 'Pas encore d’échange', 'Écris à cet élève : il retrouve tes messages dans /Buvette.')
-    }
-    <form class="dj-ecrire" data-form="suivi" data-id="${esc(k)}"><label class="champ champ--long"><span class="champ__boite"><span class="champ__contenu"><textarea class="champ__saisie" name="txt" rows="2" placeholder=" " required></textarea><span class="champ__nom">Message à ${esc(DJ.prenom(M.nom(k)))}</span></span></span></label><button class="bouton" type="submit">${P('envoyer')}<span class="bouton__nom">Envoyer</span></button></form>`;
+    const fil = l.length
+      ? `<div class="dj-echanges">${l
+          .map(s => {
+            const moi = s.by === D.moi;
+            return `<div class="dj-bulle${moi ? ' dj-bulle--moi' : ''}"><span class="t-petit-fort">${esc(moi ? nom[s.k] || 'Message' : M.nom(s.by))}</span><p>${esc(s.txt || '')}</p>${DJ.lienSur(s.url)}<span class="t-petit t-second">${esc(s.at ? DJ.jourCourt(DJ.iso(new Date(s.at))) : '')}</span></div>`;
+          })
+          .join('')}</div>`
+      : DJ.etat('message', 'Pas encore d’échange', 'Écris à cet élève : il retrouve tes messages dans /Buvette.');
+    return DJ.discussion('e:' + k, fil);
   }
   function ongletFiche(k) {
     const f = D.get('eleve', k) || {},
@@ -277,21 +275,23 @@
       if (!DJ.large() || !matchMedia('(min-width: 1100px)').matches) return liste('');
       const l = M.mesEleves(),
         k = S.choisi && l.some(e => e.k === S.choisi) ? S.choisi : (l[0] || {}).k;
-      return `<div class="dj-deux">${liste(k)}${k ? fiche(k) : ''}</div>`;
+      return `<div class="colonnes dj-deux">${liste(k)}${k ? fiche(k) : ''}</div>`;
     }
   };
+  const connu = k => !!(D.get('eleve', k) || D.get('member', k));
   DJ.ECRANS.eleve = {
     parent: 'eleves',
     menu: 'eleves',
     titre: k => [
-      M.nom(k),
+      connu(k) ? M.nom(k) : 'Élève',
       M.groupesDe(k)
         .map(g => g.name)
         .join(', ')
     ],
-    corps: k => {
-      return fiche(k, true);
-    }
+    corps: k =>
+      connu(k)
+        ? fiche(k, true)
+        : DJ.etat('joueur', 'Élève introuvable', 'Sa fiche a peut-être été supprimée ou réunie avec une autre.')
   };
 
   /* ---------- gestes ---------- */
@@ -305,16 +305,6 @@
       champ.focus();
       champ.setSelectionRange(pos, pos);
     }
-  });
-  document.addEventListener('submit', ev => {
-    const f = ev.target.closest('[data-form="suivi"]');
-    if (!f) return;
-    ev.preventDefault();
-    const txt = f.txt.value.trim();
-    if (!txt) return;
-    const id = 's' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
-    D.modifier('suivi', id, s => Object.assign(s, { to: f.dataset.id, by: D.moi, k: 'msg', txt, at: Date.now() }));
-    window.Socle.message({ etat: 'reussi', titre: 'Message envoyé' });
   });
   DJ.A.elevesFiltre = d => {
     S.filtre = d.id;
