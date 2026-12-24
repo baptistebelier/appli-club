@@ -195,6 +195,22 @@
     return { n, faites, posees, reste: Math.max(0, n - faites - posees.length) };
   };
   const achatPrincipal = k => M.achats(k).achats.find(a => a.t === 'pack' || a.t === 'abo');
+  /* la formule en cours, résumée pour la fiche : faites, posées, à poser, et où en est le paiement */
+  DJ.formuleDe = k => {
+    const a = achatPrincipal(k);
+    if (!a) return null;
+    return Object.assign(point(k, a), {
+      a,
+      nom: nomAchat(a),
+      abo: a.t === 'abo',
+      paiement:
+        a.aPayer > 0
+          ? `${DJ.euros(a.aPayer)} à encaisser`
+          : a.reste > 0
+            ? `${DJ.euros(a.reste)} à venir`
+            : 'tout est payé'
+    });
+  };
   const etatPaiement = a =>
     a.aPayer > 0
       ? etiquette('attention', 'attention', `${DJ.euros(a.aPayer)} à encaisser`)
@@ -301,7 +317,7 @@
       libres = suivi && !a.clos ? aRattacher(k).length : 0,
       vues = lesDe(k, a).faites.length + lesDe(k, a).posees.length;
     const action = (nom, picto, titre, detail, off) =>
-      `<button class="action-panneau dj-action-double" type="button" data-fermer data-a="${nom}"${lienAchat(k, a)}${off ? ' disabled' : ''}>${P(picto)}<span><b>${esc(titre)}</b><small>${esc(detail)}</small></span></button>`;
+      `<button class="action-panneau" type="button" data-fermer data-a="${nom}"${lienAchat(k, a)}${off ? ' disabled' : ''}>${P(picto)}<span class="ligne__textes"><span class="ligne__titre">${esc(titre)}</span><span class="ligne__detail">${esc(detail)}</span></span>${P('droite', 'ligne__chevron')}</button>`;
     DJ.panneau(
       nomAchat(a),
       `<div class="panneau__actions">
@@ -442,8 +458,8 @@
       c = a && point(f.dataset.id, a),
       ids = [...f.querySelectorAll('.dj-plusieurs [aria-pressed="true"]')].map(x => M.trouver(x.dataset.v)),
       futures = ids.filter(x => x && !M.presences(x)[f.dataset.id]).length;
-    f.querySelector('[type="submit"]').disabled = !n;
-    f.querySelector('[type="submit"] .bouton__nom').textContent = n
+    window.Socle.envoi(f).disabled = !n;
+    window.Socle.envoi(f).querySelector('.bouton__nom').textContent = n
       ? `Rattacher ${DJ.pluriel(n, 'séance')}`
       : 'Rattacher';
     f.querySelector('[data-apres]').textContent =
@@ -500,8 +516,7 @@
     DJ.panneau(
       'Règlement',
       `<form class="dj-feuille" data-form="reglement" data-id="${esc(x.id)}" data-k="${esc(k)}">
-        <p class="t-corps t-second">${esc(M.nom(k))} · ${esc(DJ.jourLong(x.d))}, ${esc(x.h)}</p>
-        <p class="dj-sous-titre">Cette séance est réglée avec</p>
+        <h3 class="dj-sous-titre">Réglée avec</h3>
         <div class="liste dj-choix-liste" data-coche-nom="choix">
           ${achats.map(o => option(o.a.id, nomAchat(o.a), o.detail)).join('')}
           ${option('unite', 'Séance à l’unité', prix ? `${DJ.euros(prix)} à encaisser` : 'Son prix se note dessous')}
@@ -510,7 +525,9 @@
         <div class="dj-unite" data-unite${actuel === 'unite' ? '' : ' hidden'}>${DJ.champ('prix', 'Prix (€)', prix ? String(prix).replace('.', ',') : '', { mode: 'decimal' })}<div class="reglages__groupe">${DJ.inter('paye', 'Déjà payée', !!(r && r.t === 'seance' && r.ok), 'argent')}</div></div>
         <button class="bouton bouton--surface bouton--plein" type="button" data-fermer data-a="nouvelAchat" data-id="${esc(k)}">${P('plus')}<span class="bouton__nom">Nouvel achat</span></button>
         <button class="bouton bouton--principal bouton--plein" type="submit">${P('cocher')}<span class="bouton__nom">Enregistrer</span></button>
-      </form>`
+      </form>`,
+      '',
+      { sous: `${M.nom(k)}, ${DJ.jourLong(x.d).toLowerCase()} à ${x.h}` }
     );
   };
   document.addEventListener('click', ev => {
@@ -520,11 +537,34 @@
 
   /* ---------- poser les prochaines séances ---------- */
   const SP = (DJ.S.poser = { id: '' });
+  /* un groupe se pose avec le même écran : « groupe~ » puis son identifiant. Sa formule (g.cycles) compte par dates. */
+  const GROUPE = 'groupe~';
   const lireId = id => {
+    if (String(id).startsWith(GROUPE)) {
+      const g = M.groupe(String(id).slice(GROUPE.length));
+      return g && !g.once ? { g, c: M.formuleAPoser(g), a: { t: 'groupe' } } : {};
+    }
     const [k, a] = String(id).split(':');
     return { k, a: M.achats(k).achats.find(x => x.id === a && !x.clos) };
   };
   const DUREES = ['45 min', '1 h', '1 h 30', '2 h'];
+  function preparerGroupe(id, g, c) {
+    const auj = DJ.auj(),
+      der = ((c || {}).dates || [])
+        .filter(d => R.trainOn(g, d))
+        .sort()
+        .pop();
+    Object.assign(SP, {
+      id,
+      jours: [der ? DJ.date(der).getDay() : g.day == null ? 1 : +g.day],
+      h: (der && R.hAt(g, der)) || g.h || '18 h',
+      dur: (der && R.durAt(g, der)) || (c && c.dur) || g.dur || '1 h 30',
+      lieu: (der && (g.loc || {})[der]) || g.defLoc || 'En salle',
+      du: DJ.plus(der && der > auj ? der : auj, 1),
+      n: c ? Math.min(20, M.sansDate(g, c)) : 1,
+      liste: null
+    });
+  }
   function preparer(id, k, a) {
     const O = D.offres || {},
       ref = (((D.get('eleve', k) || {}).achats || []).find(x => x.id === a.id) || {}).ref,
@@ -550,13 +590,15 @@
       liste: null
     });
   }
+  /* un groupe n'a qu'une séance par jour : celle déjà comptée dans une formule, ou annulée, ne se repose pas */
+  const dejaCompte = (g, d) => M.annulee(g, d) || (g.cycles || []).some(c => (c.dates || []).includes(d));
   /* les dates proposées : les jours choisis, à partir du jour demandé, vacances sautées */
-  function proposer(a) {
+  function proposer(a, g) {
     const fin = a.t === 'abo' ? [SP.du.slice(0, 7) + '-31', a.fin || '9999'].sort()[0] : DJ.plus(SP.du, 366),
       l = [],
       sautes = [];
     for (let d = SP.du; d <= fin && l.length < SP.n && SP.jours.length; d = DJ.plus(d, 1)) {
-      if (!SP.jours.includes(DJ.date(d).getDay())) continue;
+      if (!SP.jours.includes(DJ.date(d).getDay()) || (g && dejaCompte(g, d))) continue;
       if (DJ.congeDu(d)) sautes.push(d);
       else l.push({ d, h: SP.h });
     }
@@ -576,19 +618,23 @@
     menu: 'eleves',
     retour: id => ['eleve', lireId(id).k],
     titre: id => {
-      const { k, a } = lireId(id);
+      const { k, a, g, c } = lireId(id);
+      if (g) return ['Poser les séances', [g.name, c && c.nom].filter(Boolean).join(' · ')];
       return ['Poser les séances', a ? `${M.nom(k)} · ${nomAchat(a)}` : ''];
     },
     corps: id => {
-      const { k, a } = lireId(id);
+      const { k, a, g, c } = lireId(id);
       if (!a) return DJ.etat('argent', 'Achat introuvable', 'Il est peut-être terminé.');
-      if (SP.id !== id) preparer(id, k, a);
-      if (!SP.liste) proposer(a);
+      if (SP.id !== id) g ? preparerGroupe(id, g, c) : preparer(id, k, a);
+      if (!SP.liste) proposer(a, g);
       const l = SP.liste,
         heures = [...new Set(Array.from({ length: 29 }, (_, i) => DJ.heure(480 + i * 30)).concat(SP.h))].sort(
           (x, y) => DJ.minutes(x) - DJ.minutes(y)
         ),
-        nb = Array.from({ length: Math.max(SP.n, a.t === 'pack' ? point(k, a).reste : 12) }, (_, i) => String(i + 1));
+        nb = Array.from(
+          { length: Math.max(SP.n, a.t === 'pack' ? point(k, a).reste : c ? Math.min(20, M.sansDate(g, c)) : 12) },
+          (_, i) => String(i + 1)
+        );
       const reglages = `<div class="carte dj-poser__reglages">
         <div class="dj-jours dj-poser__jours" role="group" aria-label="Jours">${[1, 2, 3, 4, 5, 6, 0]
           .map(
@@ -626,8 +672,9 @@
           l.length
             ? `<div class="liste">${l
                 .map((x, i) => {
-                  const autre = pris(x);
-                  return `<button class="ligne" type="button" data-a="poserDate" data-i="${i}"><span class="ligne__textes"><span class="ligne__titre">${esc(DJ.jourLong(x.d))}</span><span class="ligne__detail${autre ? ' dj-pris' : ''}">${esc(DJ.plage(x.h, SP.dur))} · ${autre ? esc('déjà ' + (autre.g.name || 'un cours')) : 'libre'}</span></span>${P('crayon')}</button>`;
+                  const sienne = g && R.trainOn(g, x.d),
+                    autre = !sienne && pris(x);
+                  return `<button class="ligne" type="button" data-a="poserDate" data-i="${i}"><span class="ligne__textes"><span class="ligne__titre">${esc(DJ.jourLong(x.d))}</span><span class="ligne__detail${autre ? ' dj-pris' : ''}">${esc(DJ.plage(x.h, SP.dur))} · ${autre ? esc('déjà ' + (autre.g.name || 'un cours')) : sienne ? 'déjà au planning' : 'libre'}</span></span>${P('crayon')}</button>`;
                 })
                 .join('')}</div>`
             : DJ.etat('agenda', 'Aucune date', 'Choisis au moins un jour de la semaine, ou ajoute une date.')
@@ -638,6 +685,18 @@
       </div>`;
       return `<form class="dj-poser" data-form="poser" data-id="${esc(id)}">${reglages}${dates}</form>`;
     }
+  };
+  DJ.ECRANS.poserGroupe = {
+    pleinePage: true,
+    parent: 'groupes',
+    menu: 'groupes',
+    retour: id => ['groupe', id],
+    titre: id => DJ.ECRANS.poser.titre(GROUPE + id),
+    corps: id => DJ.ECRANS.poser.corps(GROUPE + id)
+  };
+  DJ.A.poserGroupe = d => {
+    SP.id = '';
+    DJ.aller('poserGroupe', d.id);
   };
   DJ.A.poserSeances = d => {
     SP.id = '';
@@ -682,7 +741,7 @@
           x ? x.h : SP.h
         )}
         <button class="bouton bouton--principal bouton--plein" type="submit">${P('cocher')}<span class="bouton__nom">${x ? 'Changer' : 'Ajouter'}</span></button>
-        ${x ? `<button class="bouton bouton--discret bouton--plein" type="button" data-fermer data-a="poserRetirer" data-i="${esc(d.i)}">${P('corbeille')}<span class="bouton__nom">Retirer cette date</span></button>` : ''}
+        ${x ? `<button class="action-panneau action-panneau--danger" type="button" data-fermer data-a="poserRetirer" data-i="${esc(d.i)}">${P('corbeille')}<span class="bouton__nom">Retirer cette date</span></button>` : ''}
       </form>`
     );
   };
@@ -795,16 +854,28 @@
       dire('Règlement enregistré', M.nom(k));
     },
     poser(f) {
-      const { k, a } = lireId(f.dataset.id),
+      const { k, a, g, c } = lireId(f.dataset.id),
         n = SP.liste.length;
       if (!a || !n) return;
+      if (g) {
+        M.poserAuGroupe(g, c, SP.liste, SP);
+        SP.id = '';
+        DJ.ouvrirGroupe(g.id);
+        return dire(DJ.pluriel(n, 'séance posée', 'séances posées'), g.name);
+      }
       creer(k, a);
       SP.id = '';
       DJ.aller('eleve', k);
       dire(DJ.pluriel(n, 'séance posée', 'séances posées'), M.nom(k));
     },
     poserDate(f, v) {
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(v.d) || v.d < DJ.auj()) return refus('Choisis un jour à venir');
+      // un groupe accepte aussi une séance déjà faite, oubliée dans sa formule
+      const { g, c } = lireId(SP.id);
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(v.d) || (!g && v.d < DJ.auj())) return refus('Choisis un jour à venir');
+      if (g && (dejaCompte(g, v.d) || SP.liste.some((y, i) => y.d === v.d && String(i) !== f.dataset.i)))
+        return refus('Ce jour est déjà pris', 'Un groupe a une seule séance par jour.');
+      if (g && c && f.dataset.i === '' && SP.liste.length >= M.sansDate(g, c))
+        return refus('La formule est complète', 'Augmente d’abord son nombre de séances, depuis la page du groupe.');
       const x = { d: v.d, h: v.h };
       if (f.dataset.i === '') SP.liste.push(x);
       else SP.liste[+f.dataset.i] = x;

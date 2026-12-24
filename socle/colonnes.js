@@ -8,6 +8,7 @@
   const doc = document,
     rac = doc.documentElement;
   let ouverte = '', // la discussion à l'écran
+    montre = '', // ce que montrait la colonne de droite
     fiche = '', // la ligne choisie au dernier dessin (le toucher la change avant que l'écran suive)
     colle = false; // elle est lue tout en bas : elle y reste quand la place change
 
@@ -43,13 +44,18 @@
   /* ce qui a défilé porte data-defile : le voile de l'en-tête, ou l'effacement en haut de la colonne */
   const marquer = el => {
     const page = el === doc || el === doc.scrollingElement,
-      cible = page ? doc.querySelector('.dj, .pi') : el;
+      cible = page ? doc.querySelector('.dj, .pi, .bv') : el;
     if (cible && (page || cible.matches('.colonnes > *, .discussion__fil')))
       cible.toggleAttribute('data-defile', (page ? scrollY : el.scrollTop) > 4);
   };
   const choisie = c => {
     const l = c && c.querySelector('.ligne[aria-selected="true"]');
     return l ? l.getAttribute('href') || l.dataset.id || '' : '';
+  };
+  /* data-cle : ce que montre la colonne de droite (une fiche, ou une section de son dossier) */
+  const contenu = c => {
+    const x = c && c.lastElementChild;
+    return (x && x.dataset.cle) || '';
   };
   const releve = page => {
     const l = [...page.querySelectorAll(':scope > .colonnes > *')];
@@ -72,8 +78,9 @@
       if (cadre) {
         const l = [...cadre.children],
           choix = choisie(l[0]),
-          autre = choix !== fiche;
+          autre = choix !== fiche || contenu(cadre) !== montre;
         fiche = choix;
+        montre = contenu(cadre);
         l.forEach((c, i) => {
           // la liste garde sa place ; une autre fiche s'ouvre par son début
           if (a.l[i] && !(i && autre) && !(nouvel && !choix)) c.scrollTop = a.l[i];

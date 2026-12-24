@@ -1,5 +1,5 @@
 /* Nouvelle /Dojo — dojo/groupes.js : les Groupes, la page d'un groupe et la création d'un groupe
-   (maquettes Figma 34:10020, 34:10252, 34:10465 et 32:5880).
+   (maquettes Figma 34:10020, 124:2 et 32:5880). La page a trois affichages (fiches.js), et un dossier complet.
    Un groupe s'écrit comme coach_creer_groupe (lib/mcp.js) : type train, jour, heure, durée, lieu, élèves (mem pour les
    adhérents, ext pour les autres), et sa discussion /Buvette (collection chan, même identifiant). */
 (function () {
@@ -9,7 +9,7 @@
     P = DJ.P,
     R = window.REGLES,
     esc = DJ.esc;
-  const S = (DJ.S.groupes = { q: '', filtre: 'encours', onglet: 'seances' });
+  const S = (DJ.S.groupes = { q: '', filtre: 'encours' });
 
   /* mes groupes d'entraînement (pas les séances ponctuelles) */
   M.listeGroupes = () =>
@@ -51,12 +51,11 @@
         S.filtre === 'ouverts'
           ? DJ.listeCollectifs()
           : l.length
-            ? `<div class="liste">${l
-                .map(
-                  g =>
-                    `<a class="ligne" href="#/groupe/${encodeURIComponent(D.ref(g, g.id))}"${g.id === choisi && g.dans === D.club ? ' aria-selected="true"' : ''}>${DJ.avatar(g.name)}<span class="ligne__textes"><span class="ligne__titre">${esc(g.name)}</span><span class="ligne__detail">${esc([g.detail, DJ.detailTri('groupes', g), D.tous && D.nomDe(g.dans)].filter(Boolean).join(' · '))}</span></span>${P('droite', 'ligne__chevron')}</a>`
-                )
-                .join('')}</div>`
+            ? DJ.presenter('groupes', l, {
+                lien: g => '#/groupe/' + encodeURIComponent(D.ref(g, g.id)),
+                choisi: g => g.id === choisi && g.dans === D.club,
+                ailleurs: g => (D.tous ? D.nomDe(g.dans) : '')
+              })
             : DJ.etat(
                 'groupe',
                 tous.length ? 'Aucun groupe ici' : 'Pas encore de groupe',
@@ -71,15 +70,94 @@
     </div>`;
   }
 
-  /* ---------- la page d'un groupe ---------- */
-  function carteCycle(g) {
+  /* ---------- la formule d'un groupe : ses séances comptées, et celles à poser ---------- */
+  M.sansDate = (g, c) => R.cycleEtat(g, c, d => M.seance(g, d), DJ.auj()).sansDate;
+  M.formuleAPoser = g => {
     const c = R.cycleCourant(g, DJ.auj());
-    if (!c) return '';
-    const e = R.cycleEtat(g, c, d => M.seance(g, d), DJ.auj()),
-      total = Math.max(e.prevues, 1);
-    const cases = Array.from({ length: total }, (_, i) => `<span${i < e.faites ? ' data-faite' : ''}></span>`).join('');
-    return `<div class="dj-cycle"><div class="dj-cycle__tete"><span class="t-carte">${esc(c.nom || 'Cycle')}</span><span class="t-petit-fort">${e.faites} séance${e.faites > 1 ? 's' : ''} sur ${e.prevues}</span></div><div class="dj-cycle__barre" role="img" aria-label="${e.faites} séances faites sur ${e.prevues}">${cases}</div></div>`;
-  }
+    return c && M.sansDate(g, c) > 0 ? c : null;
+  };
+  /* pose des séances [{ d, h }] : la date entre dans la formule, avec son heure, sa durée et son lieu s'ils changent */
+  M.poserAuGroupe = (g0, c0, liste, { dur, lieu }) =>
+    D.modifier(M.coll(g0), g0.id, g => {
+      const c = c0 && (g.cycles || []).find(x => x.id === c0.id),
+        jours = liste.map(x => x.d);
+      if (c) c.dates = [...new Set((c.dates || []).concat(jours))].sort();
+      ['hr', 'du', 'loc'].forEach(k => (g[k] = Object.assign({}, g[k])));
+      liste.forEach(({ d, h }) => {
+        g.skip = (g.skip || []).filter(x => x !== d);
+        if (!R.trainOn(g, d)) g.extra = (g.extra || []).concat(d).sort();
+        if (h === g.h) delete g.hr[d];
+        else g.hr[d] = h;
+        if (dur === ((c && c.dur) || g.dur)) delete g.du[d];
+        else g.du[d] = dur;
+        if (lieu === g.defLoc) delete g.loc[d];
+        else g.loc[d] = lieu;
+      });
+      ['hr', 'du', 'loc'].forEach(k => Object.keys(g[k]).length || delete g[k]);
+      ['skip', 'extra'].forEach(k => g[k] && !g[k].length && delete g[k]);
+      // un groupe terminé qui reprend des séances n'est plus terminé
+      if (g.fini && jours.some(d => d >= DJ.auj())) delete g.fini;
+    });
+  DJ.ouvrirGroupe = id => {
+    S.choisi = id;
+    if (grand()) S.filtre = M.termine(M.groupe(id)) ? 'termines' : 'encours';
+    DJ.aller(grand() ? 'groupes' : 'groupe', grand() ? '' : id);
+  };
+  DJ.A.formuleGroupe = d => {
+    const g = M.groupe(d.id),
+      c = g && (g.cycles || []).find(x => x.id === d.cycle);
+    if (!c) return;
+    DJ.panneau(
+      'Modifier la formule',
+      `<form class="dj-feuille" data-form="formuleGroupe" data-id="${esc(g.id)}" data-cycle="${esc(c.id)}">
+        ${DJ.champ('nom', 'Nom', c.nom || '', { requis: true, max: 60 })}
+        ${DJ.champ('n', 'Nombre de séances', String(R.cycleEtat(g, c, x => M.seance(g, x), DJ.auj()).prevues || ''), { type: 'number', mode: 'numeric', requis: true })}
+        <p class="t-petit t-second">Le pack de chaque élève suit ce nombre. Les prix ne changent pas.</p>
+        <button class="bouton bouton--principal bouton--plein" type="submit">${P('cocher')}<span class="bouton__nom">Enregistrer</span></button>
+      </form>`,
+      '',
+      g.name
+    );
+  };
+  document.addEventListener('submit', ev => {
+    const f = ev.target.closest('[data-form="formuleGroupe"]');
+    if (!f) return;
+    ev.preventDefault();
+    const v = DJ.lire(f),
+      n = parseInt(v.n, 10),
+      g = M.groupe(f.dataset.id),
+      c = (g.cycles || []).find(x => x.id === f.dataset.cycle),
+      e = R.cycleEtat(g, c, d => M.seance(g, d), DJ.auj()),
+      refus = (titre, detail) => window.Socle.message({ etat: 'erreur', titre, detail });
+    if (!v.nom) return refus('Donne un nom à la formule');
+    if (!(n >= 1 && n <= 200)) return refus('Nombre de séances à vérifier');
+    if (n < e.posees)
+      return refus(
+        'Trop peu de séances',
+        `${DJ.pluriel(e.posees, 'séance est déjà posée', 'séances sont déjà posées')}.`
+      );
+    if (n !== e.prevues)
+      M.eleves(g).forEach(k => {
+        const lie = a => a.t === 'pack' && a.cycle === g.id + ':' + c.id && !a.clos && +a.n === e.prevues;
+        if (((D.get('eleve', k) || {}).achats || []).some(lie))
+          D.modifier('eleve', k, x => x.achats.filter(lie).forEach(a => (a.n = n)));
+      });
+    D.modifier(M.coll(g), g.id, x =>
+      Object.assign(
+        x.cycles.find(y => y.id === c.id),
+        { nom: v.nom.slice(0, 60), n }
+      )
+    );
+    DJ.fermerPanneau();
+    window.Socle.message({ etat: 'reussi', titre: 'Formule modifiée', detail: v.nom });
+  });
+
+  /* ---------- la page d'un groupe ---------- */
+  /* sans formule en cours : une séance de plus s'ajoute quand même au groupe */
+  const ajouter = g =>
+    R.cycleCourant(g, DJ.auj())
+      ? ''
+      : `<div class="dj-pied" style="margin-top:var(--space-4)"><button class="bouton bouton--surface" type="button" data-a="poserGroupe" data-id="${esc(g.id)}">${P('plus')}<span class="bouton__nom">Ajouter des séances</span></button></div>`;
   function ongletSeances(g) {
     const auj = DJ.auj(),
       l = M.seances(DJ.plus(auj, -90), DJ.plus(auj, 60), 'tous').filter(x => x.g.id === g.id);
@@ -100,14 +178,17 @@
       return `<a class="ligne${x.annulee ? ' dj-ligne-annulee' : ''}" href="#/seance/${encodeURIComponent(x.id)}"><span class="dj-heure">${esc(x.h.replace(/\s*h\s*00$/, ' h'))}</span><span class="ligne__textes"><span class="ligne__titre">${esc(DJ.jourLong(x.d))}</span><span class="ligne__detail">${esc((x.s && x.s.theme) || (passe ? 'Sans thème' : 'Thème à choisir'))}</span>${etiq ? `<span>${etiq}</span>` : ''}</span>${P('droite', 'ligne__chevron')}</a>`;
     };
     if (!l.length)
-      return DJ.etat('agenda', 'Pas de séance', 'Ce groupe n’a pas de séance dans les semaines qui viennent.');
+      return (
+        DJ.etat('agenda', 'Pas de séance', 'Ce groupe n’a pas de séance dans les semaines qui viennent.') + ajouter(g)
+      );
     return (
       (avenir.length
         ? `<h3 class="dj-sous-titre">À venir</h3><div class="liste">${avenir.map(ligne).join('')}</div>`
         : '') +
       (faites.length
         ? `<h3 class="dj-sous-titre">Faites</h3><div class="liste">${faites.map(ligne).join('')}</div>`
-        : '')
+        : '') +
+      ajouter(g)
     );
   }
   function ongletEleves(g) {
@@ -147,24 +228,33 @@
       g.defLoc,
       g.max ? `${M.eleves(g).length} élèves sur ${g.max}` : DJ.pluriel(M.eleves(g).length, 'élève')
     ]
-      .filter(Boolean)
+      .filter(x => String(x || '').trim())
       .join(' · ');
-  function page(g, enPage) {
-    const o = ONGLETS.find(x => x[0] === S.onglet) || ONGLETS[0];
-    return `<div class="pile dj-fiche">
-      ${enPage ? '' : `<div class="dj-fiche__tete"><div class="entete__titres"><h2 class="entete__titre">${esc(g.name)}</h2><span class="entete__sous">${esc(sousTitre(g))}</span></div><button class="bouton-picto" type="button" data-a="groupeMenu" data-id="${esc(g.id)}" aria-label="Modifier le groupe">${P('plusdoptions')}</button></div>`}
-      ${carteCycle(g)}
+  const tete = (g, outils) =>
+    `<div class="dj-fiche__tete"><div class="entete__titres"><h2 class="entete__titre">${esc(g.name)}</h2><span class="entete__sous">${esc(sousTitre(g))}</span></div>${outils}</div>`;
+  const boutonMenu = id =>
+    `<button class="bouton-picto" type="button" data-a="groupeMenu" data-id="${esc(id)}" aria-label="Modifier le groupe">${P('plusdoptions')}</button>`;
+  const page = (g, enPage) =>
+    `<div class="pile dj-fiche" data-cle="fiche">${enPage ? '' : tete(g, DJ.boutonAffichage('groupe', true) + boutonMenu(g.id))}${DJ.fiches.groupe(g)}</div>`;
+  /* le dossier : « groupe/section » */
+  const lireDossier = id => {
+    const i = String(id || '').lastIndexOf('/'),
+      o = i > 0 && ONGLETS.find(x => x[0] === id.slice(i + 1));
+    return o ? { id: id.slice(0, i), o } : { id, o: null };
+  };
+  const dossier = (g, o, enPage) =>
+    `<div class="pile dj-fiche" data-cle="dossier ${o[0]}">
+      ${enPage ? '' : tete(g, `<a class="bouton bouton--surface bouton--petit" href="#/groupe/${encodeURIComponent(g.id)}">${P('gauche')}<span class="bouton__nom">Le groupe</span></a>`)}
       <div class="dossier">
         <div class="dossier__onglets" role="tablist">${ONGLETS.map(([v, nom]) => `<button class="dossier__onglet" type="button" role="tab" aria-selected="${o[0] === v}" data-a="groupeOnglet" data-id="${v}">${nom}</button>`).join('')}</div>
         <div class="dossier__panneau" role="tabpanel">${o[2](g)}</div>
       </div>
     </div>`;
-  }
 
   const grand = () => matchMedia('(min-width: 1100px)').matches;
   DJ.ECRANS.groupes = {
     choisir: id => {
-      const g = M.groupe(id);
+      const g = M.groupe(lireDossier(id).id);
       S.choisi = id;
       if (g) S.filtre = M.termine(g) ? 'termines' : 'encours';
     },
@@ -180,8 +270,10 @@
       if (!grand()) return liste('');
       if (S.filtre === 'ouverts') return liste('');
       const l = M.listeGroupes().filter(g => (S.filtre === 'encours' ? !M.termine(g) : M.termine(g)));
-      const g = (S.choisi && M.groupe(S.choisi)) || l[0];
-      return `<div class="colonnes dj-deux">${liste(g ? g.id : '')}${g ? page(g) : ''}</div>`;
+      const { id, o } = lireDossier(S.choisi),
+        ici = id && M.groupe(id),
+        g = ici || l[0];
+      return `<div class="colonnes dj-deux">${liste(g ? g.id : '')}${g ? (ici && o ? dossier(g, o) : page(g)) : ''}</div>`;
     }
   };
   DJ.ECRANS.groupe = {
@@ -191,12 +283,28 @@
       const g = M.groupe(id);
       return g ? [g.name, sousTitre(g)] : ['Groupe', ''];
     },
-    outils: id =>
-      `<button class="bouton-picto" type="button" data-a="groupeMenu" data-id="${esc(id)}" aria-label="Modifier le groupe">${P('plusdoptions')}</button>`,
+    outils: id => DJ.boutonAffichage('groupe', true) + boutonMenu(id),
     corps: id => {
       const g = M.groupe(id);
       if (!g) return DJ.etat('groupe', 'Groupe introuvable', 'Il a peut-être été supprimé.');
       return page(g, true);
+    }
+  };
+
+  DJ.ECRANS.dossiergroupe = {
+    parent: 'groupes',
+    menu: 'groupes',
+    retour: id => ['groupe', lireDossier(id).id],
+    titre: id => {
+      const { id: i, o } = lireDossier(id),
+        g = M.groupe(i);
+      return [g ? g.name : 'Groupe', o ? o[1] : ''];
+    },
+    corps: id => {
+      const { id: i, o } = lireDossier(id),
+        g = M.groupe(i);
+      if (!g) return DJ.etat('groupe', 'Groupe introuvable', 'Il a peut-être été supprimé.');
+      return o ? dossier(g, o, true) : page(g, true);
     }
   };
 
@@ -331,6 +439,7 @@
     D.modifier(M.coll(M.groupe(id)), id, g => {
       g.to = g.from && g.from > hier ? g.from : hier;
       g.fini = 1;
+      if (g.extra) g.extra = g.extra.filter(d => d <= hier);
     });
     setTimeout(() => {
       DJ.fermerPanneau();
@@ -422,7 +531,11 @@
     DJ.redessiner();
   };
   DJ.A.groupeOnglet = d => {
-    S.onglet = d.id;
-    DJ.redessiner();
+    if (d.g) return DJ.aller('dossiergroupe', d.g + '/' + d.id);
+    const ici = DJ.S.vue === 'dossiergroupe',
+      id = lireDossier(ici ? DJ.S.id : S.choisi).id + '/' + d.id;
+    if (ici) DJ.S.id = id;
+    else S.choisi = id;
+    DJ.changerAdresse('dossiergroupe', id);
   };
 })();

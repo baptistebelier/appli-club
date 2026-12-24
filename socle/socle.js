@@ -300,6 +300,46 @@
       if (performance.now() - (ouvertA.get(d) || 0) > 400) fermer(d);
     })
   );
+  /* Le modèle commun des volets (24/12/2026) : les champs qui se suivent forment un bloc, et seul le bouton qui
+     enregistre reste en bas, toujours visible. Le reste du pied (retirer, revenir…) passe au-dessus de lui. */
+  function volet(d) {
+    const corps = d.querySelector('.panneau__corps'),
+      pied = corps.querySelector(':scope > .panneau__pied'),
+      CHAMP = '.champ, .dj-champs-2, .bv-champs-2, .pi-deux, .pi-trois',
+      champ = x => x.matches(CHAMP) && (x.matches('.champ') || !!x.querySelector(':scope > .champ'));
+    $$('form, .dj-feuille, .bv-feuille, .pi-form, [data-si], [data-unite]', corps).forEach(z => {
+      let bloc = null;
+      [...z.children].forEach(x => {
+        if (!champ(x)) return (bloc = null);
+        if (!bloc) {
+          bloc = doc.createElement('div');
+          bloc.className = 'champs';
+          x.before(bloc);
+        }
+        bloc.append(x);
+      });
+    });
+    $$('.champs', corps).forEach(b => {
+      const c = b.querySelector('.champ');
+      if (c) c.dataset.premier = '';
+    });
+    if (!pied) return;
+    if (!pied.querySelector('.bouton--principal')) {
+      const l = $$('form [type="submit"].bouton--principal', corps);
+      if (l.length === 1) {
+        const f = l[0].form;
+        if (!f.id) f.id = d.id + '-formulaire';
+        l[0].setAttribute('form', f.id); // hors du formulaire dans la page, il l'envoie toujours
+        pied.append(l[0]);
+      }
+    }
+    [...pied.children].forEach(x => {
+      if (!x.matches('.bouton--principal') && !x.querySelector('.bouton--principal')) pied.before(x);
+    });
+    if (!pied.children.length) pied.remove();
+  }
+  /* le bouton qui envoie un formulaire, même rangé dans le pied du volet */
+  const envoi = f => [...f.elements].find(b => b.type === 'submit');
   function ouvrir(d) {
     if (typeof d === 'string') d = doc.getElementById(d);
     if (!d) return;
@@ -787,6 +827,7 @@
     ['.etapes', '.etape', '[aria-current="step"]'],
     ['.filtres', '.filtre', '[aria-pressed="true"], [aria-checked="true"]'],
     ['.dj-jours', '.jour-sem', '[aria-pressed="true"]'],
+    ['.bv-jours', '.jour-sem', '[aria-pressed="true"]'],
     // un répertoire a un bloc par lettre : la pastille passe de l'un à l'autre
     ['.repertoire__liste, .liste:not(.repertoire__bloc)', '.ligne', '[aria-selected="true"]']
   ];
@@ -906,7 +947,7 @@
       return noterGeste(null, 'detail');
     }
     const etape = t.closest('.etape'),
-      jour = t.closest('.dj-jours .jour-sem');
+      jour = t.closest('.dj-jours .jour-sem, .bv-jours .jour-sem');
     if (etape?.closest('.etapes')) choisir(etape.closest('.etapes'), '.etape', 'aria-current', etape, 'step');
     else if (jour && choisisDe(jour.parentElement, '.jour-sem', '[aria-pressed="true"]').length === 1)
       choisir(jour.parentElement, '.jour-sem', 'aria-pressed', jour);
@@ -1178,6 +1219,8 @@
     retirer,
     ouvrir,
     fermer,
+    volet,
+    envoi,
     init,
     avantDessin,
     dessinerApres,

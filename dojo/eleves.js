@@ -1,5 +1,6 @@
-/* Nouvelle /Dojo — dojo/eleves.js : les Élèves et la fiche d'un élève (maquettes Figma 19:943, 19:1085 et 20:2448).
+/* Nouvelle /Dojo — dojo/eleves.js : les Élèves et la fiche d'un élève (maquettes Figma 19:943 et 124:2).
    Sur ordinateur, la liste à gauche et la fiche à droite ; au téléphone, la fiche s'ouvre en sous-page.
+   La fiche a trois affichages (fiches.js) ; son dossier complet, section par section, s'ouvre depuis elle.
    Les packs et ce qu'il reste à payer viennent de REGLES.resumeAchats : le même calcul que le serveur et /Buvette. */
 (function () {
   const DJ = window.DJ,
@@ -8,7 +9,7 @@
     P = DJ.P,
     R = window.REGLES,
     esc = DJ.esc;
-  const S = (DJ.S.eleves = { q: '', filtre: 'tous', onglet: 'seances' });
+  const S = (DJ.S.eleves = { q: '', filtre: 'tous' });
 
   /* ---------- données d'un élève ---------- */
   /* mes élèves : ceux de mes cours, et les fiches d'élèves du club */
@@ -49,7 +50,7 @@
   M.situation = k => {
     const r = M.achats(k).achats;
     const du = r.reduce((n, a) => n + Math.max(0, a.aPayer || 0), 0);
-    if (du) return { txt: 'À encaisser', filtre: 'encaisser', faire: `${DJ.euros(du)} à encaisser` };
+    if (du) return { txt: 'À encaisser', filtre: 'encaisser', du, faire: `${DJ.euros(du)} à encaisser` };
     const abo = r.find(a => a.t === 'abo');
     if (abo) return { txt: 'Abonné', filtre: 'abonnes' };
     const pack = r.find(a => a.t === 'pack');
@@ -74,11 +75,10 @@
     const parClub = {};
     tous.forEach(e => (parClub[e.dans] = (parClub[e.dans] || 0) + 1));
     const habituel = Object.keys(parClub).sort((a, b) => parClub[b] - parClub[a])[0];
-    // la ligne ne dit que ce qui est utile : le critère du tri, un autre club, et ce qu'il y a à faire
+    // la ligne ne dit que ce qui est utile : un autre club, et ce qu'il y a à faire
+    const ailleurs = e => (D.tous && e.dans !== habituel ? D.nomDe(e.dans) : '');
     const detail = e => {
-      const t = [DJ.detailTri('eleves', e), D.tous && e.dans !== habituel && D.nomDe(e.dans)]
-        .filter(Boolean)
-        .join(' · ');
+      const t = ailleurs(e);
       return (
         (t ? `<span class="ligne__detail">${esc(t)}</span>` : '') +
         (e.sit.faire ? `<span class="ligne__detail repertoire__alerte">${esc(e.sit.faire)}</span>` : '')
@@ -100,13 +100,18 @@
       ${DJ.carteDoublons()}
       ${
         l.length
-          ? window.Repertoire.html(
-              l.map(e => ({
-                nom: e.n,
-                html: `<a class="ligne" href="#/eleve/${encodeURIComponent(D.ref(e, e.k))}"${e.k === choisi && e.dans === D.club ? ' aria-selected="true"' : ''}>${DJ.avatar(e.n)}<span class="ligne__textes"><span class="ligne__titre">${esc(e.n)}</span>${detail(e)}</span>${+e.fiche.lvl ? `<span class="repertoire__fin" title="Niveau ${esc(String(e.fiche.lvl))}"><span class="lecteur">Niveau </span>${esc(String(e.fiche.lvl))}</span>` : ''}</a>`
-              })),
-              { lettres: DJ.triPar('eleves') === 'nom' }
-            )
+          ? DJ.triPar('eleves') !== 'nom'
+            ? DJ.presenter('eleves', l, {
+                lien: e => '#/eleve/' + encodeURIComponent(D.ref(e, e.k)),
+                choisi: e => e.k === choisi && e.dans === D.club,
+                ailleurs
+              })
+            : window.Repertoire.html(
+                l.map(e => ({
+                  nom: e.n,
+                  html: `<a class="ligne" href="#/eleve/${encodeURIComponent(D.ref(e, e.k))}"${e.k === choisi && e.dans === D.club ? ' aria-selected="true"' : ''}>${DJ.avatar(e.n)}<span class="ligne__textes"><span class="ligne__titre">${esc(e.n)}</span>${detail(e)}</span>${+e.fiche.lvl ? `<span class="repertoire__fin" title="Niveau ${esc(String(e.fiche.lvl))}"><span class="lecteur">Niveau </span>${esc(String(e.fiche.lvl))}</span>` : ''}</a>`
+                }))
+              )
           : DJ.etat(
               'joueur',
               tous.length ? 'Aucun élève trouvé' : 'Pas encore d’élève',
@@ -238,16 +243,24 @@
     ['saison', 'Saison', k => DJ.ongletSaison(k)],
     ['fiche', 'Fiche', ongletFiche]
   ];
-  function fiche(k, enPage) {
+  const tete = (k, outils) => {
     const n = M.nom(k);
-    const o = ONGLETS.find(x => x[0] === S.onglet) || ONGLETS[0];
-    return `<div class="pile dj-fiche">
-      ${enPage ? '' : `<div class="dj-fiche__tete">${DJ.avatar(n, 72)}<div class="entete__titres"><h2 class="entete__titre">${esc(n)}</h2><span class="entete__sous">${esc(M.sesCours(k, 'Sans cours'))}</span></div></div>`}
-      ${DJ.carteAchat(k)}
-      <div class="dj-pied">
-        <button class="bouton bouton--surface" type="button" data-a="eleveEcrire" data-id="${esc(k)}">${P('message')}<span class="bouton__nom">Écrire</span></button>
-        <button class="bouton bouton--principal" type="button" data-a="notePaiement" data-id="${esc(k)}">${P('argent')}<span class="bouton__nom">Noter un paiement</span></button>
-      </div>
+    return `<div class="dj-fiche__tete">${DJ.avatar(n, 72)}<div class="entete__titres"><h2 class="entete__titre">${esc(n)}</h2><span class="entete__sous">${esc(M.sesCours(k, 'Sans cours'))}</span></div>${outils}</div>`;
+  };
+  const fiche = (k, enPage) =>
+    `<div class="pile dj-fiche" data-cle="fiche">${enPage ? '' : tete(k, DJ.boutonAffichage('eleve', true))}${DJ.fiches.eleve(k)}</div>`;
+
+  /* ---------- le dossier : « clé/section » ---------- */
+  const lireDossier = id => {
+    const i = String(id || '').lastIndexOf('/'),
+      o = i > 0 && ONGLETS.find(x => x[0] === id.slice(i + 1));
+    return o ? { k: id.slice(0, i), o } : { k: id, o: null };
+  };
+  function dossier(id, enPage) {
+    const { k, o } = lireDossier(id);
+    return `<div class="pile dj-fiche" data-cle="dossier ${o[0]}">
+      ${enPage ? '' : tete(k, `<a class="bouton bouton--surface bouton--petit" href="#/eleve/${encodeURIComponent(k)}">${P('gauche')}<span class="bouton__nom">La fiche</span></a>`)}
+      ${o[0] === 'seances' || o[0] === 'paiements' ? DJ.carteAchat(k) : ''}
       <div class="dossier">
         <div class="dossier__onglets" role="tablist">${ONGLETS.map(([v, nom]) => `<button class="dossier__onglet" type="button" role="tab" aria-selected="${o[0] === v}" data-a="eleveOnglet" data-id="${v}">${nom}</button>`).join('')}</div>
         <div class="dossier__panneau" role="tabpanel">${o[2](k)}</div>
@@ -261,8 +274,10 @@
     corps: () => {
       if (!DJ.large() || !matchMedia('(min-width: 1100px)').matches) return liste('');
       const l = M.mesEleves(),
-        k = S.choisi && l.some(e => e.k === S.choisi) ? S.choisi : (l[0] || {}).k;
-      return `<div class="colonnes dj-deux">${liste(k)}${k ? fiche(k) : ''}</div>`;
+        choisi = lireDossier(S.choisi),
+        ici = choisi.k && l.some(e => e.k === choisi.k),
+        k = ici ? choisi.k : (l[0] || {}).k;
+      return `<div class="colonnes dj-deux">${liste(k)}${k ? (ici && choisi.o ? dossier(S.choisi) : fiche(k)) : ''}</div>`;
     }
   };
   const connu = k => !!(D.get('eleve', k) || D.get('member', k));
@@ -270,10 +285,29 @@
     parent: 'eleves',
     menu: 'eleves',
     titre: k => [connu(k) ? M.nom(k) : 'Élève', M.sesCours(k)],
+    outils: () => DJ.boutonAffichage('eleve', true),
     corps: k =>
       connu(k)
         ? fiche(k, true)
         : DJ.etat('joueur', 'Élève introuvable', 'Sa fiche a peut-être été supprimée ou réunie avec une autre.')
+  };
+
+  DJ.ECRANS.dossier = {
+    parent: 'eleves',
+    menu: 'eleves',
+    retour: id => ['eleve', lireDossier(id).k],
+    titre: id => {
+      const { k, o } = lireDossier(id);
+      return [connu(k) ? M.nom(k) : 'Élève', o ? o[1] : ''];
+    },
+    corps: id => {
+      const { k, o } = lireDossier(id);
+      return !connu(k)
+        ? DJ.etat('joueur', 'Élève introuvable', 'Sa fiche a peut-être été supprimée ou réunie avec une autre.')
+        : o
+          ? dossier(id, true)
+          : fiche(k, true);
+    }
   };
 
   /* ---------- gestes ---------- */
@@ -296,9 +330,14 @@
     S.tout = d.id;
     DJ.redessiner();
   };
+  /* depuis la fiche (d.k), une section s'ouvre ; dans le dossier, on change d'onglet sans allonger l'historique */
   DJ.A.eleveOnglet = d => {
-    S.onglet = d.id;
-    DJ.redessiner();
+    if (d.k) return DJ.aller('dossier', d.k + '/' + d.id);
+    const ici = DJ.S.vue === 'dossier',
+      id = lireDossier(ici ? DJ.S.id : S.choisi).k + '/' + d.id;
+    if (ici) DJ.S.id = id;
+    else S.choisi = id;
+    DJ.changerAdresse('dossier', id);
   };
   /* le nom d'un adhérent vient de son compte /Buvette : il ne se change pas ici */
   DJ.A.modifierEleve = d => {
