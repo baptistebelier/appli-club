@@ -44,7 +44,6 @@
   PI.ECRANS.terrains = {
     tournoi: true,
     titre: () => ['Terrains', ''],
-    outils: () => PI.outilsTournoi(),
     corps: () => {
       const l = M.parTerrain();
       if (!D.T.draw || !D.T.draw.built)
@@ -58,9 +57,6 @@
       return PI.terrains();
     }
   };
-  PI.outilsTournoi = () =>
-    `<button class="bouton-picto" type="button" data-a="notifications" aria-label="Alertes">${P('cloche')}${M.alertes().length ? `<span class="nombre">${Math.min(M.alertes().length, 99)}</span>` : ''}</button>`;
-
   /* ---------- lancer un match ---------- */
   PI.A.lancer = d => {
     const m = M.match(d.id);

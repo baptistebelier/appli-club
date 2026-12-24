@@ -31,6 +31,12 @@
       )
     );
   M.groupesDe = k => M.groupes().filter(g => !M.termine(g) && M.eleves(g).includes(k));
+  /* « Padel loisirs, Adultes compétition » ; les séances posées une à une ne se nomment pas une par une */
+  M.sesCours = (k, sans = '') => {
+    const l = M.groupesDe(k),
+      fixes = l.filter(g => !g.once).map(g => g.name);
+    return fixes.join(', ') || (l.length ? 'Cours particuliers' : sans);
+  };
   M.achats = k => {
     const r = D.uneFois('achats ' + k, () => resumer(k));
     return Object.assign({}, r, { achats: r.achats.slice() });
@@ -42,7 +48,8 @@
   /* « 3 séances restantes », « À encaisser », « Abonné », « À jour » */
   M.situation = k => {
     const r = M.achats(k).achats;
-    if (r.some(a => a.aPayer > 0)) return { txt: 'À encaisser', filtre: 'encaisser' };
+    const du = r.reduce((n, a) => n + Math.max(0, a.aPayer || 0), 0);
+    if (du) return { txt: 'À encaisser', filtre: 'encaisser', faire: `${DJ.euros(du)} à encaisser` };
     const abo = r.find(a => a.t === 'abo');
     if (abo) return { txt: 'Abonné', filtre: 'abonnes' };
     const pack = r.find(a => a.t === 'pack');
@@ -50,7 +57,8 @@
       const reste = Math.max(0, pack.n - pack.used);
       return {
         txt: reste ? `${DJ.pluriel(reste, 'séance restante', 'séances restantes')}` : 'Pack terminé',
-        filtre: 'tous'
+        filtre: 'tous',
+        faire: reste ? '' : 'Pack terminé'
       };
     }
     return { txt: 'À jour', filtre: 'tous' };
@@ -61,6 +69,21 @@
     const q = DJ.plat(S.q.trim());
     const tous = M.elevesAffiches();
     const l = tous.filter(e => (!q || DJ.plat(e.n).includes(q)) && (S.filtre === 'tous' || e.sit.filtre === S.filtre));
+    const combien = v => (v === 'tous' ? tous.length : tous.filter(e => e.sit.filtre === v).length);
+    // tous mes clubs réunis : le club ne s'écrit que s'il n'est pas celui de presque tout le monde
+    const parClub = {};
+    tous.forEach(e => (parClub[e.dans] = (parClub[e.dans] || 0) + 1));
+    const habituel = Object.keys(parClub).sort((a, b) => parClub[b] - parClub[a])[0];
+    // la ligne ne dit que ce qui est utile : le critère du tri, un autre club, et ce qu'il y a à faire
+    const detail = e => {
+      const t = [DJ.detailTri('eleves', e), D.tous && e.dans !== habituel && D.nomDe(e.dans)]
+        .filter(Boolean)
+        .join(' · ');
+      return (
+        (t ? `<span class="ligne__detail">${esc(t)}</span>` : '') +
+        (e.sit.faire ? `<span class="ligne__detail repertoire__alerte">${esc(e.sit.faire)}</span>` : '')
+      );
+    };
     const filtres = [
       ['tous', 'Tous'],
       ['abonnes', 'Abonnés'],
@@ -71,18 +94,19 @@
       <div class="filtres" data-un-seul role="group" aria-label="Filtrer">${filtres
         .map(
           ([v, n]) =>
-            `<button class="filtre" type="button" aria-pressed="${S.filtre === v}" data-a="elevesFiltre" data-id="${v}">${S.filtre === v ? P('cocher') : ''}${n}</button>`
+            `<button class="filtre" type="button" aria-pressed="${S.filtre === v}" data-a="elevesFiltre" data-id="${v}">${n} <span class="filtre__nombre">${combien(v)}</span></button>`
         )
         .join('')}</div>
       ${DJ.carteDoublons()}
       ${
         l.length
-          ? `<div class="liste">${l
-              .map(
-                e =>
-                  `<a class="ligne" href="#/eleve/${encodeURIComponent(D.ref(e, e.k))}"${e.k === choisi && e.dans === D.club ? ' aria-selected="true"' : ''}>${DJ.avatar(e.n)}<span class="ligne__textes"><span class="ligne__titre">${esc(e.n)}</span><span class="ligne__detail">${esc([DJ.detailTri('eleves', e) || e.sit.txt, D.tous && D.nomDe(e.dans)].filter(Boolean).join(' · '))}</span></span>${+e.fiche.lvl ? `<span class="etiquette etiquette--neutre dj-niveau">${P('etoile')}<span class="dj-niveau__mot">Niveau </span>${esc(String(e.fiche.lvl))}</span>` : ''}${P('droite', 'ligne__chevron')}</a>`
-              )
-              .join('')}</div>`
+          ? window.Repertoire.html(
+              l.map(e => ({
+                nom: e.n,
+                html: `<a class="ligne" href="#/eleve/${encodeURIComponent(D.ref(e, e.k))}"${e.k === choisi && e.dans === D.club ? ' aria-selected="true"' : ''}>${DJ.avatar(e.n)}<span class="ligne__textes"><span class="ligne__titre">${esc(e.n)}</span>${detail(e)}</span>${+e.fiche.lvl ? `<span class="repertoire__fin" title="Niveau ${esc(String(e.fiche.lvl))}"><span class="lecteur">Niveau </span>${esc(String(e.fiche.lvl))}</span>` : ''}</a>`
+              })),
+              { lettres: DJ.triPar('eleves') === 'nom' }
+            )
           : DJ.etat(
               'joueur',
               tous.length ? 'Aucun élève trouvé' : 'Pas encore d’élève',
@@ -95,23 +119,6 @@
   }
 
   /* ---------- la fiche ---------- */
-  function carteAchat(k) {
-    const a = M.achats(k).achats.find(x => x.t === 'pack' || x.t === 'abo');
-    if (!a) return '';
-    const cases =
-      a.t === 'pack' && a.n
-        ? `<div class="dj-cases" role="img" aria-label="${a.used} séances faites sur ${a.n}">${Array.from({ length: a.n }, (_, i) => `<span${i < a.used ? ' data-faite' : i === a.used ? ' data-prochaine' : ''}>${i < a.used ? P('cocher') : ''}</span>`).join('')}</div>`
-        : '';
-    const prochaine = M.seances(DJ.auj(), DJ.plus(DJ.auj(), 60), 'tous').find(
-      x => M.eleves(x.g).includes(k) && !x.annulee
-    );
-    const reste = a.t === 'pack' ? Math.max(0, a.n - a.used) : 0;
-    return `<div class="carte dj-achat">
-      <div class="dj-achat__tete"><span class="t-carte">${esc(a.nom || (a.t === 'pack' ? 'Pack' : 'Abonnement'))}</span><span class="t-petit-fort t-second">${a.t === 'pack' ? esc(DJ.pluriel(reste, 'restante')) : esc(R.ETATS[a.etat] || '')}</span></div>
-      ${cases}
-      <div class="dj-achat__pied"><span class="t-petit t-second">${prochaine ? `Prochaine : ${esc(DJ.quand(prochaine.d).toLowerCase())} ${esc(prochaine.h)}` : 'Aucune séance prévue'}</span>${a.aPayer > 0 ? `<span class="etiquette etiquette--attention">${P('attention')}${a.aPayer} € à encaisser</span>` : a.reste > 0 ? `<span class="etiquette etiquette--neutre">${a.reste} € à venir</span>` : `<span class="etiquette etiquette--reussi">${P('cocher')}Payé</span>`}</div>
-    </div>`;
-  }
   /* toutes les séances passées d'un élève, la plus récente d'abord. L'appel fait foi : il y a aussi celles d'un groupe
      qu'il a quitté, où il est venu une seule fois, ou dont le groupe n'existe plus (nom et heure gardés sur la séance).
      S'y ajoutent les séances des 60 derniers jours où l'appel n'est pas fait. */
@@ -157,12 +164,13 @@
                   : x.d >= recent && !(x.s && x.s.recap)
                     ? `<span class="etiquette etiquette--attention">${P('attention')}Bilan à écrire</span>`
                     : ''
-            : '';
+            : '',
+        regle = DJ.etiqReglement(x, k);
       const an = x.d.slice(0, 4) === auj.slice(0, 4) ? '' : ' ' + x.d.slice(0, 4),
         [debut, fin] = x.seule
           ? ['<div class="ligne">', '</div>']
           : [`<a class="ligne" href="#/seance/${encodeURIComponent(x.id)}">`, P('droite', 'ligne__chevron') + '</a>'];
-      return `${debut}<span class="dj-heure">${esc(x.h.replace(/\s*h\s*00$/, ' h'))}</span><span class="ligne__textes"><span class="ligne__titre">${esc(DJ.jourLong(x.d) + an)}</span><span class="ligne__detail">${esc([x.s && x.s.theme, x.g.name].filter(Boolean).join(' · '))}</span>${etiq ? `<span>${etiq}</span>` : ''}</span>${fin}`;
+      return `${debut}<span class="dj-heure">${esc(x.h.replace(/\s*h\s*00$/, ' h'))}</span><span class="ligne__textes"><span class="ligne__titre">${esc(DJ.jourLong(x.d) + an)}</span><span class="ligne__detail">${esc([x.s && x.s.theme, x.g.name].filter(Boolean).join(' · '))}</span>${etiq || regle ? `<span class="dj-etiquettes">${regle}${etiq}</span>` : ''}</span>${fin}`;
     };
     if (!avenir.length && !passees.length)
       return DJ.etat('agenda', 'Pas encore de séance', 'Ajoute cet élève à un cours pour suivre ses séances.');
@@ -178,25 +186,6 @@
           }`
         : '')
     );
-  }
-  function ongletPaiements(k) {
-    const r = M.achats(k);
-    if (!r.achats.length)
-      return DJ.etat(
-        'argent',
-        'Aucun achat en cours',
-        r.termines
-          ? `${DJ.pluriel(r.termines, 'achat terminé')}.`
-          : 'Les packs, abonnements et séances payées apparaîtront ici.'
-      );
-    return `<div class="liste">${r.achats
-      .map(
-        a =>
-          `<div class="ligne"><span class="ligne__textes"><span class="ligne__titre">${esc(a.nom || a.t)}</span><span class="ligne__detail">${esc(`Depuis le ${DJ.jourCourt(a.d).toLowerCase()} · ${R.ETATS[a.etat] || ''}`)}</span></span><span class="t-petit-fort">${a.aPayer > 0 ? `${a.aPayer} € à encaisser` : a.reste > 0 ? `${a.reste} € à venir` : 'Payé'}</span></div>`
-      )
-      .join(
-        ''
-      )}</div>${r.termines ? `<p class="t-petit t-second" style="margin-top:var(--space-2)">${esc(DJ.pluriel(r.termines, 'achat terminé'))}</p>` : ''}`;
   }
   function ongletEchanges(k) {
     const l = D.liste('suivi')
@@ -219,14 +208,13 @@
     return DJ.discussion('e:' + k, fil);
   }
   function ongletFiche(k) {
-    const f = D.get('eleve', k) || {},
-      groupes = M.groupesDe(k);
+    const f = D.get('eleve', k) || {};
     const info = (picto, nom, val) =>
       val
         ? `<div class="ligne-reglage">${P(picto)}<span class="ligne-reglage__nom">${esc(nom)}</span><span class="ligne-reglage__valeur">${esc(val)}</span></div>`
         : '';
     return `<div class="reglages__groupe">
-      ${info('groupe', 'Cours', groupes.map(g => g.name).join(', ') || 'Aucun')}
+      ${info('groupe', 'Cours', M.sesCours(k, 'Aucun'))}
       ${info('balle', 'Sport', f.sport)}
       ${info('etoile', 'Niveau', f.lvl ? String(f.lvl) : '')}
       ${info('joueur', 'Main', f.hand === 'G' ? 'Gauche' : f.hand === 'D' ? 'Droite' : '')}
@@ -244,19 +232,18 @@
   }
   const ONGLETS = [
     ['seances', 'Séances', ongletSeances],
-    ['paiements', 'Paiements', ongletPaiements],
+    ['paiements', 'Paiements', k => DJ.ongletPaiements(k)],
     ['progression', 'Progression', k => DJ.ongletProgression(k)],
     ['echanges', 'Échanges', ongletEchanges],
     ['saison', 'Saison', k => DJ.ongletSaison(k)],
     ['fiche', 'Fiche', ongletFiche]
   ];
   function fiche(k, enPage) {
-    const n = M.nom(k),
-      groupes = M.groupesDe(k);
+    const n = M.nom(k);
     const o = ONGLETS.find(x => x[0] === S.onglet) || ONGLETS[0];
     return `<div class="pile dj-fiche">
-      ${enPage ? '' : `<div class="dj-fiche__tete">${DJ.avatar(n, 72)}<div class="entete__titres"><h2 class="entete__titre">${esc(n)}</h2><span class="entete__sous">${esc(groupes.map(g => g.name).join(', ') || 'Sans cours')}</span></div></div>`}
-      ${carteAchat(k)}
+      ${enPage ? '' : `<div class="dj-fiche__tete">${DJ.avatar(n, 72)}<div class="entete__titres"><h2 class="entete__titre">${esc(n)}</h2><span class="entete__sous">${esc(M.sesCours(k, 'Sans cours'))}</span></div></div>`}
+      ${DJ.carteAchat(k)}
       <div class="dj-pied">
         <button class="bouton bouton--surface" type="button" data-a="eleveEcrire" data-id="${esc(k)}">${P('message')}<span class="bouton__nom">Écrire</span></button>
         <button class="bouton bouton--principal" type="button" data-a="notePaiement" data-id="${esc(k)}">${P('argent')}<span class="bouton__nom">Noter un paiement</span></button>
@@ -282,12 +269,7 @@
   DJ.ECRANS.eleve = {
     parent: 'eleves',
     menu: 'eleves',
-    titre: k => [
-      connu(k) ? M.nom(k) : 'Élève',
-      M.groupesDe(k)
-        .map(g => g.name)
-        .join(', ')
-    ],
+    titre: k => [connu(k) ? M.nom(k) : 'Élève', M.sesCours(k)],
     corps: k =>
       connu(k)
         ? fiche(k, true)

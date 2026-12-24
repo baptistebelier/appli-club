@@ -28,7 +28,7 @@
   const BARRE = ['aujourdhui', 'planning', 'eleves', 'messages'];
   DJ.large = () => matchMedia('(min-width: 768px)').matches;
 
-  const DU_CLUB = ['seance', 'eleve', 'groupe', 'conversation', 'collectif']; // ces fiches sont dans un club
+  const DU_CLUB = ['seance', 'eleve', 'groupe', 'conversation', 'collectif', 'poser', 'paiement']; // ces fiches sont dans un club
   /* ---------- adresse ↔ écran ---------- */
   /* les liens des notifications et des e-mails (« #/seance/id.date?club=x ») → l'adresse d'un écran d'ici */
   const VERS = {
@@ -89,7 +89,13 @@
       history.replaceState(null, '', `#/${DJ.S.vue}/${encodeURIComponent(D.club + '~' + DJ.S.id)}`);
     // sur grand écran, une fiche s'ouvre à côté de sa liste : on reste sur l'écran de la liste, qui ne bouge pas
     const p = (DJ.ECRANS[DJ.S.vue] || {}).parent;
-    if (p && (DJ.ECRANS[p] || {}).choisir && cote.matches && D.mode !== 'chargement') {
+    if (
+      p &&
+      !DJ.ECRANS[DJ.S.vue].pleinePage &&
+      (DJ.ECRANS[p] || {}).choisir &&
+      cote.matches &&
+      D.mode !== 'chargement'
+    ) {
       DJ.ECRANS[p].choisir(DJ.S.id);
       DJ.S.vue = p;
       DJ.S.id = '';
@@ -160,6 +166,7 @@
   function plierMenu() {
     const c = localStorage.getItem('dojo-menu');
     document.getElementById('dj-laterale').toggleAttribute('data-repliee', c ? c === 'reduit' : etroit.matches);
+    window.Socle.menuPlie('dj-laterale');
   }
   DJ.A.replierMenu = () => {
     const l = document.getElementById('dj-laterale');
@@ -168,14 +175,11 @@
     l.innerHTML = laterale();
     window.Socle.init(l);
     if (window.SocleLogos && SocleLogos.poser) SocleLogos.poser(l);
-    l.querySelector('[data-a="replierMenu"]').focus();
   };
   etroit.addEventListener('change', plierMenu);
   plierMenu();
   function laterale() {
-    const plie = document.getElementById('dj-laterale').hasAttribute('data-repliee'),
-      nomMenu = plie ? 'Agrandir le menu' : 'Réduire le menu';
-    return `<div class="laterale__tete"><button class="bouton-picto" type="button" data-a="replierMenu" aria-expanded="${!plie}" aria-label="${nomMenu}" title="${nomMenu}">${P('menu')}</button><span class="laterale__logo"><span data-logo="dojo" data-taille="28"></span><span class="dj-nom-appli">/Dojo</span></span></div>
+    return `<div class="laterale__tete"><span class="laterale__logo"><span data-logo="dojo" data-taille="28"></span><span class="dj-nom-appli">/Dojo</span></span></div>
       <button class="laterale__club" type="button" data-a="choisirClub"><span>${esc(nomClub())}</span>${D.clubs.length > 1 ? P('bas', 'picto--petit') : ''}</button>
       <button class="bouton bouton--plein laterale__nouveau" type="button" data-a="nouveau" title="Nouveau" aria-label="Nouveau">${P('plus')}<span>Nouveau</span></button>
       <nav class="laterale__nav">${MENU.map(lien).join('')}</nav>
@@ -193,21 +197,25 @@
       `<button class="onglet-bas" type="button" data-a="menuTel"${BARRE.includes(actif()) ? '' : ' aria-current="page"'}>${P('menu')}<span class="onglet-bas__nom">Plus</span></button>`
     );
   }
-  const compte = () =>
-    D.mode === 'demo'
-      ? window.Reglages.quiEstLa({ absent: true })
+  const compte = dansMenu => {
+    const montrer = window.Reglages[dansMenu ? 'compteMenu' : 'quiEstLa'],
+      detail = D.tous ? 'Tous les clubs' : D.nomDe(D.club);
+    return D.mode === 'demo'
+      ? montrer({ absent: true, detail: 'Club de démonstration' })
       : D.mode === 'live' && D.moi
-        ? window.Reglages.quiEstLa({ nom: DJ.M.nom(D.moi), photo: DJ.maPhoto() })
+        ? montrer({ nom: DJ.M.nom(D.moi), photo: DJ.maPhoto(), detail })
         : '';
+  };
   function entete(e) {
     const [titre, sous] = e.titre ? e.titre(DJ.S.id) : ['', ''];
     const sousPage = !!e.parent;
     const outils = e.outils && (DJ.large() || sousPage) ? e.outils(DJ.S.id) : '';
     return (
+      window.Socle.boutonMenu('dj-laterale') +
       (sousPage
         ? `<button class="bouton-picto" type="button" data-a="retour" aria-label="Retour">${P('gauche')}</button>`
         : '') +
-      `<div class="entete__titres"><h1 class="entete__titre">${esc(titre)}</h1>${sous ? `<span class="entete__sous">${esc(sous)}</span>` : ''}</div>` +
+      `<div class="entete__titres"><h1 class="entete__titre">${esc(titre)}</h1>${sous ? `<span class="entete__sous"${D.mode === 'chargement' ? ' data-attente' : ''}>${esc(sous)}</span>` : ''}</div>` +
       `<div class="dj-entete__outils">${outils}</div>` +
       (sousPage && !DJ.large()
         ? ''
@@ -265,13 +273,17 @@
     if (D.mode === 'chargement') {
       page.innerHTML = window.Socle.squelette(
         {
+          aujourdhui: 'jour',
+          planning: 'planning',
+          reglages: 'reglages',
+          reglage: 'reglages',
           eleves: 'deux',
           eleve: 'deux',
           groupes: 'deux',
           groupe: 'deux',
           messages: 'deux',
           conversation: 'deux',
-          argent: 'chiffres',
+          argent: 'argent',
           statistiques: 'chiffres'
         }[DJ.S.vue]
       );
@@ -332,10 +344,10 @@
     `<span class="avatar${taille ? ' avatar--' + taille : ''}">${esc(DJ.initiales(nom))}</span>`;
 
   /* ---------- panneau du bas (au téléphone) ou fenêtre posée (ordinateur) ---------- */
-  DJ.panneau = (titre, corps, pied) => {
+  DJ.panneau = (titre, corps, pied, { sous, outil } = {}) => {
     const d = document.getElementById('dj-panneau');
     const suite = window.Socle.suivre(d);
-    d.innerHTML = `<div class="panneau__poignee" aria-hidden="true"></div><div class="panneau__corps"><div class="panneau__tete"><h2 class="panneau__titre" id="dj-panneau-titre">${esc(titre)}</h2><button class="bouton-picto" type="button" data-fermer aria-label="Fermer">${P('fermer')}</button></div>${corps}${pied || ''}</div>`;
+    d.innerHTML = `<div class="panneau__poignee" aria-hidden="true"></div><div class="panneau__corps"><div class="panneau__tete"><div class="panneau__titres"><h2 class="panneau__titre" id="dj-panneau-titre">${esc(titre)}</h2>${sous ? `<p class="t-petit t-second">${esc(sous)}</p>` : ''}</div>${outil || ''}<button class="bouton-picto" type="button" data-fermer aria-label="Fermer">${P('fermer')}</button></div>${corps}${pied || ''}</div>`;
     window.Socle.init(d);
     window.Socle.ouvrir(d);
     suite();
@@ -388,17 +400,24 @@
   });
   DJ.A.retour = () => DJ.retour();
   DJ.A.recharger = () => location.reload();
-  DJ.A.menuTel = () =>
+  /* le chiffre d'une rubrique : l'écran le donne lui-même, s'il le connaît déjà */
+  const infoDe = v => {
+    const e = DJ.ECRANS[v];
+    return D.mode !== 'chargement' && e && e.info ? e.info() : '';
+  };
+  DJ.A.menuTel = () => {
+    const bloc = l =>
+      l.filter(m => !BARRE.includes(m[0])).map(([vue, picto, nom]) => ({ vue, picto, nom, info: infoDe(vue) }));
     DJ.panneau(
       'Menu',
-      `<nav class="liste dj-menu-tel">${MENU.concat(MENU_BAS)
-        .filter(m => !BARRE.includes(m[0]))
-        .map(
-          ([v, p, n]) =>
-            `<a class="ligne" href="#/${v}" data-fermer>${P(p)}<span class="ligne__textes"><span class="ligne__titre">${n}</span></span>${P('droite', 'ligne__chevron')}</a>`
-        )
-        .join('')}</nav>${boutonMode()}`
+      window.Socle.menuTel({
+        compte: compte(true),
+        blocs: [bloc(MENU), bloc(MENU_BAS)],
+        actif: actif(),
+        nuit: sombre()
+      })
     );
+  };
   DJ.lignesClubs = () =>
     (D.plusieurs()
       ? `<button class="ligne" type="button" data-a="tousLesClubs"${D.tous ? ' aria-selected="true"' : ''}><span class="ligne__textes"><span class="ligne__titre">Tous les clubs</span><span class="ligne__detail">Planning, élèves, messages et argent réunis</span></span>${D.tous ? P('cocher') : ''}</button>`

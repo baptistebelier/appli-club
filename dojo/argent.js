@@ -22,7 +22,7 @@
       .filter(x => !x.annulee)
       .map(x => {
         const p = M.presences(x);
-        return { d: x.d, g: x.g, n: M.eleves(x.g).length, presents: Object.keys(p).filter(k => p[k] === 'P') };
+        return { d: x.d, g: x.g, s: x.s, n: M.eleves(x.g).length, presents: Object.keys(p).filter(k => p[k] === 'P') };
       });
   M.chiffreMois = (du, au) =>
     R.chiffre({
@@ -63,7 +63,14 @@
         const ech = a.pay && Array.isArray(a.pay.ech) ? a.pay.ech : [{ m: R.prixAchat(a, D.offres), ok: a.d }];
         ech.forEach(x => {
           if (x.ok && x.ok >= du && x.ok <= au && +x.m > 0)
-            l.push({ k: e.k, n: e.n, nom: a.nom || 'Achat', d: x.ok, m: +x.m, moyen: (a.pay || {}).moyen || '' });
+            l.push({
+              k: e.k,
+              n: e.n,
+              nom: a.nom || 'Achat',
+              d: x.ok,
+              m: +x.m,
+              moyen: x.moyen || (a.pay || {}).moyen || ''
+            });
         });
       })
     );
@@ -140,6 +147,10 @@
     `<div class="carte-chiffre"><span class="carte-chiffre__nom">${esc(nom)}</span><span class="carte-chiffre__valeur">${esc(valeur)}</span>${detail ? `<span class="carte-chiffre__detail">${esc(detail)}</span>` : ''}</div>`;
 
   DJ.ECRANS.argent = {
+    info: () => {
+      const du = A.encaisser().reduce((t, x) => t + x.a.aPayer, 0);
+      return du > 0 ? `${DJ.euros(du)} à encaisser` : 'Tout est encaissé';
+    },
     titre: () => {
       const d = DJ.date(DJ.auj());
       return ['Argent', `${DJ.maj(DJ.MOIS[d.getMonth()])} ${d.getFullYear()}`];
@@ -183,7 +194,7 @@
       const a = (e.achats || []).find(x => x.id === d.achat);
       if (!a || !a.pay || !Array.isArray(a.pay.ech)) return;
       a.pay.ech.forEach((x, i) => {
-        if (x.ok || reste + 0.001 < (+x.m || 0)) return;
+        if (x.ok || !R.echue(x, r.used, DJ.auj()) || reste + 0.001 < (+x.m || 0)) return;
         reste -= +x.m || 0;
         x.ok = DJ.auj();
         faits.push(i);
