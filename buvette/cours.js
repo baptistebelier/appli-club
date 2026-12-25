@@ -46,14 +46,15 @@
       .map(g => g.id);
     return R.objDe(D.liste('objectif'), k, gs).map(o => {
       const p = R.objProgres(o, [k]);
-      return `<article class="carte pile"><div class="progression"><div class="progression__tete"><span class="t-corps-fort">${t(o.nom)}</span><span class="t-petit">${p.ok} sur ${p.total}</span></div><div class="progression__piste" role="progressbar" aria-valuemin="0" aria-valuemax="${p.total || 1}" aria-valuenow="${p.ok}" aria-label="${t(o.nom)}"><span style="--v:${p.total ? Math.round((100 * p.ok) / p.total) : 0}%"></span></div></div><ul class="bv-comps">${(
-        o.comps || []
-      )
-        .map(c => {
-          const on = !!((o.ok || {})[c.id] || {})[k];
-          return `<li${on ? ' data-ok' : ''}>${P(on ? 'cocher' : 'horloge')}<span>${t(c.nom)}</span><span class="t-petit t-second">${on ? 'Acquis' : 'En cours'}</span></li>`;
+      return {
+        nom: BV.net(o.nom),
+        ok: p.ok,
+        total: p.total,
+        comps: (o.comps || []).map(c => {
+          const le = ((o.ok || {})[c.id] || {})[k];
+          return { nom: BV.net(c.nom), ok: !!le, le: /^\d{4}-\d\d-\d\d/.test(le) ? le.slice(0, 10) : '' };
         })
-        .join('')}</ul></article>`;
+      };
     });
   };
   const bilans = (k, n) =>
@@ -84,65 +85,60 @@
   };
 
   BV.ECRANS.cours = {
-    titre: () => ['Mes cours', M.nomClub()],
-    outils: () =>
-      `<a class="bouton bouton--principal" href="#/reserver">${P('plus')}<span class="bouton__nom">Réserver un cours</span></a>`,
-    corps: () => {
-      const moi = M.prochaines(D.moi),
-        enf = M.enfants(),
-        obj = objectifs(D.moi),
-        bil = bilans(D.moi, 2),
-        pack = formules(D.moi),
-        rien = !moi.length && !pack && !obj.length && !bil.length && !enf.length,
-        gauche = `${pack ? BV.section('Ma formule', pack) : ''}${moi[0] ? BV.section('Prochain cours', BV.carteSeance(moi[0])) : ''}${moi.length > 1 ? BV.section('Ensuite', BV.liste(moi.slice(1, 5).map(x => BV.ligneAgenda({ d: x.d, h: x.h, titre: BV.net(x.g.name) || 'Cours', detail: M.nom(x.coach), href: '#/seance/' + encodeURIComponent(x.id + '|' + x.k) })))) : ''}${enf.length ? BV.section('Mes enfants', enf.map(enfant).join('')) : ''}`,
-        droite = `${M.saisons().length ? BV.section('Ma saison', BV.liste(M.saisons().map(r => BV.ligne({ href: '#/saison/' + r.id, picto: 'agenda', titre: BV.net(r.pub.titre) || 'Programme de la saison', detail: M.estMien(r.to) && r.to !== D.moi ? M.nom(r.to) : M.nom(r.coach || r.by), fin: r.etat === 'propose' ? BV.etiquette('attention', 'À valider') : '' })))) : ''}${bil.length ? BV.section('Derniers bilans', BV.liste(bil), `<a class="bouton bouton--discret bouton--petit" href="#/suivi">Tout voir</a>`) : ''}${obj.length ? BV.section('Mes objectifs', obj.join('')) : ''}${stages()}${BV.section('Les enseignants', BV.liste(mesProfs().map(m => BV.ligne({ href: '#/enseignant/' + m.id, avant: BV.visage(m.id), titre: M.nom(m.id), detail: BV.net(m.team) || 'Enseignant' }))))}`;
-      return `${rien ? BV.etat('cours', 'Pas encore de cours', 'Réserve une séance avec un enseignant du club.', '') : ''}<div class="bv-tel"><a class="bouton bouton--principal bouton--plein" href="#/reserver">${P('plus')}<span class="bouton__nom">Réserver un cours</span></a></div><div class="bv-deux">${gauche ? `<div class="bv-colonne">${gauche}</div>` : ''}<div class="bv-colonne">${droite}</div></div>`;
-    }
+    titre: () => {
+      const x = M.prochaines(D.moi)[0];
+      return ['Mes cours', x && x.coach !== D.moi ? 'Avec ' + M.nom(x.coach) : M.nomClub()];
+    },
+    outilsTel: true,
+    outils: () => BV.boutonAffichage('cours'),
+    corps: () => BV.vue('cours')
   };
   const enfant = k => {
     const x = M.prochaines(k)[0];
     return `<div class="bv-enfant">${BV.liste([BV.ligne({ href: '#/suivi/' + k, avant: BV.visage(k), titre: M.nom(k), detail: x ? `${BV.quand(x.d)} à ${x.h} · ${BV.net(x.g.name)}` : 'Aucun cours prévu' })])}${formules(k)}${x && M.reponse(x.g, x.d, k) !== 'no' ? BV.bouton('Prévenir d’une absence', 'prevenirAbsence', { id: x.id, picto: 'interdit', plein: true, attr: ` data-k="${esc(k)}"` }) : x ? BV.etiquette('neutre', 'Absence prévenue') : ''}</div>`;
   };
-  const stages = () => {
-    const l = M.stages();
-    return l.length
-      ? BV.section(
-          'Stages',
-          BV.liste(
-            l.map(p =>
-              BV.ligne({
-                href: '#/evenement/' + p.id,
-                avant: BV.pastilleJour(p.d),
-                titre: M.titre(p),
-                detail: [BV.net(p.price), M.complet(p) ? 'Complet' : ''].filter(Boolean).join(' · ') || BV.net(p.place)
-              })
-            )
-          )
-        )
-      : '';
-  };
+  const stages = () =>
+    M.stages().map(p =>
+      BV.ligne({
+        href: '#/evenement/' + p.id,
+        avant: BV.pastilleJour(p.d),
+        titre: M.titre(p),
+        detail: [BV.net(p.price), M.complet(p) ? 'Complet' : ''].filter(Boolean).join(' · ') || BV.net(p.place)
+      })
+    );
+  const ligneProf = m =>
+    BV.ligne({
+      href: '#/enseignant/' + m.id,
+      avant: BV.visage(m.id),
+      titre: M.nom(m.id),
+      detail: BV.net(m.team) || 'Enseignant'
+    });
+  BV.mesCours = { formules, objectifs, bilans, enfant, stages, profs: mesProfs, ligneProf };
 
   /* ---------- mon suivi complet ---------- */
   BV.ECRANS.suivi = {
     parent: 'cours',
     menu: 'cours',
     titre: k => [k && k !== D.moi ? 'Le suivi de ' + BV.prenom(M.nom(k)) : 'Mon suivi', M.nomClub()],
+    outilsTel: true,
+    outils: () => BV.boutonAffichage('suivi'),
     corps: id => {
       const k = M.estMien(id) ? id : D.moi,
         a = BV.auj(),
         faites = M.seances(BV.plus(a, -90), a, k)
           .filter(x => x.s && (x.s.pres || {})[k])
           .reverse(),
-        venu = faites.filter(x => x.s.pres[k] === 'P').length,
         obj = objectifs(k),
-        bil = bilans(k, 50);
+        bil = M.suivi(k)
+          .filter(s => s.k === 'bilan')
+          .reverse();
       if (!faites.length && !obj.length && !bil.length)
         return BV.etat(
           'cours',
           'Pas encore de suivi',
           'Les bilans et les objectifs de ton enseignant s’afficheront ici.'
         );
-      return `<div class="bv-deux"><div class="bv-colonne">${obj.length ? BV.section('Objectifs', obj.join('')) : ''}${bil.length ? BV.section('Bilans', BV.liste(bil)) : ''}</div><div class="bv-colonne">${faites.length ? `<div class="rangee-chiffres"><div class="carte-chiffre"><span class="carte-chiffre__nom">Présences</span><span class="carte-chiffre__valeur">${venu}</span><span class="carte-chiffre__detail">sur ${BV.pluriel(faites.length, 'séance')}, en 3 mois</span></div></div>${BV.section('Séances faites', BV.liste(faites.slice(0, 30).map(x => BV.ligne({ href: '#/seance/' + encodeURIComponent(x.id + '|' + k), avant: BV.pastilleJour(x.d), titre: BV.net(x.s.theme) || BV.net(x.g.name), detail: M.nom(x.coach), fin: x.s.pres[k] === 'P' ? BV.etiquette('reussi', 'Présent') : BV.etiquette('neutre', x.s.pres[k] === 'E' ? 'Excusé' : 'Absent') }))))}` : ''}</div></div>`;
+      return BV.vue('suivi', { k, faites, obj, bil, venu: faites.filter(x => x.s.pres[k] === 'P').length });
     }
   };
 
@@ -240,6 +236,8 @@
     parent: 'cours',
     menu: 'cours',
     titre: k => [M.nom(k), 'Enseignant'],
+    outilsTel: true,
+    outils: k => (D.get('member', k) ? BV.boutonAffichage('enseignant') : ''),
     corps: k => {
       if (!D.get('member', k))
         return BV.etat('joueur', 'Enseignant introuvable', 'Il ne fait peut-être plus partie du club.');
@@ -256,15 +254,15 @@
           );
         else tarifs[k] = { formules: BV.FORMULES_DEMO };
       }
-      const m = M.fiche(k),
-        o = tarifs[k].formules || tarifs[k],
-        l = Array.isArray(o) ? o : (o.formules || []).concat(o.packs || [], o.abos || []),
-        a = BV.auj(),
-        gr = M.groupes().filter(g => !g.once && g.coach === k && (M.membres(g).some(M.estMien) || M.equipe())),
-        ecrire = M.mes().find(x => M.suivi(x).some(s => s.by === k));
-      return `<div class="bv-lecture"><div class="carte bv-identite">${BV.visage(k, 72)}<div class="ligne__textes"><h2 class="t-section">${esc(M.nom(k))}</h2><span class="ligne__detail">${esc(M.niveau(k))}</span></div></div><div class="bv-boutons"><a class="bouton bouton--principal" href="#/reserver/${esc(k)}">${P('agenda')}<span class="bouton__nom">Réserver un cours</span></a>${ecrire ? `<a class="bouton bouton--surface" href="#/conversation/${encodeURIComponent('s:' + ecrire)}">${P('message')}<span class="bouton__nom">Lui écrire</span></a>` : ''}</div>${m.bio ? `<p class="t-corps">${BV.texte(m.bio)}</p>` : ''}
-        ${BV.section('Tarifs', l.length ? BV.liste(l.map(f => BV.ligne({ picto: 'cours', titre: BV.net(f.nom) || 'Cours', detail: [f.duree ? BV.duree(+f.duree) : '', f.seances ? BV.pluriel(+f.seances, 'séance') : '', +f.joueurs > 1 ? f.joueurs + ' joueurs' : ''].filter(Boolean).join(' · '), fin: `<span class="t-corps-fort">${esc(BV.euros(f.prix))}</span>` }))) : tarifs[k].attente ? window.Socle.roue('Chargement des tarifs') : '<p class="t-petit t-second">Demande-lui ses tarifs : ils ne sont pas publiés.</p>')}
-        ${BV.section('Ses groupes', BV.liste(gr.map(g => BV.ligne({ picto: 'groupe', titre: BV.net(g.name), detail: `${BV.maj(BV.JOURS[g.day] || '')} ${R.hAt(g, a)}` }))))}</div>`;
+      const o = tarifs[k].formules || tarifs[k];
+      return BV.vue('enseignant', {
+        k,
+        m: M.fiche(k),
+        tarifs: Array.isArray(o) ? o : (o.formules || []).concat(o.packs || [], o.abos || []),
+        attente: !!tarifs[k].attente,
+        groupes: M.groupes().filter(g => !g.once && g.coach === k && (M.membres(g).some(M.estMien) || M.equipe())),
+        ecrire: M.mes().find(x => M.suivi(x).some(s => s.by === k))
+      });
     }
   };
 })();

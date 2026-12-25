@@ -32,31 +32,27 @@
       ['match', 'Compétiteur', 'Jouer des rencontres par équipe', [1, 5, 15, 30]],
       ['tourn', 'Habitué des tournois', 'Finir des tournois du club', [1, 3, 8, 15]]
     ],
-    CADRES = [
-      ['Sans cadre', 0],
-      ['Bronze', 150],
-      ['Argent', 500],
-      ['Or', 1200],
-      ['Platine', 2500],
-      ['Diamant', 5000],
-      ['Légende', 10000]
-    ];
-  const rang = pts => CADRES.reduce((r, [, m], i) => (pts >= m ? i : r), 0);
+    CADRES = BV.CADRES,
+    rang = BV.rang;
   const jauge = (nom, v, max) =>
     `<div class="progression__piste" role="progressbar" aria-valuemin="0" aria-valuemax="${max}" aria-valuenow="${Math.min(v, max)}" aria-label="${esc(nom)}"><span style="--v:${Math.min(100, Math.round((100 * v) / max))}%"></span></div>`;
+  const mesTrophees = () => {
+    const c = (D.comptes || {})[D.moi] || {};
+    return TROPHEES.map(([id, nom, d, s]) => ({ nom, d, s, v: +c[id] || 0 }))
+      .map(x => ({ ...x, n: x.s.filter(y => x.v >= y).length }))
+      .sort((a, b) => b.n - a.n || b.v / b.s[0] - a.v / a.s[0]);
+  };
   const trophees = () => {
-    const c = (D.comptes || {})[D.moi] || {},
-      pts = M.points(D.moi),
+    const pts = M.points(D.moi),
       i = rang(pts),
       suite = CADRES[i + 1],
-      l = TROPHEES.map(([id, nom, d, s]) => ({ nom, d, s, v: +c[id] || 0 }))
-        .map(x => ({ ...x, n: x.s.filter(y => x.v >= y).length }))
-        .sort((a, b) => b.n - a.n || b.v / b.s[0] - a.v / a.s[0]);
+      l = mesTrophees();
     const top = Object.entries(D.scores || {})
       .filter(([k, v]) => v > 0 && D.get('member', k))
       .sort((a, b) => b[1] - a[1])
       .slice(0, 10);
     return `<div class="bv-fonce bv-solde"><span class="bv-fonce__sur">${i ? 'Cadre ' + CADRES[i][0] : 'Tes points'}</span><span class="bv-solde__n">${BV.nombre(pts)}</span>${suite ? `${jauge('Prochain cadre', pts - CADRES[i][1], suite[1] - CADRES[i][1])}<span class="bv-fonce__detail">Encore ${BV.nombre(suite[1] - pts)} points pour ${suite[0]}</span>` : '<span class="bv-fonce__detail">Tu as tous les cadres.</span>'}</div>
+      ${R.bloc('Cadre de ta photo', BV.galerieCadres())}
       ${R.bloc(
         'Trophées',
         `<div class="bv-trophees">${l
@@ -91,7 +87,7 @@
         ],
         v.resVis
       )}</div>`
-    )}${BV.fichePista() ? R.bloc('Mes tournois /Pista', BV.fichePista()) : ''}${R.bloc('Mes résultats', BV.palmares(D.moi) || '<p class="t-petit t-second">Ajoute ton premier match.</p>')}${BV.bouton('Ajouter un résultat', 'nouvellePub', { picto: 'plus', attr: ' data-v="resultat"' })}`;
+    )}${BV.fichePista() ? R.bloc('Mes tournois /Pista', BV.fichePista()) : ''}${R.bloc('Mes résultats', mesResultats() || '<p class="t-petit t-second">Ajoute ton premier match.</p>')}${BV.bouton('Ajouter un résultat', 'nouvellePub', { picto: 'plus', attr: ' data-v="resultat"' })}`;
   };
   R.garder('jeu', v => {
     D.modifier('member', D.moi, m => {
@@ -102,6 +98,32 @@
     BV.suivreJeu(v);
     return { titre: 'Ton jeu est à jour' };
   });
+  /* mes derniers matchs et tournois */
+  const mesResultats = () => {
+    const m = M.fiche(D.moi);
+    return BV.liste(
+      (m.res || [])
+        .slice(0, 20)
+        .map(r =>
+          BV.ligne({
+            picto: r.w ? 'trophee' : 'jouer',
+            titre: BV.net(r.opp) || 'Match',
+            detail: [BV.net(r.sc), BV.net(r.ctx), r.d ? BV.net(r.d) : ''].filter(Boolean).join(' · '),
+            fin: `${r.perf ? BV.etiquette('attention', 'Perf') : ''}${BV.etiquette(r.w ? 'reussi' : 'neutre', r.w ? 'Gagné' : 'Perdu')}`
+          })
+        )
+        .concat(
+          (m.pres || []).slice(0, 20).map(p =>
+            BV.ligne({
+              picto: 'trophee',
+              titre: BV.net(p.t || p.name) || 'Tournoi',
+              detail: BV.net(p.date || p.d),
+              fin: `<b>${t(p.place)}</b>`
+            })
+          )
+        )
+    );
+  };
   const infos = () => {
     const m = M.fiche(D.moi),
       c = m.ct || {},
@@ -326,63 +348,60 @@
     compte: ['Compte', compte]
   };
   let choisi = 'trophees';
-  const index = () => ({
-    apres: liens(),
-    nom: M.nom(D.moi),
-    photo: M.photo(D.moi),
-    sous: [M.niveau(D.moi), D.valide ? 'Adhésion à jour' : 'Adhésion à valider'].filter(Boolean).join(' · '),
-    groupes: [
-      [
-        'Moi',
-        [
-          ['trophees', 'trophee', 'Trophées', BV.nombre(M.points(D.moi)) + ' pts'],
-          ['jeu', 'jouer', 'Mon jeu', M.fiche(D.moi).pl ? 'Niveau ' + M.fiche(D.moi).pl : ''],
-          ['famille', 'groupe', 'Ma famille', M.enfants().length ? BV.pluriel(M.enfants().length, 'enfant') : ''],
-          ['infos', 'joueur', 'Mes infos', ''],
-          ['favoris', 'etoile', 'Favoris', '']
-        ]
-      ],
-      ['Le club', [['cotisation', 'argent', 'Ma cotisation', D.valide ? { reussi: 'À jour' } : 'À valider']]],
-      [
-        'L’appli',
-        [
-          ['notifications', 'cloche', 'Notifications', window.Appareil.resume()],
-          ['apparence', 'lune', 'Apparence', R.nomMode()],
-          ['compte', 'cadenas', 'Compte', D.mode === 'live' ? { reussi: 'Connecté' } : 'Démonstration']
-        ]
-      ]
-    ]
-  });
-  const liens = () =>
-    R.bloc(
-      'Raccourcis',
-      BV.liste([
-        M.active('bar')
-          ? BV.ligne({
-              href: '#/points',
-              picto: 'bar',
-              titre: 'Mes points du bar',
-              detail: BV.pluriel(M.solde(), 'point')
-            })
-          : '',
-        BV.ligne({
-          href: '#/adherent/' + D.moi,
-          picto: 'joueur',
-          titre: 'Mon profil',
-          detail: 'Ce que les adhérents voient'
-        }),
-        D.clubs.length > 1
-          ? BV.ligne({ a: 'choisirClub', picto: 'echange', titre: 'Changer de club', detail: M.nomClub() })
-          : '',
-        BV.ligne({ href: '#/rejoindre', picto: 'plus', titre: 'Rejoindre un club' }),
-        M.bureau() ? BV.ligne({ href: '#/gerer', picto: 'reglages', titre: 'Gérer le club' }) : ''
-      ])
-    );
+  /* une ligne de réglage : [picto, nom, valeur] */
+  const VALEURS = {
+    trophees: () => ['trophee', 'Trophées', BV.nombre(M.points(D.moi)) + ' pts'],
+    jeu: () => ['jouer', 'Mon jeu', M.fiche(D.moi).pl ? 'Niveau ' + M.fiche(D.moi).pl : ''],
+    famille: () => ['groupe', 'Ma famille', M.enfants().length ? BV.pluriel(M.enfants().length, 'enfant') : ''],
+    infos: () => ['joueur', 'Mes infos', ''],
+    favoris: () => ['etoile', 'Favoris', ''],
+    cotisation: () => ['argent', 'Ma cotisation', D.valide ? 'À jour' : 'À valider'],
+    notifications: () => ['cloche', 'Notifications', window.Appareil.resume()],
+    apparence: () => ['lune', 'Apparence', R.nomMode()],
+    compte: () => ['cadenas', 'Compte', D.mode === 'live' ? 'Connecté' : 'Démonstration']
+  };
+  BV.ligneReglage = (vers, id, [picto, titre, detail], ici) =>
+    BV.ligne({ href: `#/${vers}/${id}`, picto, titre, detail, choisi: BV.grand() && ici === id });
+  const raccourcis = () => [
+    M.active('bar')
+      ? BV.ligne({ href: '#/points', picto: 'bar', titre: 'Mes points du bar', detail: BV.pluriel(M.solde(), 'point') })
+      : '',
+    BV.ligne({
+      href: '#/adherent/' + D.moi,
+      picto: 'joueur',
+      titre: 'Mon profil',
+      detail: 'Ce que les adhérents voient'
+    }),
+    D.clubs.length > 1
+      ? BV.ligne({ a: 'choisirClub', picto: 'echange', titre: 'Changer de club', detail: M.nomClub() })
+      : '',
+    BV.ligne({ href: '#/rejoindre', picto: 'plus', titre: 'Rejoindre un club' }),
+    M.bureau() ? BV.ligne({ href: '#/gerer', picto: 'reglages', titre: 'Gérer le club' }) : ''
+  ];
+  const vue = () => {
+    const pts = M.points(D.moi),
+      i = rang(pts);
+    return BV.vue('moi', {
+      ici: BV.grand() ? choisi : '',
+      ligne: id => BV.ligneReglage('reglage', id, VALEURS[id](), choisi),
+      raccourcis: raccourcis(),
+      trophees: mesTrophees(),
+      paliers: PALIERS,
+      points: pts,
+      depuis: CADRES[i][1],
+      suivant: CADRES[i + 1]
+    });
+  };
+  /* sur ordinateur, la page choisie s'ouvre à côté */
+  BV.deuxReglages = (gauche, titre, page) =>
+    `<div class="colonnes reglages-deux">${gauche}<div class="reglages reglages__page"><h2 class="reglages__titre">${esc(titre)}</h2>${page}</div></div>`;
   BV.ECRANS.reglages = {
     menu: 'reglages',
     titre: () => ['Moi', M.nomClub()],
+    outilsTel: true,
+    outils: () => BV.boutonAffichage('moi'),
     choisir: id => (choisi = PAGES[id] ? id : 'trophees'),
-    corps: () => (BV.grand() ? R.deux(index(), choisi, PAGES[choisi][0], PAGES[choisi][1]()) : R.index(index()))
+    corps: () => (BV.grand() ? BV.deuxReglages(vue(), PAGES[choisi][0], PAGES[choisi][1]()) : vue())
   };
   BV.ECRANS.reglage = {
     parent: 'reglages',

@@ -16,43 +16,30 @@
       .reduce((s, c) => s + c.neufs, 0);
 
   const SORTES = { club: 'club', cours: 'cours', equipe: 'groupe' };
-  const visageConv = c => (c.prive ? BV.visage(c.qui) : `<span class="avatar">${P(SORTES[c.sorte])}</span>`);
+  const visageConv = (BV.visageConv = c =>
+    c.prive ? BV.visage(c.qui) : `<span class="avatar">${P(SORTES[c.sorte])}</span>`);
+  const FILTRES = [
+    ['tout', 'Tout'],
+    ['cours', 'Cours'],
+    ['equipe', 'Équipes'],
+    ['club', 'Club']
+  ];
+  BV.affichagePlus.messages = () => BV.filtreVolet('messages', 'Quelles discussions', FILTRES);
   const liste = () => {
     const f = BV.F.messages || 'tout',
       q = BV.plat(BV.F.chercherMsg),
       l = M.conversations().filter(
         c => (f === 'tout' || c.sorte === f) && (!q || BV.plat(c.nom + ' ' + c.txt).includes(q))
       );
-    return `${BV.recherche('chercherMsg', 'Chercher une discussion')}${BV.filtres(
-      'messages',
-      [
-        ['tout', 'Tout'],
-        ['cours', 'Cours'],
-        ['equipe', 'Équipes'],
-        ['club', 'Club']
-      ],
-      f
-    )}${
+    return `<div class="bv-aff__col">${BV.recherche('chercherMsg', 'Personne ou groupe')}${BV.filtreActif('messages', FILTRES)}${
       l.length
-        ? BV.liste(
-            l.map(c =>
-              BV.ligne({
-                href: '#/conversation/' + encodeURIComponent(c.cid),
-                avant: visageConv(c),
-                titre: c.nom,
-                detail: c.txt,
-                choisi: c.cid === choisi && BV.grand(),
-                chevron: false,
-                fin: `<span class="bv-ligne-fin"><span class="t-petit t-second">${esc(c.der ? BV.moment(c.at) : '')}</span>${c.neufs ? `<span class="nombre"${c.muet ? ' data-muet' : ''}>${Math.min(c.neufs, 99)}</span>` : c.muet ? P('interdit') : ''}</span>`
-              })
-            )
-          )
+        ? BV.vue('messages', l, choisi, q)
         : BV.etat(
             q ? 'recherche' : 'message',
             q ? 'Rien trouvé' : 'Pas encore de discussion',
             q ? 'Essaie un autre mot.' : 'Les discussions du club, de tes cours et de ton équipe s’afficheront ici.'
           )
-    }`;
+    }</div>`;
   };
 
   /* ---------- le fil ---------- */
@@ -77,25 +64,35 @@
       : '';
   };
   const TITRES = { bilan: 'Bilan de séance', contenu: 'De ton enseignant' };
-  const bulle = (cid, m, avant) => {
+  /* ce que contient un message, prêt pour la bulle ou pour la ligne (fiches-gens.js) */
+  const lire = (cid, m, avant) => {
     const suivi = cid[0] === 's',
       mien = m.by === D.moi || (suivi && M.estMien(m.by)),
-      meme = avant && avant.by === m.by && m.at - avant.at < 6e5,
       txt = suivi ? m.txt : m.x,
       rep = m.rep && D.get('msg', m.rep),
       sorte = suivi && m.k === 'video' ? (m.re ? 'Analyse vidéo' : 'Vidéo') : suivi ? TITRES[m.k] : '',
-      img =
-        m.img ||
-        (suivi &&
-        m.url &&
-        BV.image(m.url) &&
-        !/\.(mp4|mov|webm)/i.test(m.url) &&
-        m.url.startsWith('/medias/') &&
-        m.k !== 'video'
+      img = photoDe(cid, m),
+      d = new Date(m.at || 0);
+    return {
+      mien,
+      suite: !!avant && avant.by === m.by && m.at - avant.at < 6e5,
+      heure: BV.B.heure(BV.heure(d.getHours() * 60 + d.getMinutes())),
+      statut: statut(suivi ? 'suivi' : 'msg', m, mien),
+      options: !suivi,
+      reactions: suivi ? '' : reactions(m),
+      corps: `${rep ? `<span class="bv-citation">${esc(BV.prenom(M.nom(rep.by)))} : ${esc(BV.net(rep.x).slice(0, 80) || 'Photo')}</span>` : ''}${sorte ? `<span class="t-petit-fort">${sorte}</span>` : ''}${img ? `<button class="bv-photo" type="button" data-a="voirPhoto" data-src="${esc(img)}" aria-label="Agrandir la photo"><img src="${esc(img)}" alt="" loading="lazy"></button>` : ''}${txt ? `<p>${BV.texte(txt)}</p>` : ''}${suivi && m.url && !img ? BV.video(m.url) : ''}`
+    };
+  };
+  const photoDe = (cid, m) =>
+    BV.image(
+      m.img ||
+        (cid[0] === 's' && m.k !== 'video' && /^\/medias\//.test(m.url || '') && !/\.(mp4|mov|webm)/i.test(m.url)
           ? m.url
-          : ''),
-      st = statut(suivi ? 'suivi' : 'msg', m, mien);
-    return `<div class="bv-message${mien ? ' bv-message--moi' : ''}${meme ? ' bv-message--suite' : ''}" data-m="${esc(m.id)}">${mien || meme ? '' : `<a class="bv-message__qui" href="#/adherent/${esc(m.by)}">${BV.visage(m.by, 32)}<span class="t-petit-fort">${esc(M.nom(m.by))}</span></a>`}<div class="bv-bulle${mien ? ' bv-bulle--moi' : ''}">${rep ? `<span class="bv-citation">${esc(BV.prenom(M.nom(rep.by)))} : ${esc(BV.net(rep.x).slice(0, 80) || 'Photo')}</span>` : ''}${sorte ? `<span class="t-petit-fort">${sorte}</span>` : ''}${img ? `<button class="bv-photo" type="button" data-a="voirPhoto" data-src="${esc(BV.image(img))}" aria-label="Agrandir la photo"><img src="${esc(BV.image(img))}" alt="" loading="lazy"></button>` : ''}${txt ? `<p>${BV.texte(txt)}</p>` : ''}${suivi && m.url && !img ? BV.video(m.url) : ''}</div>${suivi ? '' : reactions(m)}<span class="bv-message__pied"><span class="t-petit t-second">${esc(BV.moment(m.at))}${st ? ' · ' + st : ''}</span>${suivi ? '' : `<button class="bouton-picto bouton-picto--plat bv-message__plus" type="button" data-a="optionsMsg" data-id="${esc(m.id)}" aria-label="Options du message">${P('plusdoptions')}</button>`}</span></div>`;
+          : '')
+    );
+  const gensDe = id => {
+    const g = M.groupe(id);
+    return g ? [...new Set([g.coach, g.cap, ...M.membres(g)].filter(k => k && D.get('member', k)))] : [];
   };
   const vus = {};
   const conversation = cid => {
@@ -112,36 +109,42 @@
     const l = suivi ? M.suivi(id) : M.fil(cid);
     // le repère « nouveaux messages » reste où il était à l'ouverture
     if (vus.cid !== cid) Object.assign(vus, { cid, at: M.luAt(cid) });
-    let jour = '',
-      neufs = false;
-    const corps = l
-      .map((m, i) => {
-        const j = BV.iso(new Date(m.at || 0)),
-          t =
-            (j !== jour ? `<p class="bv-jour-fil">${esc(BV.quand(j))}</p>` : '') +
-            (!neufs && vus.at && m.at > vus.at && !M.estMien(m.by)
-              ? ((neufs = true), '<p class="discussion__neufs">Nouveaux messages</p>')
-              : '');
-        const memeJour = j === jour;
-        jour = j;
-        return t + bulle(cid, m, memeJour ? l[i - 1] : null);
-      })
-      .join('');
+    let vu = false;
     if (l.length && document.visibilityState === 'visible') M.marquerLu(cid, l[l.length - 1].at);
     const ferme = chan && chan.ro && !M.equipe(),
       e = ecrivent[cid] && ecrivent[cid].at > Date.now() - 5000 ? `${BV.prenom(M.nom(ecrivent[cid].k))} écrit…` : '',
       peut = !suivi || M.suivi(id).some(s => !M.estMien(s.by));
-    return `<div class="discussion" data-fil="${esc(cid)}"><div class="discussion__fil"><div class="bv-echanges">${D.plusAnciens[cid] ? BV.bouton('Messages plus anciens', 'messagesAnciens', { genre: 'discret', attr: ` data-ref="${esc(cid)}"` }) : ''}${corps || BV.etat('message', 'Pas encore de message', 'Écris le premier.')}</div></div>${e ? `<p class="bv-ecrit t-petit t-second" role="status">${esc(e)}</p>` : ''}${BV.repondA && BV.repondA.ref === cid ? `<div class="bv-repond"><span class="t-petit">Réponse à ${esc(BV.prenom(M.nom(BV.repondA.by)))} : ${esc(BV.net(BV.repondA.x).slice(0, 60))}</span><button class="bouton-picto bouton-picto--plat" type="button" data-a="plusRepondre" aria-label="Ne plus répondre">${P('fermer')}</button></div>` : ''}${ferme ? '<p class="bv-ecrit t-petit t-second">Seule l’équipe du club écrit ici.</p>' : peut ? BV.composer(cid, 'Ton message') : '<p class="bv-ecrit t-petit t-second">Ton enseignant doit t’écrire en premier.</p>'}</div>`;
+    const bas = `${e ? `<p class="bv-ecrit t-petit t-second" role="status">${esc(e)}</p>` : ''}${BV.repondA && BV.repondA.ref === cid ? `<div class="bv-repond"><span class="t-petit">Réponse à ${esc(BV.prenom(M.nom(BV.repondA.by)))} : ${esc(BV.net(BV.repondA.x).slice(0, 60))}</span><button class="bouton-picto bouton-picto--plat" type="button" data-a="plusRepondre" aria-label="Ne plus répondre">${P('fermer')}</button></div>` : ''}${ferme ? '<p class="bv-ecrit t-petit t-second">Seule l’équipe du club écrit ici.</p>' : peut ? BV.composer(cid, 'Ton message') : '<p class="bv-ecrit t-petit t-second">Ton enseignant doit t’écrire en premier.</p>'}`,
+      g = suivi ? {} : M.groupe(id) || {};
+    return BV.vue('conversation', {
+      cid,
+      l,
+      bas,
+      lire: (m, avant) => lire(cid, m, avant),
+      // vrai une seule fois : au premier message pas encore lu
+      neufs: m => !vu && !!vus.at && m.at > vus.at && !M.estMien(m.by) && (vu = true),
+      anciens: D.plusAnciens[cid]
+        ? BV.bouton('Messages plus anciens', 'messagesAnciens', { genre: 'discret', attr: ` data-ref="${esc(cid)}"` })
+        : '',
+      rdv: BV.rendezVous({ cid, qui: infoDe(cid).qui }),
+      photos: l
+        .map(m => ({ by: m.by, src: photoDe(cid, m) }))
+        .filter(x => x.src)
+        .reverse(),
+      gens: suivi ? [] : gensDe(id),
+      role: k => (k === g.coach ? 'Enseignant' : k === g.cap ? 'Capitaine' : '')
+    });
   };
   const infoDe = cid => M.conversations().find(c => c.cid === cid) || {};
   const outilsConv = cid =>
+    BV.boutonAffichage('conversation', true) +
     (cid[0] === 's'
       ? `<button class="bouton-picto" type="button" data-a="envoyerVideo" data-id="${esc(cid.slice(2))}" aria-label="Envoyer une vidéo">${P('jouer')}</button>`
       : '') +
     `<button class="bouton-picto" type="button" data-a="infosConv" data-id="${esc(cid)}" aria-label="Infos de la discussion">${P('info')}</button>`;
   BV.ECRANS.messages = {
-    titre: () => ['Messages', M.nomClub()],
-    outils: () => BV.bouton('Nouveau message', 'nouvelleConv', { picto: 'plus' }),
+    titre: () => ['Messages', BV.nonLus() ? `${BV.nonLus()} à lire` : M.nomClub()],
+    outils: () => BV.boutonAffichage('messages') + BV.bouton('Nouveau message', 'nouvelleConv', { picto: 'plus' }),
     outilsTel: true,
     choisir: id => (choisi = id),
     corps: () => {
@@ -259,7 +262,7 @@
     const id = cid.slice(2),
       chan = D.get('chan', id) || {},
       g = M.groupe(id),
-      mem = g ? [...new Set([g.coach, g.cap, ...M.membres(g)].filter(k => k && D.get('member', k)))] : [],
+      mem = gensDe(id),
       photos = M.fil(cid)
         .filter(m => m.img)
         .reverse();
