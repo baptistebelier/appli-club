@@ -522,6 +522,9 @@ textarea.champ__saisie { resize: vertical; min-height: 4.5rem; }
     background: linear-gradient(to top, var(--c-background) 25%, color-mix(in srgb, var(--c-background) 75%, transparent) 60%, transparent);
     pointer-events: none;
   }
+  /* ce qui se touche passe au-dessus du voile (29) ; la fin de page s'arrête plus haut que lui (4rem, dans la feuille de chaque appli) */
+  :is(.dj, .pi, .bv):not(.dj--sous-page, .pi--sous-page, .pi--sans-barre, .bv--sous-page):has(> .barre-bas) :is(.bv-flottant, .reglages__barre, .squelette__long) { z-index: 30; }
+  :is(.dj, .pi, .bv):not(.dj--sous-page, .pi--sous-page, .pi--sans-barre, .bv--sous-page):has(> .barre-bas) .reglages__barre { bottom: calc(var(--size-bottom-bar) + var(--space-6) + var(--safe-bas)); }
 }
 @media print { :is(.dj, .pi, .bv)::after { display: none; } }
 .barre-bas--statique { position: relative; left: auto; right: auto; bottom: auto; }
@@ -564,6 +567,17 @@ textarea.champ__saisie { resize: vertical; min-height: 4.5rem; }
   .onglet-bas[aria-current="page"] { padding: 0 var(--space-2); gap: var(--space-1); }
 }
 .barre-bas:not(:has(.barre-bas__curseur)) .onglet-bas[aria-current="page"] { background: var(--c-structure-raised); }
+
+/* Barre à pictos seuls, cases égales (/Buvette) : le curseur se glisse au doigt (socle/barre-glissee.js) */
+.barre-bas--pictos { touch-action: none; user-select: none; -webkit-user-select: none; cursor: grab; }
+.barre-bas--pictos .onglet-bas { padding: 0; -webkit-touch-callout: none; transition: color var(--duree-courte) var(--ease-vif); }
+.barre-bas--pictos .onglet-bas[aria-current="page"] { flex: 1 1 0; padding: 0; }
+.barre-bas--pictos .onglet-bas[aria-current="page"] .nombre { left: calc(50% + 0.125rem); }
+.barre-bas--pictos .barre-bas__curseur { transition: transform var(--duree-entree) var(--ease-doux), width var(--duree-entree) var(--ease-doux), box-shadow var(--duree-courte) var(--ease-vif); }
+.barre-bas--pictos[data-glisse] { cursor: grabbing; }
+.barre-bas--pictos[data-glisse] .barre-bas__curseur { transition: box-shadow var(--duree-courte) var(--ease-vif); box-shadow: 0 0 0 3px var(--c-structure-raised); }
+.barre-bas--pictos[data-glisse] .onglet-bas { color: var(--c-on-structure-secondary); }
+.barre-bas--pictos[data-glisse] .onglet-bas[data-vise] { color: var(--c-structure-accent); }
 
 /* Barre latérale (ordinateur et iPad) : le logo en haut ; le bouton qui la réduit est à côté, dans l'en-tête */
 .laterale {
@@ -1620,3 +1634,17 @@ dialog[data-sortie]::backdrop { animation: socle-fondu 200ms var(--ease-sortie) 
 .discussion__fil { display: flex; flex-direction: column; }
 .discussion__fil > :is(.dj-echanges, .bv-echanges) { margin-top: auto; }
 .discussion__fil > .etat { margin-block: auto; }
+
+/* ---------- fiche-prof.js : l'affiche d'un enseignant (Figma 157:1526) ---------- */
+.prof-affiche { position: relative; display: flex; flex-direction: column; justify-content: flex-end; gap: var(--space-2); min-height: 15rem; padding: var(--space-4); overflow: hidden; border-radius: var(--radius-card); background: linear-gradient(var(--c-structure-raised), var(--c-structure-raised)) 0 45% / 100% 2px no-repeat, linear-gradient(var(--c-structure-raised), var(--c-structure-raised)) 60% 0 / 2px 100% no-repeat, var(--c-structure); color: var(--c-on-structure); box-shadow: var(--elevation-1); }
+.prof-affiche__marque { position: absolute; top: var(--space-4); left: var(--space-4); padding: 0.25rem 0.75rem; border-radius: var(--radius-pill); corner-shape: round; background: var(--c-structure-accent); color: var(--c-structure); font: var(--t-petit-fort); }
+.prof-affiche__photo { position: absolute; top: var(--space-4); right: var(--space-4); display: grid; place-items: center; width: min(44%, 11rem); aspect-ratio: 1; overflow: hidden; border-radius: max(var(--radius-card) - var(--space-4), var(--radius-card) / 2); background: var(--c-structure-raised); font: var(--t-affiche); font-size: 2.75rem; }
+.prof-affiche__photo img { width: 100%; height: 100%; object-fit: cover; }
+.prof-affiche h2 { position: relative; margin: 0; max-width: 9ch; font: var(--t-affiche); font-size: clamp(2rem, 10vw, 3rem); line-height: 1.1; text-transform: uppercase; overflow-wrap: anywhere; text-shadow: 0 0 0.75rem var(--c-structure); }
+.prof-affiche p { position: relative; margin: 0; font: var(--t-petit); color: var(--c-on-structure-secondary); }
+.prof-affiche[data-centre] { align-items: center; min-height: 0; text-align: center; background: var(--c-structure); }
+.prof-affiche[data-centre] > .prof-affiche__marque { display: none; }
+.prof-affiche[data-centre] > .prof-affiche__photo { position: static; width: 7rem; border-radius: 50%; corner-shape: round; }
+.prof-affiche[data-centre] h2 { max-width: none; font-size: 1.75rem; }
+.prof-puces { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.prof-puces > span { padding: 0.25rem 0.75rem; border-radius: var(--radius-pill); corner-shape: round; background: var(--c-sunken); font: var(--t-petit-fort); }
