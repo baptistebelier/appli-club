@@ -52,7 +52,7 @@
         b = bientot(30, BV.grand() ? 4 : 2);
       return (
         B.page(
-          `${debut()}${x ? BV.carteSeance(x) : ''}${B.bloc('À toi de répondre', l.map(attente).concat(f.map(B.ligneForm)), { detail: String(l.length + f.length) })}${B.bloc('Bientôt', b.map(BV.ligneAgenda))}${!x && !l.length && !f.length && !b.length ? rienDuTout() : ''}`,
+          `${debut()}${x ? BV.carteSeance(x) : ''}${BV.carteCarnet()}${B.bloc('À toi de répondre', l.map(attente).concat(f.map(B.ligneForm)), { detail: String(l.length + f.length) })}${B.bloc('Bientôt', b.map(BV.ligneAgenda))}${!x && !l.length && !f.length && !b.length ? rienDuTout() : ''}`,
           BV.murEnFil('Au club'),
           'bv-aff--mur'
         ) + BV.flottant()
@@ -102,7 +102,7 @@
         l = M.mur();
       return (
         B.page(
-          `${debut()}${B.tuiles(t, ' bv-tuiles--une')}`,
+          `${debut()}${B.tuiles(t, ' bv-tuiles--une')}${BV.carteCarnet()}`,
           B.bloc('Le mur', l.slice(0, BV.montrees()).map(ligneMur), {
             detail: neuves ? `${BV.pluriel(neuves, 'nouveauté')} cette semaine` : ''
           }) + (l.length ? BV.murSuite() : BV.murVide())
@@ -125,7 +125,7 @@
                   : B.groupe(BV.quand(d), `<p class="bv-libre">Rien de prévu ce jour-là.</p>`);
               })
               .join('') || `<p class="bv-libre">Rien de prévu dans les sept prochains jours.</p>`
-          }`,
+          }${BV.carteCarnet()}`,
           B.bloc('En bref au club', M.mur().slice(0, BV.montrees()).map(ligneMur)) +
             (M.mur().length ? BV.murSuite() : BV.murVide())
         ) + BV.flottant()

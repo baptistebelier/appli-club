@@ -185,7 +185,7 @@
         avenir
           ? `${PI.pluriel(avenir, 'tournoi')} à venir : les chiffres se rempliront tout seuls.`
           : 'Les chiffres se remplissent quand un tournoi est tiré au sort et joué.'
-      )}${meilleurs(d)}`;
+      )}${meilleurs(d)}${PI.avisJoueurs()}`;
     const parFormat = durees(du, x => x.f).sort((x, y) => x.k.localeCompare(y.k)),
       parCat = durees(du, x => x.c).sort((x, y) => rang(x.k) - rang(y.k)),
       F = window.Engine.FORMATS,
@@ -374,7 +374,7 @@
           parCat.map(x => ligneDuree(x.k, x)),
           { vide: 'Lance et termine les matchs dans /Pista : leur durée se mesure toute seule.' }
         )}
-      </div>${meilleurs(d)}`;
+      </div>${meilleurs(d)}${PI.avisJoueurs()}`;
   }
   function tournoi() {
     if (!D.T.draw || !D.T.draw.built)

@@ -267,7 +267,7 @@
         ],
         [j(10)]: [
           { h: '10 h', f: '10 h 20', t: 'Échauffement', x: 'Déplacements et gammes', p: 'jouer' },
-          { h: '10 h 20', f: '11 h 15', t: 'Sorties de vitre', x: '', p: 'balle' },
+          { h: '10 h 20', f: '11 h 15', t: 'Descentes de vitre', x: '', p: 'balle' },
           { h: '11 h 15', f: '12 h', t: 'Matchs à deux', x: '', p: 'trophee' }
         ]
       },
@@ -280,7 +280,7 @@
       nv: {
         mode: 'cours',
         sport: 'Padel',
-        theme: 'Sortie de vitre',
+        theme: 'Descente de vitre',
         body: 'Un cours d’une heure trente, par niveau.',
         time: '20 h',
         dur: '1 h 30',

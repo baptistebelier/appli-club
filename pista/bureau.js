@@ -235,7 +235,7 @@
         c.faits >= c.total && !T.tournament.closed
           ? `<button class="bouton bouton--principal bouton--plein" type="button" data-a="cloturer">Clôturer le tournoi</button>`
           : T.tournament.closed
-            ? `<button class="bouton bouton--surface bouton--plein" type="button" data-a="rouvrir">Rouvrir le tournoi</button>`
+            ? `<button class="bouton bouton--surface bouton--plein" type="button" data-a="rouvrir">Rouvrir le tournoi</button>${PI.avisJoueurs(D.tid)}`
             : ''
       }</aside></div>`;
     },

@@ -193,24 +193,7 @@
     );
   }
   function ongletEchanges(k) {
-    const l = D.liste('suivi')
-      .filter(s => s.to === k)
-      .sort((a, b) => (a.at || 0) - (b.at || 0));
-    const nom = {
-      msg: 'Message',
-      bilan: 'Bilan',
-      video: 'Vidéo',
-      contenu: 'Exercice'
-    };
-    const fil = l.length
-      ? `<div class="dj-echanges">${l
-          .map(s => {
-            const moi = s.by === D.moi;
-            return `<div class="dj-bulle${moi ? ' dj-bulle--moi' : ''}"><span class="t-petit-fort">${esc(moi ? nom[s.k] || 'Message' : M.nom(s.by))}</span><p>${esc(s.txt || '')}</p>${DJ.lienSur(s.url)}<span class="t-petit t-second">${esc(s.at ? DJ.jourCourt(DJ.iso(new Date(s.at))) : '')}</span></div>`;
-          })
-          .join('')}</div>`
-      : DJ.etat('message', 'Pas encore d’échange', 'Écris à cet élève : il retrouve tes messages dans /Buvette.');
-    return DJ.discussion('e:' + k, fil);
+    return DJ.discussion('e:' + k);
   }
   function ongletFiche(k) {
     const f = D.get('eleve', k) || {};

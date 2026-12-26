@@ -83,3 +83,9 @@
 .bv-details__plus { flex: none; font: var(--t-petit-fort); text-decoration: underline; text-underline-offset: 0.2em; }
 .bv-details[open] > summary .bv-details__plus { display: none; }
 .bv-noter .bv-details > .pile { padding-top: var(--space-2); }
+/* le raccourci de l'accueil */
+.bv-raccourci { gap: var(--space-2); }
+.bv-raccourci__lien { display: flex; align-items: center; gap: 0.75rem; min-height: var(--size-tap); color: inherit; text-decoration: none; border-radius: var(--radius-inner); }
+.bv-raccourci__lien img { flex: none; width: 3.5rem; height: 3.5rem; object-fit: contain; }
+.bv-raccourci__lien .ligne__textes { flex: 1; min-width: 0; }
+.bv-raccourci__lien:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }

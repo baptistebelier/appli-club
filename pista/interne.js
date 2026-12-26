@@ -81,7 +81,7 @@
         : ''
     }</div>${
       fini
-        ? `<button class="bouton bouton--surface bouton--plein" type="button" data-a="rouvrirInt">Rouvrir le tournoi</button>`
+        ? `<button class="bouton bouton--surface bouton--plein" type="button" data-a="rouvrirInt">Rouvrir le tournoi</button>${PI.avisJoueurs(D.tid)}`
         : `<button class="bouton bouton--surface bouton--plein" type="button" data-a="reglerInt">${P('crayon')}<span class="bouton__nom">Modifier</span></button>${
             !x.mode || x.mode === 'tableaux'
               ? `<button class="bouton bouton--surface bouton--plein" type="button" data-a="decouperInt">${P('tableau')}<span class="bouton__nom">Tableaux par classement · ${(x.struct || []).length + 1}</span></button>`

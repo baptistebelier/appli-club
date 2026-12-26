@@ -261,7 +261,7 @@
 
   /* ---------- 2, 3, 8, 10. l'arrivée d'un écran ----------
      L'arrivée continue si l'écran est redessiné pendant ce temps (une réponse du serveur) : elle reprend où elle en est. */
-  const FIXES = '.dj-flottant, .dj-composer, .bv-flottant, .bv-composer';
+  const FIXES = '.dj-flottant, .bv-flottant, .di-composer';
   const visites = new Set();
   let arrivee = null; // { vue, t, jouer(zone, écoulé), duree }
   const blocs = zone =>

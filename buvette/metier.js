@@ -360,45 +360,8 @@
     return m;
   };
   M.suivi = k => D.uneFois('suivi ' + k, () => (suivis().get(k) || []).sort((a, b) => (a.at || 0) - (b.at || 0)));
-  M.luAt = cid => +((D.prefs().read || {})[cid[0] === 's' ? 'suivi-' + cid.slice(2) : cid.slice(2)] || 0);
-  M.marquerLu = (cid, at) => {
-    if (!at || M.luAt(cid) >= at) return;
-    setTimeout(() =>
-      D.garderPref(p => {
-        (p.read = p.read || {})[cid[0] === 's' ? 'suivi-' + cid.slice(2) : cid.slice(2)] = at;
-        if (cid[0] === 'c') ['dl', 'rdl'].forEach(n => repere(p, n, cid.slice(2), at));
-      })
-    );
-  };
-  /* « reçu » (dl) et « lu » (rdl) : jusqu'à quel message, et à quelle heure ; les 30 derniers repères par discussion */
-  const repere = (p, nom, id, at) => {
-    const l = ((p[nom] = p[nom] || {})[id] = p[nom][id] || []);
-    if (at <= (l.length ? l[l.length - 1][0] : 0)) return;
-    l.push([at, Date.now()]);
-    if (l.length > 30) l.splice(0, l.length - 30);
-  };
-  const recuJusque = id => {
-    const l = (D.prefs().dl || {})[id] || [],
-      lu = +((D.prefs().read || {})[id] || 0);
-    return Math.max(lu, l.length ? l[l.length - 1][0] : 0);
-  };
-  /* les messages arrivés sur cet appareil : leurs auteurs voient deux coches */
-  M.noterRecus = () => {
-    const l = D.liste('chan')
-      .filter(M.canalOuvert)
-      .map(c => [
-        c.id,
-        Math.max(
-          0,
-          ...M.fil('c:' + c.id)
-            .filter(m => m.by !== D.moi)
-            .map(m => m.at || 0)
-        )
-      ])
-      .filter(([id, at]) => at > recuJusque(id));
-    if (l.length) D.garderPref(p => l.forEach(([id, at]) => repere(p, 'dl', id, at)));
-  };
-  M.muet = id => (D.prefs().mute || []).includes(id);
+  M.luAt = cid => window.Discussion.luAt(cid);
+  M.muet = id => window.Discussion.estMuet(id);
   M.conversations = () =>
     D.uneFois('conversations', () => {
       const out = D.liste('chan')

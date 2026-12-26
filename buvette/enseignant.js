@@ -8,6 +8,7 @@
     B = BV.B,
     F = window.FicheProf,
     R = window.REGLES,
+    C = window.Cours,
     esc = BV.esc,
     // ce qui est choisi sur la fiche : la formule, le jour, l'heure
     S = { k: '', f: '', d: '', t: '' };
@@ -40,36 +41,31 @@
       ' bv-tuiles--trois bv-tuiles--prof'
     );
 
-  /* ---------- tarifs ---------- */
-  const detailTarif = f =>
-    [
-      f.duree ? BV.duree(+f.duree) : '',
-      f.seances ? BV.pluriel(+f.seances, 'séance') : '',
-      +f.joueurs > 1 && f.par === 'personne' ? 'par joueur' : ''
-    ]
-      .filter(Boolean)
-      .join(', ');
-  const tarifs = o => {
+  /* ---------- les formules : une carte par façon de jouer (Figma 201:2, A) ---------- */
+  const formules = o => {
     const lignes = String(o.pro.tarifs || '')
-      .split('\n')
-      .map(x => x.trim())
-      .filter(Boolean);
+        .split('\n')
+        .map(x => x.trim())
+        .filter(Boolean),
+      v = o.offres,
+      sortes = ['f', 'p', 'a'].filter(y => v[y].length),
+      y = sortes.includes(BV.F.offre) ? BV.F.offre : sortes[0],
+      attr = (t, id) => `data-a="profOffre" data-k="${esc(o.k)}" data-v="${t}:${esc(id)}"`;
     return B.groupe(
-      'Tarifs',
-      o.tarifs.length
-        ? B.tuiles(
-            o.tarifs.map((f, i) =>
-              B.tuile({ valeur: BV.euros(f.prix), nom: BV.net(f.nom) || 'Cours', detail: detailTarif(f), fonce: !i })
-            ),
-            ' bv-tuiles--tarifs'
-          )
+      'Formules',
+      y
+        ? `<div class="pile">${C.onglets(sortes, y, k => `data-a="filtrer" data-de="offre" data-v="${k}"`)}${
+            y === 'f' ? C.vitrine(v.f, attr) : y === 'p' ? C.packs(v.p, v.f, '', attr, true) : C.abos(v.a, '', attr)
+          }</div>`
         : o.attente
-          ? window.Socle.roue('Chargement des tarifs')
+          ? window.Socle.roue('Chargement des formules')
           : lignes.length
             ? BV.liste(lignes.map(x => BV.ligne({ titre: x })))
             : '<p class="bv-libre">Demande-lui ses tarifs : ils ne sont pas publiés.</p>'
     );
   };
+  /* un prix touché mène à la réservation, cette formule déjà choisie */
+  BV.A.profOffre = d => BV.aller('reserver', `${d.k}~${d.v}`);
 
   /* ---------- ses places : les jours, puis les heures ---------- */
   const offre = o => {
@@ -171,27 +167,15 @@
       f = p.f;
     if (!f)
       return B.fiche({
-        gauche: `${affiche(o)}${B.groupe('Réserver', rienDeLibre(p))}${tarifs(o)}`,
-        droite: `${presentation(o)}${enCeMoment(o)}${contact(o)}`
+        gauche: `${affiche(o)}${B.groupe('Réserver', rienDeLibre(p))}${formules(o)}`,
+        droite: `${presentation(o)}${BV.avisProf(o.k)}${enCeMoment(o)}${contact(o)}`
       });
     const quand = p.j && p.t != null ? `${BV.JOURS[BV.date(p.j.d).getDay()]} ${B.heure(BV.heure(p.t))}` : '';
     return B.fiche({
       gauche: `<button class="carte bv-prof-court" type="button" data-a="choisirAffichage" data-page="enseignant" data-v="a">${BV.visage(o.k)}<span class="ligne__textes"><span class="ligne__titre">${esc(o.pro.dip || M.nom(o.k))}</span><span class="ligne__detail">${esc(o.pro.since ? 'Enseigne depuis ' + o.pro.since : M.niveau(o.k) || 'Enseignant')}</span></span>${P('droite')}</button>${etape(
         'Quel cours ?',
         true,
-        B.tuiles(
-          p.formules.map(x =>
-            B.tuile({
-              a: 'profFormule',
-              attr: `data-v="${esc(x.id)}" aria-pressed="${x === f}"`,
-              fonce: x === f,
-              valeur: BV.euros(x.prix),
-              nom: BV.net(x.nom) || 'Cours',
-              detail: detailTarif(x)
-            })
-          ),
-          ' bv-tuiles--tarifs'
-        )
+        C.formules(p.formules, f.id, (y, id) => `data-a="profFormule" data-v="${esc(id)}"`)
       )}${
         p.j
           ? etape('Quel jour ?', true, `<div class="carte">${semaine(p)}</div>`) +
@@ -202,7 +186,7 @@
             )
           : rienDeLibre(p)
       }`,
-      droite: BV.grand() ? `${presentation(o)}${enCeMoment(o)}${contact(o)}` : '',
+      droite: BV.grand() ? `${presentation(o)}${BV.avisProf(o.k)}${enCeMoment(o)}${contact(o)}` : '',
       bas: p.j
         ? `<button class="bouton bouton--principal bouton--plein" type="button" data-a="resaDirect" data-k="${esc(o.k)}" data-f="${esc(f.id)}" data-d="${p.j.d}" data-t="${p.t == null ? '' : p.t}"${p.t == null ? ' disabled' : ''}>${P(p.t == null ? 'horloge' : 'cocher')}<span class="bouton__nom">${p.t == null ? 'Choisis une heure' : esc(`${f.joueurs > 1 ? 'Proposer' : 'Réserver'}, ${quand}, ${BV.euros(f.prix)}`)}</span></button>`
         : '',
@@ -255,14 +239,14 @@
   };
   const ONGLETS = [
     ['ensemble', 'Ensemble'],
-    ['tarifs', 'Tarifs'],
+    ['tarifs', 'Formules'],
     ['apropos', 'À propos']
   ];
   BV.VUES.enseignant = {
     a: o =>
       B.fiche({
-        gauche: `${affiche(o)}${chiffres(o)}${presentation(o)}${places(o)}${tarifs(o)}`,
-        droite: `${enCeMoment(o)}${contact(o)}`,
+        gauche: `${affiche(o)}${chiffres(o)}${presentation(o)}${places(o)}${formules(o)}`,
+        droite: `${BV.avisProf(o.k)}${enCeMoment(o)}${contact(o)}`,
         bas: reserver(o),
         ou: 'gauche'
       }),
@@ -272,10 +256,11 @@
       return B.fiche({
         gauche: `${affiche(o, true)}${BV.onglets('prof', ONGLETS, v)}${
           v === 'tarifs'
-            ? tarifs(o) + places(o)
+            ? formules(o) + places(o)
             : v === 'apropos'
               ? (F.phrase(o.pro) ? `<p class="bv-libre bv-dit">${esc(F.phrase(o.pro))}</p>` : '') +
                 presentation(o) +
+                BV.avisProf(o.k) +
                 contact(o)
               : ensemble(o)
         }`,

@@ -1,0 +1,510 @@
+/* /Vestiaire — themes.css : les six thèmes, jour et nuit, validés dans le Figma (page 224:2) le 26/12/2026.
+   Mêmes noms de jetons que socle/jetons.css. Le thème se choisit par data-theme (sans lui : Pêche et menthe). */
+:root[data-app='vestiaire'] {
+  /* couleurs des casiers : les mêmes dans tous les thèmes, de jour comme de nuit */
+  --k-bleu: #9cc3f5;
+  --k-peche: #ffb59c;
+  --k-lilas: #cbb4f2;
+  --k-lagon: #8fd6dc;
+  --k-indigo: #a9b1ee;
+  --k-vert: #a3d6a0;
+  --k-encre: #20332a;
+}
+
+/* --- Pêche et menthe --- */
+:root[data-app='vestiaire'],
+:root[data-app='vestiaire'][data-mode='jour'] {
+  --c-background: #fcf5f0;
+  --c-surface: #ffffff;
+  --c-sunken: #f5e6dc;
+  --c-border: #ecd5c7;
+  --c-text: #3b2720;
+  --c-text-secondary: #73584c;
+  --c-primary: #a5e3cf;
+  --c-on-primary: #23352e;
+  --c-structure: #fbcdb3;
+  --c-structure-raised: #fde5d8;
+  --c-on-structure: #3b2720;
+  --c-on-structure-secondary: #6d4a3a;
+  --c-structure-accent: #1c6b58;
+  --c-relief: #3b2720;
+  --c-success: #1b7a4b;
+  --c-error: #c0271c;
+  --c-surface-elevated: #ffffff;
+  --c-overlay: #ffffff;
+  --c-warning: #9a5b00;
+  --c-info: #1c6b58;
+  --c-scrim: #3b272080;
+  --l-fond: #fbcdb3;
+  --l-logo: #3b2720;
+  color-scheme: light;
+}
+:root[data-app='vestiaire'][data-mode='nuit'] {
+  --c-background: #1c1411;
+  --c-surface: #2a201c;
+  --c-sunken: #392c26;
+  --c-border: #59453d;
+  --c-text: #eee6e2;
+  --c-text-secondary: #c3b0a7;
+  --c-primary: #93e5c8;
+  --c-on-primary: #172b24;
+  --c-structure: #593728;
+  --c-structure-raised: #6e4836;
+  --c-on-structure: #f3e9e5;
+  --c-on-structure-secondary: #e9c9bc;
+  --c-structure-accent: #96e8cb;
+  --c-relief: #008a6a;
+  --c-success: #6cc79a;
+  --c-error: #f0948b;
+  --c-surface-elevated: #392c26;
+  --c-overlay: #392c26;
+  --c-warning: #e0b064;
+  --c-info: #96e8cb;
+  --c-scrim: #08070b99;
+  --l-fond: #593728;
+  --l-logo: #f3e9e5;
+  color-scheme: dark;
+}
+@media (prefers-color-scheme: dark) {
+  :root[data-app='vestiaire']:not([data-mode]) {
+    --c-background: #1c1411;
+    --c-surface: #2a201c;
+    --c-sunken: #392c26;
+    --c-border: #59453d;
+    --c-text: #eee6e2;
+    --c-text-secondary: #c3b0a7;
+    --c-primary: #93e5c8;
+    --c-on-primary: #172b24;
+    --c-structure: #593728;
+    --c-structure-raised: #6e4836;
+    --c-on-structure: #f3e9e5;
+    --c-on-structure-secondary: #e9c9bc;
+    --c-structure-accent: #96e8cb;
+    --c-relief: #008a6a;
+    --c-success: #6cc79a;
+    --c-error: #f0948b;
+    --c-surface-elevated: #392c26;
+    --c-overlay: #392c26;
+    --c-warning: #e0b064;
+    --c-info: #96e8cb;
+    --c-scrim: #08070b99;
+    --l-fond: #593728;
+    --l-logo: #f3e9e5;
+    color-scheme: dark;
+  }
+}
+
+/* --- Sauge et beurre --- */
+:root[data-app='vestiaire'][data-theme='sauge'],
+:root[data-app='vestiaire'][data-theme='sauge'][data-mode='jour'] {
+  --c-background: #f4f7f0;
+  --c-surface: #ffffff;
+  --c-sunken: #e6eee1;
+  --c-border: #d3dfcd;
+  --c-text: #1f3329;
+  --c-text-secondary: #52665a;
+  --c-primary: #ffdf85;
+  --c-on-primary: #1f3328;
+  --c-structure: #bcdcc0;
+  --c-structure-raised: #dcefdb;
+  --c-on-structure: #1f332a;
+  --c-on-structure-secondary: #3f5c4b;
+  --c-structure-accent: #1f6b47;
+  --c-relief: #1f3327;
+  --c-success: #1b7a4b;
+  --c-error: #c0271c;
+  --c-surface-elevated: #ffffff;
+  --c-overlay: #ffffff;
+  --c-warning: #9a5b00;
+  --c-info: #1f6b47;
+  --c-scrim: #1f332980;
+  --l-fond: #bcdcc0;
+  --l-logo: #1f332a;
+  color-scheme: light;
+}
+:root[data-app='vestiaire'][data-theme='sauge'][data-mode='nuit'] {
+  --c-background: #111813;
+  --c-surface: #1c251f;
+  --c-sunken: #26322a;
+  --c-border: #3e4f43;
+  --c-text: #e3eae5;
+  --c-text-secondary: #a8b9ad;
+  --c-primary: #eace8c;
+  --c-on-primary: #2d2615;
+  --c-structure: #274a34;
+  --c-structure-raised: #365c44;
+  --c-on-structure: #e5eee8;
+  --c-on-structure-secondary: #bdd9c6;
+  --c-structure-accent: #edd18f;
+  --c-relief: #906f00;
+  --c-success: #6cc79a;
+  --c-error: #f0948b;
+  --c-surface-elevated: #26322a;
+  --c-overlay: #26322a;
+  --c-warning: #e0b064;
+  --c-info: #edd18f;
+  --c-scrim: #08070b99;
+  --l-fond: #274a34;
+  --l-logo: #e5eee8;
+  color-scheme: dark;
+}
+@media (prefers-color-scheme: dark) {
+  :root[data-app='vestiaire'][data-theme='sauge']:not([data-mode]) {
+    --c-background: #111813;
+    --c-surface: #1c251f;
+    --c-sunken: #26322a;
+    --c-border: #3e4f43;
+    --c-text: #e3eae5;
+    --c-text-secondary: #a8b9ad;
+    --c-primary: #eace8c;
+    --c-on-primary: #2d2615;
+    --c-structure: #274a34;
+    --c-structure-raised: #365c44;
+    --c-on-structure: #e5eee8;
+    --c-on-structure-secondary: #bdd9c6;
+    --c-structure-accent: #edd18f;
+    --c-relief: #906f00;
+    --c-success: #6cc79a;
+    --c-error: #f0948b;
+    --c-surface-elevated: #26322a;
+    --c-overlay: #26322a;
+    --c-warning: #e0b064;
+    --c-info: #edd18f;
+    --c-scrim: #08070b99;
+    --l-fond: #274a34;
+    --l-logo: #e5eee8;
+    color-scheme: dark;
+  }
+}
+
+/* --- Lagon et dragée --- */
+:root[data-app='vestiaire'][data-theme='lagon'],
+:root[data-app='vestiaire'][data-theme='lagon'][data-mode='jour'] {
+  --c-background: #eff7f8;
+  --c-surface: #ffffff;
+  --c-sunken: #dcecee;
+  --c-border: #c4dcdf;
+  --c-text: #17343a;
+  --c-text-secondary: #48646a;
+  --c-primary: #ffc1cc;
+  --c-on-primary: #3a1f27;
+  --c-structure: #b3dfe0;
+  --c-structure-raised: #d8f0f0;
+  --c-on-structure: #17343a;
+  --c-on-structure-secondary: #3a5f64;
+  --c-structure-accent: #0f6570;
+  --c-relief: #17343a;
+  --c-success: #1b7a4b;
+  --c-error: #c0271c;
+  --c-surface-elevated: #ffffff;
+  --c-overlay: #ffffff;
+  --c-warning: #9a5b00;
+  --c-info: #0f6570;
+  --c-scrim: #17343a80;
+  --l-fond: #b3dfe0;
+  --l-logo: #17343a;
+  color-scheme: light;
+}
+:root[data-app='vestiaire'][data-theme='lagon'][data-mode='nuit'] {
+  --c-background: #0e1819;
+  --c-surface: #192527;
+  --c-sunken: #223234;
+  --c-border: #374f52;
+  --c-text: #e1eaeb;
+  --c-text-secondary: #a3b9bc;
+  --c-primary: #ffb9c9;
+  --c-on-primary: #332024;
+  --c-structure: #14494f;
+  --c-structure-raised: #225c62;
+  --c-on-structure: #e2eeef;
+  --c-on-structure-secondary: #b3d9dd;
+  --c-structure-accent: #ffbccc;
+  --c-relief: #ab556b;
+  --c-success: #6cc79a;
+  --c-error: #f0948b;
+  --c-surface-elevated: #223234;
+  --c-overlay: #223234;
+  --c-warning: #e0b064;
+  --c-info: #ffbccc;
+  --c-scrim: #08070b99;
+  --l-fond: #14494f;
+  --l-logo: #e2eeef;
+  color-scheme: dark;
+}
+@media (prefers-color-scheme: dark) {
+  :root[data-app='vestiaire'][data-theme='lagon']:not([data-mode]) {
+    --c-background: #0e1819;
+    --c-surface: #192527;
+    --c-sunken: #223234;
+    --c-border: #374f52;
+    --c-text: #e1eaeb;
+    --c-text-secondary: #a3b9bc;
+    --c-primary: #ffb9c9;
+    --c-on-primary: #332024;
+    --c-structure: #14494f;
+    --c-structure-raised: #225c62;
+    --c-on-structure: #e2eeef;
+    --c-on-structure-secondary: #b3d9dd;
+    --c-structure-accent: #ffbccc;
+    --c-relief: #ab556b;
+    --c-success: #6cc79a;
+    --c-error: #f0948b;
+    --c-surface-elevated: #223234;
+    --c-overlay: #223234;
+    --c-warning: #e0b064;
+    --c-info: #ffbccc;
+    --c-scrim: #08070b99;
+    --l-fond: #14494f;
+    --l-logo: #e2eeef;
+    color-scheme: dark;
+  }
+}
+
+/* --- Vanille et cerise --- */
+:root[data-app='vestiaire'][data-theme='vanille'],
+:root[data-app='vestiaire'][data-theme='vanille'][data-mode='jour'] {
+  --c-background: #f9f7ee;
+  --c-surface: #ffffff;
+  --c-sunken: #eeead7;
+  --c-border: #ded8be;
+  --c-text: #342e15;
+  --c-text-secondary: #635c42;
+  --c-primary: #ffb5b0;
+  --c-on-primary: #3c1f20;
+  --c-structure: #f6e7a5;
+  --c-structure-raised: #fdf6d6;
+  --c-on-structure: #342e15;
+  --c-on-structure-secondary: #58502f;
+  --c-structure-accent: #843b3e;
+  --c-relief: #342e15;
+  --c-success: #1b7a4b;
+  --c-error: #c0271c;
+  --c-surface-elevated: #ffffff;
+  --c-overlay: #ffffff;
+  --c-warning: #9a5b00;
+  --c-info: #843b3e;
+  --c-scrim: #342e1580;
+  --l-fond: #f6e7a5;
+  --l-logo: #342e15;
+  color-scheme: light;
+}
+:root[data-app='vestiaire'][data-theme='vanille'][data-mode='nuit'] {
+  --c-background: #18160f;
+  --c-surface: #262319;
+  --c-sunken: #332f22;
+  --c-border: #504a38;
+  --c-text: #eae8e1;
+  --c-text-secondary: #bab4a3;
+  --c-primary: #ffbab9;
+  --c-on-primary: #342120;
+  --c-structure: #4b401c;
+  --c-structure-raised: #5e522a;
+  --c-on-structure: #eeebe2;
+  --c-on-structure-secondary: #dad1b4;
+  --c-structure-accent: #ffbdbc;
+  --c-relief: #ae5658;
+  --c-success: #6cc79a;
+  --c-error: #f0948b;
+  --c-surface-elevated: #332f22;
+  --c-overlay: #332f22;
+  --c-warning: #e0b064;
+  --c-info: #ffbdbc;
+  --c-scrim: #08070b99;
+  --l-fond: #4b401c;
+  --l-logo: #eeebe2;
+  color-scheme: dark;
+}
+@media (prefers-color-scheme: dark) {
+  :root[data-app='vestiaire'][data-theme='vanille']:not([data-mode]) {
+    --c-background: #18160f;
+    --c-surface: #262319;
+    --c-sunken: #332f22;
+    --c-border: #504a38;
+    --c-text: #eae8e1;
+    --c-text-secondary: #bab4a3;
+    --c-primary: #ffbab9;
+    --c-on-primary: #342120;
+    --c-structure: #4b401c;
+    --c-structure-raised: #5e522a;
+    --c-on-structure: #eeebe2;
+    --c-on-structure-secondary: #dad1b4;
+    --c-structure-accent: #ffbdbc;
+    --c-relief: #ae5658;
+    --c-success: #6cc79a;
+    --c-error: #f0948b;
+    --c-surface-elevated: #332f22;
+    --c-overlay: #332f22;
+    --c-warning: #e0b064;
+    --c-info: #ffbdbc;
+    --c-scrim: #08070b99;
+    --l-fond: #4b401c;
+    --l-logo: #eeebe2;
+    color-scheme: dark;
+  }
+}
+
+/* --- Ciel et citron --- */
+:root[data-app='vestiaire'][data-theme='ciel'],
+:root[data-app='vestiaire'][data-theme='ciel'][data-mode='jour'] {
+  --c-background: #f1f8ff;
+  --c-surface: #ffffff;
+  --c-sunken: #ddebfa;
+  --c-border: #c7daee;
+  --c-text: #1e2f41;
+  --c-text-secondary: #4b5e72;
+  --c-primary: #ffe68c;
+  --c-on-primary: #2e290c;
+  --c-structure: #afd9ff;
+  --c-structure-raised: #d9f0ff;
+  --c-on-structure: #1e2f41;
+  --c-on-structure-secondary: #3a526a;
+  --c-structure-accent: #23588a;
+  --c-relief: #1e2f41;
+  --c-success: #1b7a4b;
+  --c-error: #c0271c;
+  --c-surface-elevated: #ffffff;
+  --c-overlay: #ffffff;
+  --c-warning: #9a5b00;
+  --c-info: #23588a;
+  --c-scrim: #1e2f4180;
+  --l-fond: #afd9ff;
+  --l-logo: #1e2f41;
+  color-scheme: light;
+}
+:root[data-app='vestiaire'][data-theme='ciel'][data-mode='nuit'] {
+  --c-background: #11171c;
+  --c-surface: #1c242b;
+  --c-sunken: #27303a;
+  --c-border: #3e4c5a;
+  --c-text: #e3e8ee;
+  --c-text-secondary: #a9b6c4;
+  --c-primary: #e3d18c;
+  --c-on-primary: #2b2615;
+  --c-structure: #2a435d;
+  --c-structure-raised: #385573;
+  --c-on-structure: #e5ecf3;
+  --c-on-structure-secondary: #bed4eb;
+  --c-structure-accent: #e7d48f;
+  --c-relief: #8a7300;
+  --c-success: #6cc79a;
+  --c-error: #f0948b;
+  --c-surface-elevated: #27303a;
+  --c-overlay: #27303a;
+  --c-warning: #e0b064;
+  --c-info: #e7d48f;
+  --c-scrim: #08070b99;
+  --l-fond: #2a435d;
+  --l-logo: #e5ecf3;
+  color-scheme: dark;
+}
+@media (prefers-color-scheme: dark) {
+  :root[data-app='vestiaire'][data-theme='ciel']:not([data-mode]) {
+    --c-background: #11171c;
+    --c-surface: #1c242b;
+    --c-sunken: #27303a;
+    --c-border: #3e4c5a;
+    --c-text: #e3e8ee;
+    --c-text-secondary: #a9b6c4;
+    --c-primary: #e3d18c;
+    --c-on-primary: #2b2615;
+    --c-structure: #2a435d;
+    --c-structure-raised: #385573;
+    --c-on-structure: #e5ecf3;
+    --c-on-structure-secondary: #bed4eb;
+    --c-structure-accent: #e7d48f;
+    --c-relief: #8a7300;
+    --c-success: #6cc79a;
+    --c-error: #f0948b;
+    --c-surface-elevated: #27303a;
+    --c-overlay: #27303a;
+    --c-warning: #e0b064;
+    --c-info: #e7d48f;
+    --c-scrim: #08070b99;
+    --l-fond: #2a435d;
+    --l-logo: #e5ecf3;
+    color-scheme: dark;
+  }
+}
+
+/* --- Lilas et pistache --- */
+:root[data-app='vestiaire'][data-theme='lilas'],
+:root[data-app='vestiaire'][data-theme='lilas'][data-mode='jour'] {
+  --c-background: #f8f5fd;
+  --c-surface: #ffffff;
+  --c-sunken: #ede6f7;
+  --c-border: #ddd2eb;
+  --c-text: #32293e;
+  --c-text-secondary: #61576f;
+  --c-primary: #cfe8a4;
+  --c-on-primary: #212d15;
+  --c-structure: #dfc8fd;
+  --c-structure-raised: #f3e7ff;
+  --c-on-structure: #32293e;
+  --c-on-structure-secondary: #564966;
+  --c-structure-accent: #624581;
+  --c-relief: #32293e;
+  --c-success: #1b7a4b;
+  --c-error: #c0271c;
+  --c-surface-elevated: #ffffff;
+  --c-overlay: #ffffff;
+  --c-warning: #9a5b00;
+  --c-info: #624581;
+  --c-scrim: #32293e80;
+  --l-fond: #dfc8fd;
+  --l-logo: #32293e;
+  color-scheme: light;
+}
+:root[data-app='vestiaire'][data-theme='lilas'][data-mode='nuit'] {
+  --c-background: #17141b;
+  --c-surface: #25212a;
+  --c-sunken: #322c38;
+  --c-border: #4e4658;
+  --c-text: #e9e6ed;
+  --c-text-secondary: #b8b1c1;
+  --c-primary: #c0dd9d;
+  --c-on-primary: #222919;
+  --c-structure: #483959;
+  --c-structure-raised: #5a4a6d;
+  --c-on-structure: #ede9f2;
+  --c-on-structure-secondary: #d7cbe7;
+  --c-structure-accent: #c3e0a0;
+  --c-relief: #618130;
+  --c-success: #6cc79a;
+  --c-error: #f0948b;
+  --c-surface-elevated: #322c38;
+  --c-overlay: #322c38;
+  --c-warning: #e0b064;
+  --c-info: #c3e0a0;
+  --c-scrim: #08070b99;
+  --l-fond: #483959;
+  --l-logo: #ede9f2;
+  color-scheme: dark;
+}
+@media (prefers-color-scheme: dark) {
+  :root[data-app='vestiaire'][data-theme='lilas']:not([data-mode]) {
+    --c-background: #17141b;
+    --c-surface: #25212a;
+    --c-sunken: #322c38;
+    --c-border: #4e4658;
+    --c-text: #e9e6ed;
+    --c-text-secondary: #b8b1c1;
+    --c-primary: #c0dd9d;
+    --c-on-primary: #222919;
+    --c-structure: #483959;
+    --c-structure-raised: #5a4a6d;
+    --c-on-structure: #ede9f2;
+    --c-on-structure-secondary: #d7cbe7;
+    --c-structure-accent: #c3e0a0;
+    --c-relief: #618130;
+    --c-success: #6cc79a;
+    --c-error: #f0948b;
+    --c-surface-elevated: #322c38;
+    --c-overlay: #322c38;
+    --c-warning: #e0b064;
+    --c-info: #c3e0a0;
+    --c-scrim: #08070b99;
+    --l-fond: #483959;
+    --l-logo: #ede9f2;
+    color-scheme: dark;
+  }
+}

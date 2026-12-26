@@ -20,6 +20,13 @@
       ['T', 'M24.96 17.51L28.07 15.72L33.74 25.54L30.63 27.34L24.96 17.51Z'],
       ['T', 'M27.56 14.84L24.45 16.63L18.93 7.07L22.04 5.27L27.56 14.84Z']
     ],
+    // signe provisoire (une porte de casier), en attendant le logo de Baptiste
+    'vestiaire': [
+      [
+        'T',
+        'M13 4H27A5 5 0 0 1 32 9V31A5 5 0 0 1 27 36H13A5 5 0 0 1 8 31V9A5 5 0 0 1 13 4ZM14 10V12.5H26V10ZM14 15.500V18H26V15.500ZM23 22V28.500H26V22Z'
+      ]
+    ],
     'buvette': [
       [
         'A',

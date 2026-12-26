@@ -7,15 +7,21 @@
   const html = document.documentElement;
   const q = new URLSearchParams(location.search);
   const APP = html.dataset.app;
-  const NOMS = { dojo: '/Dojo', pista: '/Pista', buvette: '/Buvette' };
+  const NOMS = { dojo: '/Dojo', pista: '/Pista', buvette: '/Buvette', vestiaire: '/Vestiaire' };
   const SLOGANS = {
     dojo: ['Tes cours, du planning au bilan', 'Un seul compte ouvre /Dojo, /Pista et /Buvette.'],
     pista: ['Le tournoi, du tirage au podium', 'Un seul compte ouvre /Pista, /Dojo et /Buvette.'],
-    buvette: ['Ton club, dans ta poche', 'Un seul compte ouvre /Buvette, /Dojo et /Pista.']
+    buvette: ['Ton club, dans ta poche', 'Un seul compte ouvre /Buvette, /Dojo et /Pista.'],
+    vestiaire: ['Un casier par habitude', 'Le même compte que /Buvette, /Dojo et /Pista.']
   };
   /* l'accueil de chaque appli : son domaine l'ouvre à la racine, ailleurs elle est sous /club/ */
   const SUR = /^(dojo|coach|buvette|club)\./i.test(location.hostname);
-  const ACCUEIL = { dojo: SUR ? '/' : '/club/dojo.html', pista: '/dashboard', buvette: SUR ? '/' : '/club/' };
+  const ACCUEIL = {
+    dojo: SUR ? '/' : '/club/dojo.html',
+    pista: '/dashboard',
+    buvette: SUR ? '/' : '/club/',
+    vestiaire: '/vestiaire/'
+  };
   const NOM = NOMS[APP];
   const jeton = q.get('t') || '';
   const E = { prenom: '', club: '', rejoint: false, mail: '' };
@@ -87,7 +93,7 @@
   const ECRANS = {
     connexion: () => ({
       titre: 'Connexion',
-      corps: `<form class="ac-champs" id="f" novalidate>${marque()}<h1 class="ac-titre">Content de te revoir</h1><p class="ac-texte">Le même compte ouvre tes trois applis.</p>${champ(
+      corps: `<form class="ac-champs" id="f" novalidate>${marque()}<h1 class="ac-titre">Content de te revoir</h1><p class="ac-texte">${APP === 'vestiaire' ? 'Le même compte que tes autres applis.' : 'Le même compte ouvre tes trois applis.'}</p>${champ(
         'email',
         'E-mail',
         { type: 'email', auto: 'username', mode: 'email' }
@@ -120,7 +126,7 @@
     }),
     creer: () => ({
       titre: 'Créer un compte',
-      corps: `<form class="ac-champs" id="f" novalidate>${entete('Créer un compte', 'Étape 1 sur 2', '#/')}${champ(
+      corps: `<form class="ac-champs" id="f" novalidate>${entete('Créer un compte', APP === 'vestiaire' ? 'Le même que tes autres applis' : 'Étape 1 sur 2', '#/')}${champ(
         'first',
         'Prénom',
         { auto: 'given-name' }
@@ -154,7 +160,7 @@
           throw e;
         }
         E.prenom = v('first');
-        aller('#/club');
+        aller(APP === 'vestiaire' ? '#/bienvenue' : '#/club'); // le vestiaire ne dépend d'aucun club
       }
     }),
     club: () => ({
@@ -196,7 +202,9 @@
           ? `Le bureau de ${E.club || 'ton club'} valide ton adhésion. En attendant, tu vois déjà le mur et l’agenda du club.`
           : E.club
             ? `Ton club, ${E.club}, est noté sur ton compte. Il ouvre /Pista, /Dojo et /Buvette.`
-            : 'Ton compte est prêt. Il ouvre /Pista, /Dojo et /Buvette.'
+            : APP === 'vestiaire'
+              ? 'Ton compte est prêt. Ton premier casier t’attend.'
+              : 'Ton compte est prêt. Il ouvre /Pista, /Dojo et /Buvette.'
       )}${action(`<a class="bouton bouton--principal" href="${esc(retour())}">${P('droite')}<span class="bouton__nom">Ouvrir ${NOM}</span></a>`)}`
     }),
     oubli: () => ({

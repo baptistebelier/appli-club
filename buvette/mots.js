@@ -9,12 +9,12 @@
     P = BV.P,
     B = BV.B,
     esc = BV.esc,
-    MODIFIABLE = 15 * 60e3; // on corrige son message pendant un quart d'heure
+    Disc = window.Discussion;
 
   const jaime = m => (m.reBy || {})[D.moi];
   const nReactions = m => Object.values(m.reBy || {}).filter(Boolean).length;
   const contenu = m =>
-    (m.ko && BV.dessinKo(m.ko)) ||
+    (m.ko && window.Autocollants.dessin(m.ko)) ||
     `${m.x ? `<p>${BV.texte(m.x)}</p>` : ''}${m.img ? `<button class="bv-photo" type="button" data-a="voirPhoto" data-src="${esc(BV.image(m.img))}" aria-label="Agrandir la photo"><img src="${esc(BV.image(m.img))}" alt="" loading="lazy"></button>` : ''}`;
   const coeur = m => {
     const n = nReactions(m),
@@ -64,9 +64,8 @@
         ''
       )}</div>${D.plusAnciens[ref] ? BV.bouton('Plus anciens', 'messagesAnciens', { attr: ` data-ref="${esc(ref)}"`, genre: 'discret' }) : ''}`;
   };
-  const RAPIDES = ['👍', '❤️', '😂', '🔥', '👏', '😮'];
   const rapides = ref =>
-    `<div class="bv-emojis" role="group" aria-label="Réagir d’un toucher">${RAPIDES.map(x => `<button type="button" data-a="motRapide" data-ref="${esc(ref)}" data-v="${x}" aria-label="Commenter ${x}">${x}</button>`).join('')}</div>`;
+    `<div class="di-emojis" role="group" aria-label="Réagir d’un toucher">${Disc.REACTIONS.map(x => `<button type="button" data-a="motRapide" data-ref="${esc(ref)}" data-v="${x}" aria-label="Commenter ${x}">${x}</button>`).join('')}</div>`;
   B.mots = (ref, { style = 'fil', titre = 'Commentaires', vide = 'Lance la discussion' } = {}) => {
     const n = M.fil(ref).length;
     return B.groupe(
@@ -89,14 +88,7 @@
       `${l.length ? fil(ref, 'lignes', '') : ''}${B.ecrire(ref)}`
     );
   };
-  /* le bandeau « Réponse à Léa », au-dessus du champ */
-  BV.reponseA = ref => {
-    const m = BV.repondA;
-    return m && m.ref === ref
-      ? `<div class="bv-repond"><span><b>Réponse à ${esc(m.by === D.moi ? 'toi' : BV.prenom(M.nom(m.by)))}</b><span>${esc(BV.net(m.x).slice(0, 60) || 'Photo')}</span></span><button class="bouton-picto bouton-picto--plat" type="button" data-a="plusRepondre" aria-label="Ne plus répondre">${P('fermer')}</button></div>`
-      : '';
-  };
-  B.ecrire = (ref, invite = 'Ton commentaire') => BV.reponseA(ref) + BV.composer(ref, invite);
+  B.ecrire = (ref, invite = 'Ton commentaire') => Disc.bandeau(ref) + Disc.champ(ref, invite);
 
   /* ---------- gestes ---------- */
   BV.A.aimerMot = d =>
@@ -107,28 +99,6 @@
     });
   BV.A.motRapide = d =>
     D.modifier('msg', BV.nouvelId('m'), o => Object.assign(o, { ref: d.ref, by: D.moi, at: Date.now(), x: d.v }));
-  BV.peutModifier = m => m.by === D.moi && !!m.x && !m.ko && Date.now() - (m.at || 0) < MODIFIABLE;
-  BV.A.modifierMsg = d => {
-    const m = D.get('msg', d.id);
-    if (!m) return;
-    if (!BV.peutModifier(m)) return BV.dire('Trop tard', 'Un message se corrige pendant 15 minutes.', 'erreur');
-    setTimeout(
-      () =>
-        BV.feuille('Modifier le message', {
-          nom: 'modifierMsg',
-          id: m.id,
-          bouton: 'Enregistrer',
-          corps: BV.champ('x', 'Ton message', BV.net(m.x), { long: true, lignes: 4, requis: true })
-        }),
-      250
-    );
-  };
-  BV.envoi('modifierMsg', (v, f) => {
-    const m = D.get('msg', f.dataset.id);
-    if (!m || !BV.peutModifier(m)) throw new Error('Un message se corrige pendant 15 minutes.');
-    D.modifier('msg', m.id, o => Object.assign(o, { x: BV.sur(v.x), mod: Date.now() }));
-  });
-
   /* ---------- depuis le mur : la page, ou un panneau par-dessus (affichage C) ---------- */
   const dansPanneau = ref =>
     `<div data-mots="${esc(ref)}">${rapides(ref)}${fil(ref, 'rapide', 'Lance la discussion')}</div>`;
@@ -140,7 +110,7 @@
     BV.panneau(
       'Commentaires',
       dansPanneau(ref),
-      `<div class="bv-panneau-ecrire"><div data-reponse="${esc(ref)}">${BV.reponseA(ref)}</div>${BV.composer(ref, 'Ton commentaire')}</div>`,
+      `<div class="bv-panneau-ecrire"><div data-reponse="${esc(ref)}">${Disc.bandeau(ref)}</div>${Disc.champ(ref, 'Ton commentaire')}</div>`,
       { sous: M.titre(p) || M.nom(M.auteur(p)) }
     );
   };
@@ -151,6 +121,6 @@
     if (!z) return;
     z.outerHTML = dansPanneau(z.dataset.mots);
     const r = d.querySelector('[data-reponse]');
-    if (r) r.innerHTML = BV.reponseA(r.dataset.reponse);
+    if (r) r.innerHTML = Disc.bandeau(r.dataset.reponse);
   });
 })();

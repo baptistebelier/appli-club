@@ -1,0 +1,113 @@
+/* Socle — discussion.css : une discussion façon messagerie (discussion.js), la même dans /Buvette et /Dojo (Figma 156:2223). */
+
+/* ---------- les messages ---------- */
+.di-disc { display: flex; flex-direction: column; }
+.di-echanges { display: flex; flex-direction: column; gap: 0.625rem; }
+.di-message { display: flex; align-items: flex-end; gap: var(--space-2); }
+.di-message--moi { justify-content: flex-end; }
+.di-message--suite { margin-top: -0.375rem; }
+.di-message__qui { flex: none; width: 2rem; text-decoration: none; }
+.di-message__corps { position: relative; display: grid; justify-items: start; min-width: 0; max-width: min(82%, 34rem); }
+.di-message--moi > .di-message__corps { justify-items: end; }
+.di-bulle { min-width: 5rem; max-width: 100%; padding: 0.5rem 0.75rem 0.375rem; border-radius: var(--radius-control); background: var(--c-surface); color: var(--c-text); box-shadow: var(--elevation-1); overflow-wrap: anywhere; }
+.dossier__panneau .di-bulle:not(.di-bulle--moi, .di-bulle--ko) { background: var(--c-surface-elevated, var(--c-surface)); }
+[data-options] .di-bulle { cursor: pointer; }
+.di-bulle p { margin: 0; font: var(--t-corps); }
+.di-bulle p a { color: inherit; }
+.di-bulle__nom { display: block; font: var(--t-petit-fort); }
+.di-bulle__heure { display: flex; align-items: center; justify-content: flex-end; gap: 0.25rem; color: var(--c-text-secondary); font: var(--t-petit); }
+.di-bulle--fin { border-bottom-left-radius: 0.25rem; }
+.di-bulle--moi { background: var(--c-structure-raised); color: var(--c-on-structure); }
+.di-bulle--moi.di-bulle--fin { border-bottom-left-radius: var(--radius-control); border-bottom-right-radius: 0.25rem; }
+.di-bulle--moi .di-bulle__heure { color: var(--c-on-structure-secondary); }
+.di-disc[data-style="accent"] .di-bulle--moi { background: var(--c-primary); color: var(--c-on-primary); }
+.di-photo { display: block; width: 100%; margin: 0.125rem 0 0.25rem; padding: 0; border: 0; border-radius: calc(var(--radius-control) - 0.375rem); background: var(--c-sunken); overflow: hidden; cursor: zoom-in; }
+.di-photo img { display: block; width: 100%; max-height: 32rem; object-fit: cover; }
+.di-photo-grande { display: block; width: 100%; max-height: 70dvh; object-fit: contain; border-radius: var(--radius-control); }
+.di-citation { display: grid; margin-bottom: 0.375rem; padding: 0.375rem 0.625rem; border-left: 3px solid var(--c-primary); border-radius: 0.375rem; background: var(--c-sunken); font: var(--t-petit); }
+.di-citation > b { font: var(--t-petit-fort); }
+.di-bulle--moi .di-citation { border-color: var(--c-structure-accent); background: var(--c-structure); }
+.di-disc[data-style="accent"] .di-bulle--moi .di-citation { border-color: currentColor; background: color-mix(in srgb, var(--c-on-primary) 12%, transparent); }
+.di-reactions { position: relative; z-index: 1; display: inline-flex; align-items: center; gap: 0.25rem; min-height: 1.75rem; margin: -0.5rem 0.5rem 0; padding: 0 0.5rem; border: 2px solid var(--c-background); border-radius: var(--radius-pill); corner-shape: round; background: var(--c-surface); color: var(--c-text); font: var(--t-petit); cursor: pointer; }
+/* toucher le message ouvre ses options ; le bouton reste pour le clavier et les lecteurs d'écran */
+.di-message__plus { position: absolute; top: 0; right: 0; }
+.di-message__plus:not(:focus-visible) { width: 1px; height: 1px; min-width: 0; min-height: 0; padding: 0; overflow: hidden; clip-path: inset(50%); }
+.di-jour-fil { align-self: center; margin: var(--space-2) 0 0; padding: 0.25rem 0.875rem; border-radius: var(--radius-pill); corner-shape: round; background: var(--c-surface); box-shadow: var(--elevation-1); color: var(--c-text-secondary); font: var(--t-petit-fort); }
+.di-disc .discussion__neufs { background: var(--c-primary); color: var(--c-on-primary); }
+.di-ecrit { margin: 0; padding: var(--space-2); text-align: center; }
+.di-chercher { display: flex; align-items: center; gap: var(--space-2); margin-bottom: var(--space-2); }
+.di-chercher > .recherche { flex: 1; }
+
+/* où en est mon message : envoyé, reçu, lu */
+.di-coches { display: inline-flex; vertical-align: -0.1875rem; margin-right: 0.25rem; }
+.di-coches .picto { width: 1rem; height: 1rem; }
+.di-coches .picto + .picto { margin-left: -0.625rem; }
+.di-coches[data-lu] { color: var(--c-success); }
+.ligne[aria-selected="true"] .di-coches[data-lu] { color: inherit; }
+.di-bulle__heure .di-coches { margin: 0; vertical-align: 0; }
+.di-bulle--moi .di-coches[data-lu] { color: var(--c-structure-accent); }
+.di-disc[data-style="accent"] .di-bulle--moi :is(.di-bulle__heure, .di-coches) { color: inherit; }
+
+/* ce qu'on partage : une partie, un cours */
+.di-carte { display: grid; gap: var(--space-2); min-width: min(15rem, 60vw); margin: 0.125rem 0 0.25rem; padding: 0.625rem; border-radius: calc(var(--radius-control) - 0.375rem); background: var(--c-structure); color: var(--c-on-structure); }
+.di-carte > a { display: flex; align-items: center; gap: var(--space-2); min-height: var(--size-tap); color: inherit; text-decoration: none; }
+.di-carte > a > .picto { flex: none; color: var(--c-structure-accent); }
+.di-carte > a > span { display: grid; min-width: 0; font: var(--t-petit); color: var(--c-on-structure-secondary); }
+.di-carte b { font: var(--t-corps-fort); color: var(--c-on-structure); }
+
+/* autocollants Kō : une image découpée, sans bulle */
+.di-bulle.di-bulle--ko, .di-disc[data-style="accent"] .di-bulle--moi.di-bulle--ko { padding: 0.25rem; background: none; box-shadow: none; color: var(--c-text); }
+.di-bulle--ko > .ko-auto { width: min(9.5rem, 46vw); }
+.di-bulle--ko .di-bulle__heure, .di-disc[data-style="accent"] .di-bulle--ko .di-bulle__heure { width: fit-content; margin: 0.25rem 0 0 auto; padding: 0.125rem 0.5rem; border-radius: var(--radius-pill); corner-shape: round; background: var(--c-surface); color: var(--c-text-secondary); }
+.di-bulle--moi.di-bulle--ko .di-coches[data-lu] { color: var(--c-success); }
+
+/* ---------- écrire ---------- */
+.di-repond { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); padding-left: 0.75rem; border-left: 3px solid var(--c-primary); border-radius: 0.375rem var(--radius-control) var(--radius-control) 0.375rem; background: var(--c-surface); }
+.di-repond b { font: var(--t-petit-fort); }
+.di-repond > span { display: grid; min-width: 0; padding-block: 0.375rem; font: var(--t-petit); overflow-wrap: anywhere; }
+.di-composer { display: flex; align-items: flex-end; gap: var(--space-2); }
+.di-composer .bouton-picto { flex: none; width: var(--size-button); height: var(--size-button); }
+.di-champ { flex: 1; display: flex; align-items: flex-end; min-width: 0; border-radius: calc(var(--size-button) / 2); corner-shape: round; background: var(--c-surface); box-shadow: var(--elevation-1); }
+.di-champ:focus-within { outline: 2px solid var(--c-text); outline-offset: 0; }
+.di-saisie { flex: 1; min-width: 0; min-height: var(--size-button); max-height: 10rem; padding: 0.75rem 0 0.75rem var(--space-4); border: 0; background: none; color: var(--c-text); font: var(--t-corps); font-size: max(1rem, 16px); resize: none; }
+.di-saisie:focus { outline: 0; }
+:is(.carte, .panneau) .di-champ { background: var(--c-sunken); box-shadow: none; }
+.dossier__panneau .di-champ { background: var(--c-surface-elevated, var(--c-surface)); }
+.di-joindre { position: relative; }
+.di-joindre input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; font-size: 1rem; }
+.di-joindre:focus-within { color: var(--c-text); outline: 2px solid var(--c-text); outline-offset: -4px; }
+.di-composer > .di-envoyer { border-radius: 50%; corner-shape: round; background: var(--c-primary); color: var(--c-on-primary); box-shadow: none; }
+.di-ko { transition: opacity var(--duree-courte) var(--ease-vif); }
+.di-saisie:not(:placeholder-shown) ~ .di-ko { display: none; }
+.di-envoi-photo { display: grid; gap: var(--space-4); }
+.di-envoi-photo > .di-photo-grande { max-height: 45dvh; }
+
+/* ---------- les gestes : vers la droite répondre, son message vers la gauche savoir qui l'a lu ---------- */
+[data-m][data-options] { position: relative; touch-action: pan-y; }
+.di-geste { position: absolute; z-index: 1; top: 50%; display: grid; place-items: center; width: 2.25rem; height: 2.25rem; margin-top: -1.125rem; border-radius: 50%; corner-shape: round; background: var(--c-surface); color: var(--c-text); box-shadow: var(--elevation-1); opacity: var(--tire, 0); transform: scale(calc(.6 + .4 * var(--tire, 0))); pointer-events: none; }
+.di-geste[data-vers="droite"] { left: 0.25rem; }
+.di-geste[data-vers="gauche"] { right: 0.25rem; }
+.di-geste[data-pret] { background: var(--c-primary); color: var(--c-on-primary); }
+.di-geste .picto { width: 1.25rem; height: 1.25rem; }
+@media (pointer: coarse) { [data-m][data-options] { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; } }
+[data-m][data-tenu] .di-bulle { transform: scale(.97); transition: transform .2s var(--ease-vif); }
+
+/* ---------- les panneaux : options, qui l'a lu, infos ---------- */
+.di-emojis { display: flex; justify-content: space-between; gap: 0.25rem; }
+.di-emojis button { flex: 1; min-height: var(--size-button); border: 0; border-radius: var(--radius-inner); background: var(--c-sunken); font-size: 1.5rem; cursor: pointer; }
+.di-emojis button[aria-pressed="true"] { box-shadow: inset 0 0 0 2px var(--c-text); }
+.di-emojis .di-emojis__plus { display: grid; place-items: center; color: var(--c-text); }
+.di-emojis--tous { display: grid; grid-template-columns: repeat(auto-fill, minmax(3rem, 1fr)); }
+.di-qui-reagit { display: flex; flex-wrap: wrap; gap: var(--space-2); margin: 0; }
+.di-qui-reagit > span { display: inline-flex; align-items: center; gap: 0.375rem; padding: 0.25rem 0.75rem; border-radius: var(--radius-pill); corner-shape: round; background: var(--c-sunken); font: var(--t-petit); }
+.di-etat-msg { display: flex; align-items: center; gap: var(--space-2); margin: 0; font: var(--t-corps-fort); }
+.di-etat-msg .di-coches .picto { width: 1.375rem; height: 1.375rem; }
+.di-case { flex: none; display: grid; place-items: center; width: 2.75rem; height: 2.75rem; border-radius: var(--r-dedans, var(--radius-inner)); background: var(--c-sunken); color: var(--c-text); }
+.di-bloc { display: grid; gap: var(--space-2); }
+.di-bloc > h3 { margin: 0; font: var(--t-carte); }
+.di-galerie { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.25rem; }
+.di-galerie .di-photo { margin: 0; border-radius: var(--radius-inner); }
+.di-galerie .di-photo img { aspect-ratio: 1; }
+
+/* supprimer, signaler : le picto et le nom en rouge, dans les trois applis */
+.ligne[data-danger], .ligne[data-danger] .ligne__titre, .ligne[data-danger] .ligne__picto { color: var(--c-error); }

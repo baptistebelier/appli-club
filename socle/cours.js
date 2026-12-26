@@ -89,17 +89,46 @@
       .join('')}</div>`;
   }
 
+  /* ---------- la vitrine : une carte par façon de jouer, tous les prix visibles, chacun mène à la réservation (Figma 201:2, A) ---------- */
+  function vitrine(l, attr) {
+    return `<div class="co-cartes co-vitrine">${familles(l)
+      .map(fam => {
+        const memes = k => new Set(fam.l.map(f => f[k])).size === 1,
+          noms = fam.l.map(f =>
+            [memes('joueurs') ? '' : 'À ' + f.joueurs, memes('duree') && !memes('joueurs') ? '' : duree(f.duree)]
+              .filter(Boolean)
+              .join(', ')
+          ),
+          // deux formules de même durée et de même nombre : leur nom les distingue
+          clair = new Set(noms).size === noms.length;
+        const detail = [
+          fam.detail,
+          memes('duree') && !memes('joueurs') && duree(fam.l[0].duree),
+          fam.l.every(chacun) && 'prix par joueur'
+        ]
+          .filter(Boolean)
+          .join(', ');
+        return `<section class="co-carte" aria-label="${esc(fam.nom)}"><div class="co-carte--pliee"><span class="co-vignette co-vignette--large">${terrain(Math.max(...fam.l.map(f => +f.joueurs || 1)))}</span><span class="co-textes"><span class="co-nom">${esc(fam.nom)}</span><span class="co-detail">${esc(detail)}</span></span></div><div class="co-tarifs">${fam.l
+          .map(
+            (f, i) =>
+              `<button class="co-tarif" type="button" ${attr('f', f.id)}><span>${esc(clair ? noms[i] : f.nom)}</span><b>${esc(euros(f.prix))}</b></button>`
+          )
+          .join('')}</div></section>`;
+      })
+      .join('')}</div>`;
+  }
+
   /* ---------- la carte à poinçonner ---------- */
   function ronds(total, faits, neufs = 0) {
     const n = Math.min(total, 20);
     return `<span class="co-ronds" aria-hidden="true">${Array.from({ length: n }, (_, i) => `<span class="co-rond"${i < faits ? ' data-fait' : i < faits + neufs ? ' data-neuf' : ''} style="--i:${Math.max(0, i - faits)}">${i < faits + neufs ? P('cocher') : i + 1}</span>`).join('')}${total > n ? `<span class="co-rond co-rond--plus">+${total - n}</span>` : ''}</span>`;
   }
-  function packs(l, toutes, choisi, attr) {
-    return `<div class="co-cartes" role="radiogroup" aria-label="Packs">${l
+  function packs(l, toutes, choisi, attr, simple) {
+    return `<div class="co-cartes"${simple ? '' : ' role="radiogroup" aria-label="Packs"'}>${l
       .map(p => {
         const f = toutes.find(x => x.id === p.formule),
           gain = f ? Math.round(f.prix * p.seances - p.prix) : 0;
-        return `<button class="co-carte co-pack" type="button" role="radio" aria-checked="${p.id === choisi}" ${attr('p', p.id)}><span class="co-tete"><span class="co-textes"><span class="co-nom">${esc(p.nom)}</span><span class="co-detail">${esc([f && f.joueurs > 1 ? 'À ' + f.joueurs : '', duree(p.duree), p.stage ? 'sur une semaine' : p.validite ? `valable ${p.validite} mois` : ''].filter(Boolean).join(', '))}</span></span><span class="co-prix">${esc(euros(p.prix))}</span></span>${ronds(p.seances, 0)}<span class="co-pied"><span>${esc(euros(p.prix / p.seances))} la séance</span>${gain >= 1 ? `<span class="co-gain">${esc(euros(gain))} de moins</span>` : ''}</span></button>`;
+        return `<button class="co-carte co-pack" type="button"${simple ? '' : ` role="radio" aria-checked="${p.id === choisi}"`} ${attr('p', p.id)}><span class="co-tete"><span class="co-textes"><span class="co-nom">${esc(p.nom)}</span><span class="co-detail">${esc([f && f.joueurs > 1 ? 'À ' + f.joueurs : '', duree(p.duree), p.stage ? 'sur une semaine' : p.validite ? `valable ${p.validite} mois` : ''].filter(Boolean).join(', '))}</span></span><span class="co-prix">${esc(euros(p.prix))}</span></span>${ronds(p.seances, 0)}<span class="co-pied"><span>${esc(euros(p.prix / p.seances))} la séance</span>${gain >= 1 ? `<span class="co-gain">${esc(euros(gain))} de moins</span>` : ''}</span></button>`;
       })
       .join('')}</div>`;
   }
@@ -157,5 +186,19 @@
       : `<div class="co-onglets" role="tablist" aria-label="Sorte de formule">${l.map(([k, p, nom]) => `<button class="co-onglet" type="button" role="tab" aria-selected="${k === actif}" ${attr(k)}>${P(p)}<span>${nom}</span></button>`).join('')}</div>`;
   }
 
-  window.Cours = { terrain, familles, formules, ronds, packs, abos, mois, onglets, euros, duree, prix, parPeriode };
+  window.Cours = {
+    terrain,
+    familles,
+    formules,
+    vitrine,
+    ronds,
+    packs,
+    abos,
+    mois,
+    onglets,
+    euros,
+    duree,
+    prix,
+    parPeriode
+  };
 })();

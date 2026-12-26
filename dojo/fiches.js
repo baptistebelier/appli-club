@@ -88,7 +88,8 @@
           echanges.length ? (echanges[0].txt || 'Exercice envoyé').slice(0, 60) : 'Pas encore de message'
         ) +
         versDossier(k, 'saison', 'trophee', 'Saison', 'Présence, heures et bilans') +
-        versDossier(k, 'fiche', 'joueur', 'Fiche', 'Coordonnées, objectifs et note privée')
+        versDossier(k, 'fiche', 'joueur', 'Fiche', 'Coordonnées, objectifs et note privée') +
+        DJ.boutonInviter(k)
     );
   }
   const actions = (k, seancePlus) =>
@@ -331,7 +332,7 @@
           'discussion',
           'message',
           'Discussion',
-          der ? der.txt.slice(0, 60) : chan ? 'Pas encore de message' : 'À créer'
+          der ? (DJ.net(der.x || der.txt) || 'Photo').slice(0, 60) : chan ? 'Pas encore de message' : 'À créer'
         )
     );
   }

@@ -117,19 +117,11 @@ button.ligne { width: 100%; text-align: left; }
 .bv-reponse > .ligne__textes { flex: 1 1 8rem; }
 .bv-reponse > .bouton { margin-left: auto; }
 .bv-reponse-club { padding: var(--space-2) var(--space-4); border-radius: var(--radius-inner); background: var(--c-sunken); font: var(--t-petit); }
-.bv-photo-grande { display: block; width: 100%; max-height: 70dvh; object-fit: contain; border-radius: var(--radius-control); }
 
 /* ---------- commentaires, discussions ---------- */
 .bv-conversation { min-width: 0; }
 .bv-conversation__tete { display: flex; align-items: center; gap: var(--space-2); }
 .bv-conversation__tete > .ligne__textes { flex: 1; }
-.carte .bv-saisie { background: var(--c-sunken); }
-.bv-emojis { display: flex; justify-content: space-between; gap: 0.25rem; }
-.bv-emojis button { flex: 1; min-height: var(--size-button); border: 0; border-radius: var(--radius-inner); background: var(--c-sunken); font-size: 1.5rem; cursor: pointer; }
-.bv-emojis button[aria-pressed="true"] { box-shadow: inset 0 0 0 2px var(--c-info); }
-.bv-galerie { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.25rem; }
-.bv-galerie button { padding: 0; border: 0; background: var(--c-sunken); border-radius: var(--radius-inner); overflow: hidden; cursor: zoom-in; }
-.bv-galerie img { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; }
 
 /* ---------- agenda ---------- */
 .bv-semaine-nav { display: flex; align-items: center; gap: var(--space-2); }
@@ -224,7 +216,7 @@ button.ligne { width: 100%; text-align: left; }
 .ligne > .tri-date, .ligne > .bv-case { border-radius: var(--r-dedans); }
 /* marge de 10 px à gauche, 8 à 10 en bas : l’arrondi du milieu */
 .repertoire__bloc > .ligne > .tri-date { border-radius: calc(var(--radius-card) - 0.5625rem); }
-.carte .bv-composer { border-radius: var(--r-dedans); }
+.carte .di-composer { border-radius: var(--r-dedans); }
 
 /* ---------- le bleu reste la couleur de l’appli : la mascotte ne prend pas l’accent ---------- */
 .ko::before { background: var(--c-info); }

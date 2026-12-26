@@ -24,6 +24,11 @@
       ['b', 'groupe', 'Les groupes en haut', 'Tes groupes à portée de pouce'],
       ['c', 'agenda', 'Dans l’ordre de tes cours', 'D’abord ceux que tu vois bientôt']
     ],
+    conversation: [
+      ['a', 'message', 'En bulles', 'L’heure et les coches dans la bulle'],
+      ['b', 'agenda', 'Avec le prochain cours', 'Il reste en haut de la discussion'],
+      ['c', 'coeur', 'Mes messages en couleur', 'Pour les retrouver d’un regard']
+    ],
     eleve: [
       ['a', 'cours', 'La formule en grand', 'Où en est le pack, puis les séances'],
       ['b', 'etoile', 'Le suivi d’abord', 'Son objectif et ce qu’on travaille'],

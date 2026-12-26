@@ -1,8 +1,6 @@
 /* Nouvelle /Buvette — buvette/enseignant.css : la fiche d'un enseignant (Figma 157:1526). */
 .bv-tuiles--prof > .bv-tuile { min-height: 0; }
 .bv-tuiles--prof { grid-template-columns: repeat(auto-fit, minmax(5rem, 1fr)); }
-.bv-tuiles--tarifs > .bv-tuile { min-height: 0; }
-.bv-tuiles--tarifs > .bv-tuile[data-fonce] > .bv-tuile__valeur { color: var(--c-structure-accent); }
 .bv-jours-libres { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 0.25rem; }
 .bv-jours-libres > button { display: grid; justify-items: center; gap: 0.125rem; min-width: 0; min-height: var(--size-tap); padding: 0.5rem 0; border: 0; border-radius: max(var(--radius-card) - var(--space-4), var(--radius-card) / 2); background: var(--c-sunken); color: var(--c-text); font: var(--t-petit); font-size: 0.75rem; cursor: pointer; }
 .bv-jours-libres b { font: var(--t-score); line-height: 1.2; }

@@ -238,7 +238,7 @@
           ],
           'cours'
         )}
-        ${DJ.champ('theme', 'Nom ou thème', '', { max: 60, aide: 'Par exemple : la sortie de vitre.' })}
+        ${DJ.champ('theme', 'Nom ou thème', '', { max: 60, aide: 'Par exemple : la descente de vitre.' })}
         ${DJ.segments(
           'sport',
           'Sport',

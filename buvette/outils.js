@@ -118,29 +118,10 @@
 /* ---------- textes du club ---------- */
 (function () {
   const BV = window.BV;
-  /* les textes déjà enregistrés portent parfois des signes codés (&amp;, <em>) : on n'en garde que le texte */
-  const SIGNES = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' };
-  BV.net = s =>
-    String(s == null ? '' : s)
-      .replace(/(\d) h(?: (\d\d)\b)?/g, (m, a, b) => a + '\u00a0h' + (b ? '\u00a0' + b : ''))
-      .replace(/ ([!?:;»])/g, '\u00a0$1')
-      .replace(/<br\s*\/?>/gi, '\n')
-      .replace(/<\/?[a-z][^>]*>/gi, '')
-      .replace(/&(#x?[\da-f]+|\w+);/gi, (m, n) => {
-        if (n[0] !== '#') return SIGNES[n.toLowerCase()] || m;
-        const c = /^#x/i.test(n) ? parseInt(n.slice(2), 16) : +n.slice(1);
-        return c > 31 && c < 0x10ffff ? String.fromCodePoint(c) : '';
-      });
+  BV.net = window.Textes.net;
   /* net, puis sûr dans la page */
   BV.t = s => BV.esc(BV.net(s));
-  /* les paragraphes d'un texte long, liens cliquables */
-  BV.texte = s =>
-    BV.t(s)
-      .replace(
-        /https?:\/\/[^\s<]+/g,
-        u => `<a href="${u}" target="_blank" rel="noopener">${u.replace(/^https?:\/\/(www\.)?/, '')}</a>`
-      )
-      .replace(/\n/g, '<br>');
+  BV.texte = window.Textes.texte;
   /* ce qui part dans une publication : l'appli actuelle l'affiche telle quelle, on protège donc dès l'envoi */
   BV.sur = s => String(s || '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
   /* une adresse web, et rien d'autre */

@@ -36,6 +36,9 @@
     }
   };
   const COUPS = { Padel: Object.keys(PICTOS.Padel), Tennis: Object.keys(PICTOS.Tennis) };
+  /* le nom affiché, quand il diffère de la clé : les notes déjà données restent rattachées */
+  const NOMS = { 'Sortie de vitre': 'Descente de vitre' },
+    nomCoup = c => NOMS[c] || c;
 
   /* ---------- la toile : un axe par coup, 10 au bord ; un coup pas encore noté reste au centre ---------- */
   const point = (i, n, r) => {
@@ -56,7 +59,7 @@
       n = l.length,
       dit = l
         .filter(c => +notes[c])
-        .map(c => `${c} ${notes[c]}`)
+        .map(c => `${nomCoup(c)} ${notes[c]}`)
         .join(', ');
     return `<div class="dj-toile" role="img" aria-label="${esc(`Technique, notes sur 10 : ${dit || 'aucune note'}.`)}"><svg viewBox="0 0 100 100" aria-hidden="true">${[
       2, 4, 6, 8, 10
@@ -74,7 +77,7 @@
       )}<polygon class="dj-toile__forme" points="${forme(sp, notes)}"/><g class="dj-toile__points">${points(sp, notes)}</g></svg>${l
       .map((c, i) => {
         const [x, y] = point(i, n, 44);
-        return `<span class="dj-toile__coup"${+notes[c] ? '' : ' data-vide'} style="left:${x}%;top:${y}%" title="${esc(c)}">${P(PICTOS[sp][c])}</span>`;
+        return `<span class="dj-toile__coup"${+notes[c] ? '' : ' data-vide'} style="left:${x}%;top:${y}%" title="${esc(nomCoup(c))}">${P(PICTOS[sp][c])}</span>`;
       })
       .join('')}</div>`;
   }
@@ -131,7 +134,7 @@
       <p class="t-carte">${e.lvl ? esc(nomNiveau(sp, e.lvl)) : 'Pas encore évalué'}</p>
       ${niv && (niv.att || []).length ? `<p class="t-petit t-second">À travailler : ${esc(niv.att.join(' · '))}</p>` : ''}
       ${tete('Technique', 'noterTechnique', k, 'Noter', 'crayon')}
-      ${coups.length ? `<div class="dj-technique">${toile(sp, notes)}<div class="dj-technique__notes">${COUPS[sp].map(c => `<div class="dj-tech"><span class="dj-tech__nom">${P(PICTOS[sp][c])}${esc(c)}</span><b>${notes[c] ? `${notes[c]}/10` : '–'}</b><span class="dj-jauge" aria-hidden="true"><i style="width:${Math.min(10, notes[c] || 0) * 10}%"></i></span></div>`).join('')}</div></div>` : '<p class="t-petit t-second">Note chaque coup de 1 à 10 pour suivre les progrès.</p>'}
+      ${coups.length ? `<div class="dj-technique">${toile(sp, notes)}<div class="dj-technique__notes">${COUPS[sp].map(c => `<div class="dj-tech"><span class="dj-tech__nom">${P(PICTOS[sp][c])}${esc(nomCoup(c))}</span><b>${notes[c] ? `${notes[c]}/10` : '–'}</b><span class="dj-jauge" aria-hidden="true"><i style="width:${Math.min(10, notes[c] || 0) * 10}%"></i></span></div>`).join('')}</div></div>` : '<p class="t-petit t-second">Note chaque coup de 1 à 10 pour suivre les progrès.</p>'}
       ${tete('Objectifs', 'nouvelObjectif', k, 'Ajouter')}
       ${
         objectifs.length
@@ -180,7 +183,7 @@
       ]
         .map(
           (c, i) =>
-            `<label class="dj-curseur"><span class="dj-tech__nom">${P(PICTOS[sp][c])}${esc(c)}</span><output>${notes[c] || '–'}</output><input type="range" min="0" max="10" step="1" name="t${i}" value="${notes[c] || 0}" aria-label="${esc(c)}, note sur 10"></label>`
+            `<label class="dj-curseur"><span class="dj-tech__nom">${P(PICTOS[sp][c])}${esc(nomCoup(c))}</span><output>${notes[c] || '–'}</output><input type="range" min="0" max="10" step="1" name="t${i}" value="${notes[c] || 0}" aria-label="${esc(nomCoup(c))}, note sur 10"></label>`
         )
         .join('')}<p class="t-petit t-second">0 : pas encore noté.</p>${fermer('Enregistrer')}</form>`
     );

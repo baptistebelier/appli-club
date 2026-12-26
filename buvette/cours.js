@@ -253,7 +253,7 @@
             fini,
             () => fini({})
           );
-        else tarifs[k] = { formules: BV.FORMULES_DEMO };
+        else tarifs[k] = { formules: BV.offresDemo() };
       }
       const o = tarifs[k].formules || tarifs[k];
       return BV.vue('enseignant', {
@@ -261,7 +261,7 @@
         m: M.fiche(k),
         // seulement ce qu'il a choisi de publier depuis /Dojo
         pro: window.FicheProf.publiee(M.fiche(k).pro) ? M.fiche(k).pro : {},
-        tarifs: Array.isArray(o) ? o : (o.formules || []).concat(o.packs || [], o.abos || []),
+        offres: BV.offresPubliques(Array.isArray(o) ? { formules: o } : o),
         attente: !!tarifs[k].attente,
         groupes: M.groupes().filter(g => !g.once && g.coach === k && (M.membres(g).some(M.estMien) || M.equipe())),
         ecrire: M.mes().find(x => M.suivi(x).some(s => s.by === k))

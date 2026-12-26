@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="fr" data-app="vestiaire">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>/Vestiaire</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="/Vestiaire">
+<meta name="theme-color" content="#fcf5f0">
+<link rel="manifest" href="vestiaire.webmanifest">
+<link rel="apple-touch-icon" href="vestiaire-icon-180.png">
+<link rel="icon" type="image/png" href="img/vestiaire-favicon.png">
+<!-- /Vestiaire (26/12/2026) : des habitudes à cocher, un casier pour chacune. Servie à /vestiaire/ sur tous les domaines.
+     Elle ne charge que le socle commun et son propre code (casiers/). Les données : /api/vestiaire (lib/vestiaire.js).
+     Seul le compte est commun avec les autres applis. -->
+<link rel="preload" href="fonts/Anton-400-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="fonts/fonts.css">
+<link rel="stylesheet" href="socle/jetons.css">
+<link rel="stylesheet" href="socle/lancement.css">
+<link rel="stylesheet" href="socle/base.css">
+<link rel="stylesheet" href="socle/composants.css">
+<link rel="stylesheet" href="casiers/themes.css">
+<link rel="stylesheet" href="casiers/vestiaire.css">
+<script src="socle/lancement.js"></script>
+<script>
+try { const t = localStorage.getItem('vestiaire-theme'); if (t) document.documentElement.dataset.theme = t; } catch (e) {}
+</script>
+</head>
+<body>
+<div class="lancement" id="lancement" aria-hidden="true"><svg viewBox="0 0 40 40"><path fill-rule="evenodd" d="M13 4H27A5 5 0 0 1 32 9V31A5 5 0 0 1 27 36H13A5 5 0 0 1 8 31V9A5 5 0 0 1 13 4ZM14 10V12.5H26V10ZM14 15.500V18H26V15.500ZM23 22V28.500H26V22Z"/></svg><span class="lancement__nom">/Vestiaire</span></div>
+<div class="ve" id="ve">
+  <div class="ve-zone">
+    <header class="entete ve-entete" id="ve-entete"></header>
+    <main class="ve-page" id="ve-page" tabindex="-1"></main>
+  </div>
+  <div class="ve-pied" id="ve-pied"></div>
+  <nav class="barre-bas barre-bas--pictos ve-bas" id="ve-bas" aria-label="Menu principal"></nav>
+</div>
+<dialog class="panneau" id="ve-panneau" aria-labelledby="ve-panneau-titre"></dialog>
+<dialog class="ve-moment" id="ve-moment"></dialog>
+<script src="socle/pictos.js"></script>
+<script src="socle/logos.js"></script>
+<script src="socle/textes.js"></script>
+<script src="socle/socle.js"></script>
+<script src="socle/barre-glissee.js"></script>
+<script src="socle/appareil.js"></script>
+<script src="casiers/regles.js"></script>
+<script src="casiers/outils.js"></script>
+<script src="casiers/demo.js"></script>
+<script src="casiers/donnees.js"></script>
+<script src="casiers/coque.js"></script>
+<script src="casiers/jour.js"></script>
+<script src="casiers/calendrier.js"></script>
+<script src="casiers/casiers.js"></script>
+<script src="casiers/bilan.js"></script>
+<script src="casiers/amis.js"></script>
+<script src="casiers/moi.js"></script>
+<script src="casiers/moments.js"></script>
+<script src="casiers/demarrage.js"></script>
+</body>
+</html>

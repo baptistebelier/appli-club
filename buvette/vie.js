@@ -40,7 +40,7 @@
           'Elle a peut-être été retirée.',
           `<a class="bouton bouton--surface" href="#/vie">Vie du club</a>`
         );
-      return `<article class="bv-lecture bv-article">${BV.image(a.img) ? `<img class="bv-photo-grande" src="${esc(BV.image(a.img))}" alt="">` : ''}<span class="t-petit t-second">${esc([a.cat, a.date].filter(Boolean).map(BV.net).join(' · '))}</span><h2 class="bv-grand-titre">${t(a.title)}</h2>${a.lead ? `<p class="t-corps-fort">${t(a.lead)}</p>` : ''}${[]
+      return `<article class="bv-lecture bv-article">${BV.image(a.img) ? `<img class="di-photo-grande" src="${esc(BV.image(a.img))}" alt="">` : ''}<span class="t-petit t-second">${esc([a.cat, a.date].filter(Boolean).map(BV.net).join(' · '))}</span><h2 class="bv-grand-titre">${t(a.title)}</h2>${a.lead ? `<p class="t-corps-fort">${t(a.lead)}</p>` : ''}${[]
         .concat(a.body || [])
         .map(p => `<p class="t-corps">${BV.texte(p)}</p>`)
         .join(

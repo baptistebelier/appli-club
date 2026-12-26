@@ -13,6 +13,7 @@
   const [genre, un, deux, trois] = PROPRE ? morceaux : [];
   if (genre === 'r' && un === 'annuler') q.set('annuler', '');
   else if (genre === 'i' && un === 'annuler') q.set('desinscrire', '');
+  else if (genre === 'r' && !deux && /^(presence|compte|avis|stop)$/.test(un || '')) q.set('lien', un);
   else if (genre === 'r') {
     q.set('c', un || '');
     q.set('k', deux || '');
@@ -123,14 +124,104 @@
     sem: '', // le lundi de la semaine affichée
     objectifs: new Set()
   };
-  const mode = q.has('annuler') ? 'annuler' : q.has('desinscrire') ? 'desinscrire' : q.get('p') ? 'collectif' : 'resa';
+  const mode = q.has('annuler')
+    ? 'annuler'
+    : q.has('desinscrire')
+      ? 'desinscrire'
+      : q.has('lien')
+        ? 'lien'
+        : q.get('p')
+          ? 'collectif'
+          : 'resa';
 
   /* ---------- briques ---------- */
-  const entete = (titre, sous, retour) =>
-    ($('#rs-entete').innerHTML =
+  const entete = (titre, sous, retour, compte) => {
+    $('#rs-parcours').hidden = true; // les écrans du parcours le remontrent
+    $('#rs-entete').innerHTML =
       `${retour ? `<button class="bouton-picto" type="button" data-aller="${esc(retour)}" aria-label="Retour">${P('gauche')}</button>` : ''}<div class="entete__titres"><h1 class="entete__titre">${esc(
         titre
-      )}</h1>${sous ? `<span class="entete__sous">${esc(sous)}</span>` : ''}</div>`);
+      )}</h1>${sous ? `<span class="entete__sous">${esc(sous)}</span>` : ''}</div>${compte ? boutonCompte() : ''}`;
+  };
+  /* en haut à droite : se connecter, ou ses formules si c'est déjà fait */
+  const boutonCompte = () => {
+    const m = E.moi,
+      nom = m && m.verifie ? prenomDe(m.nom || (m.fiches[0] || {}).nom) || 'Mes formules' : 'Se connecter';
+    return `<button class="rs-compte" type="button" data-a="mesFormules" aria-label="${m && m.verifie ? 'Mes formules' : 'Se connecter'}">${P('joueur')}<span>${esc(nom)}</span></button>`;
+  };
+  /* deux colonnes sur iPad et ordinateur ; au téléphone, « haut » passe au-dessus et « bas » en dessous du contenu */
+  const grille = (corps, haut, bas, balise = 'div') =>
+    `<${balise} class="rs-grille"><div class="rs-corps">${corps}</div><div class="rs-cote">${haut ? `<div class="rs-haut">${haut}</div>` : ''}${bas || ''}</div></${balise.split(' ')[0]}>`;
+  /* ---------- le parcours : une balle va d'étape en étape ; sous chacune, ce qui est déjà choisi ----------
+     Les étapes passées se touchent pour y revenir. Il reste dans la page d'un écran à l'autre : la balle voyage. */
+  let trajet = { cle: '', i: 0 },
+    vol = 0;
+  function parcours(cle, l, i) {
+    const n = $('#rs-parcours'),
+      neuf = trajet.cle !== cle || !n.firstChild,
+      avant = neuf ? i : trajet.i;
+    trajet = { cle, i, sens: i - avant };
+    n.hidden = false;
+    n.style.setProperty('--n', l.length);
+    if (neuf) n.innerHTML = '<span class="rs-trait"><i></i></span><ol></ol><span class="rs-balle"><i></i></span>';
+    n.querySelector('ol').innerHTML = l
+      .map(([picto, nom, choix, vers], j) => {
+        const fait = j < i,
+          dedans = `<span class="rs-stop__rond">${P(fait ? 'cocher' : picto)}</span><span class="rs-stop__nom">${esc(nom)}</span><span class="rs-stop__choix">${esc(fait || j === i ? choix || '' : '')}</span>`;
+        return `<li class="rs-stop"${fait ? ' data-fait' : ''}${j === i ? ' aria-current="step"' : ''}>${fait && vers ? `<button type="button" data-aller="${vers}" aria-label="Revenir : ${esc(nom)}${choix ? ', ' + esc(choix) : ''}">${dedans}</button>` : `<span>${dedans}</span>`}</li>`;
+      })
+      .join('');
+    const poser = () => n.style.setProperty('--i', i);
+    if (neuf) return void poser();
+    n.getBoundingClientRect(); // la balle part d'où elle était
+    poser();
+    if (avant === i) return;
+    const b = n.querySelector('.rs-balle');
+    b.classList.remove('rs-balle--vole');
+    b.getBoundingClientRect();
+    b.classList.add('rs-balle--vole');
+    clearTimeout(vol);
+    vol = setTimeout(() => b.classList.remove('rs-balle--vole'), 800);
+  }
+  const dateDite = () => {
+    const l = triees();
+    return l.length ? (l.length > 1 ? `${l.length} dates` : `${jourPetit(l[0].d)}, ${hTxt(l[0].t)}`) : '';
+  };
+  const jourPetit = d => `${JOURS[dt(d).getDay()].slice(0, 3)}. ${dt(d).getDate()}`;
+  /* réserver : formule, dates, coordonnées, billet ; poser les dates d'un achat : trois étapes */
+  const parcoursResa = (i, x) => {
+    const pack = x && x.type !== 'f';
+    parcours(
+      'resa',
+      [
+        ['joueur', 'Formule', x && x.nom, i < 3 && 'formule'],
+        ['agenda', pack ? 'Dates' : 'Date', dateDite(), i < 3 && 'dates'],
+        ['message', 'Toi', '', ''],
+        ['balle', 'Réservé', '', '']
+      ],
+      i
+    );
+  };
+  const parcoursDroit = i =>
+    parcours(
+      'droit',
+      [
+        ['joueur', 'Formule', E.droit ? E.droit.nom : '', i < 2 && 'mesFormules'],
+        ['agenda', 'Dates', dateDite(), ''],
+        ['balle', 'C’est posé', '', '']
+      ],
+      i
+    );
+  const parcoursConnexion = i =>
+    parcours(
+      'connexion',
+      [
+        ['message', 'E-mail', i ? E.adresse : '', 'connexion'],
+        ['cadenas', 'Code', '', ''],
+        ['balle', 'C’est bon', '', '']
+      ],
+      i
+    );
+  const LARGE = matchMedia('(min-width: 768px)');
   const champ = (nom, libelle, o = {}) =>
     `<label class="champ" data-nom="${nom}"><span class="champ__boite"><span class="champ__contenu">${
       o.long
@@ -146,10 +237,32 @@
     `<div class="rs-vide">${P(picto)}<p class="rs-titre">${esc(titre)}</p><p class="rs-texte">${esc(texte)}</p>${plus || ''}</div>`;
   const fait = (titre, texte) =>
     `<div class="rs-fait"><span class="rs-fait__rond">${P('cocher')}</span><h2 class="rs-titre">${esc(titre)}</h2><p class="rs-texte">${esc(texte)}</p></div>`;
+  /* le même écran redessiné (un horaire touché) garde sa place et le bouton touché ; un nouvel écran part du haut */
+  let dernierEcran = '';
+  const CLES = ['jour', 'heure', 'formule', 'a', 'retirer', 'nvdate', 'nvtier'];
   const page = html => {
-    const p = $('#rs-page');
+    const p = $('#rs-page'),
+      ecran = ($('.entete__titre') || {}).textContent || '',
+      garde = !!ecran && ecran === dernierEcran,
+      actif = garde && p.contains(document.activeElement) ? document.activeElement.dataset : null,
+      cle = actif && CLES.find(k => actif[k]);
+    dernierEcran = ecran;
+    if (!garde) {
+      p.dataset.sens = trajet.sens < 0 ? 'recule' : 'avance';
+      p.classList.remove('rs-page--entre');
+      p.getBoundingClientRect();
+      p.classList.add('rs-page--entre');
+    }
     p.innerHTML = html;
     S.init(p);
+    if (garde) {
+      const vise =
+        cle &&
+        [...p.querySelectorAll(`[data-${cle}]`)].find(
+          x => x.dataset[cle] === actif[cle] && (x.dataset.d || '') === (actif.d || '')
+        );
+      return void (vise || p).focus({ preventScroll: true });
+    }
     p.focus({ preventScroll: true });
     scrollTo(0, 0);
   };
@@ -258,12 +371,14 @@
       if (!E.c) {
         E.demo = true;
         E.o = demo();
+        E.avis = window.AvisEleves.demo(E.o.coach);
       } else {
+        const avis = relireAvis();
         E.o = await appel(
           `creneaux?c=${encodeURIComponent(E.c)}&k=${encodeURIComponent(E.k)}&de=${iso(new Date())}&n=${PAS}`
         );
         E.fin = plus(iso(new Date()), PAS);
-        E.moi = await appel(`moi?c=${encodeURIComponent(E.c)}&k=${encodeURIComponent(E.k)}`).catch(() => null);
+        await Promise.all([relireMoi(), avis]);
         reprendreChoix();
       }
     } catch (e) {
@@ -367,36 +482,40 @@
     formule() {
       const o = E.o,
         l = offres();
-      entete('Réserver un cours', 'Étape 1 sur 3 · ta formule');
+      entete('Réserver un cours', `Avec ${prenomDe(o.coach)}`, '', true);
       if (!l.length)
         return page(
           vide('cours', 'Aucune formule en ligne', `${prenomDe(o.coach)} n’a pas encore mis de formule en ligne.`)
         );
       if (!E.choix) E.choix = l[0];
+      parcoursResa(0, E.choix);
       const x = E.choix,
         attr = (type, id) => `data-formule="${type}:${esc(id)}"`,
         fam = x.type + (x.type === 'f' ? Math.min(3, +x.joueurs || 1) : ''),
         neuve = fam !== ouverte;
       ouverte = fam;
       page(
-        `${E.demo ? bandeauDemo() : ''}<div class="rs-carte rs-coach">${photo()}<span class="ligne__textes"><span class="ligne__titre">${esc(o.coach)}</span><span class="ligne__detail">${esc(o.club)}</span></span></div>
-        ${C.onglets(
-          ['f', 'p', 'a'].filter(t => l.some(y => y.type === t)),
-          x.type,
-          t => `data-formule="${t}:${esc(l.find(y => y.type === t).id)}"`
-        )}${
-          x.type === 'f'
-            ? C.formules(o.formules, x.id, attr, neuve)
-            : x.type === 'p'
-              ? C.packs(o.packs, o.formules, x.id, attr)
-              : C.abos(o.abos, x.id, attr)
-        }${bouton('J’ai déjà une formule', 'cadenas', { classe: 'bouton--discret rs-large', a: 'mesFormules' })}${action(
-          bouton(
-            `${x.type === 'f' ? 'Choisir ma date' : x.type === 'p' ? 'Poser mes dates' : 'Choisir mon jour'}, ${x.prix}`,
-            '',
-            { classe: 'bouton--principal', a: 'versDates' }
-          )
-        )}`
+        grille(
+          `${C.onglets(
+            ['f', 'p', 'a'].filter(t => l.some(y => y.type === t)),
+            x.type,
+            t => `data-formule="${t}:${esc(l.find(y => y.type === t).id)}"`
+          )}${
+            x.type === 'f'
+              ? C.formules(o.formules, x.id, attr, neuve)
+              : x.type === 'p'
+                ? C.packs(o.packs, o.formules, x.id, attr)
+                : C.abos(o.abos, x.id, attr)
+          }${lesAvis()}`,
+          `${E.demo ? bandeauDemo() : ''}${carteCoach()}${carteClient()}`,
+          `<div class="rs-grand">${resume(x)}</div>${action(
+            bouton(
+              `${x.type === 'f' ? 'Choisir ma date' : x.type === 'p' ? 'Poser mes dates' : 'Choisir mon jour'}, ${x.prix}`,
+              '',
+              { classe: 'bouton--principal', a: 'versDates' }
+            )
+          )}`
+        )
       );
     },
     dates() {
@@ -411,9 +530,12 @@
       if (!E.sem) E.sem = lundi(E.jour || iso(new Date()));
       entete(
         multi ? 'Mes dates' : 'Ma date',
-        E.droit ? E.droit.nom : 'Étape 2 sur 3',
-        E.droit ? 'mesFormules' : 'formule'
+        E.droit ? E.droit.nom : `Avec ${prenomDe(o.coach)}`,
+        E.droit ? 'mesFormules' : 'formule',
+        !E.droit
       );
+      if (E.droit) parcoursDroit(1);
+      else parcoursResa(1, x);
       if (!ouverts.length)
         return page(
           `${E.droit ? '' : resume(x, '', 'formule')}${vide(
@@ -429,7 +551,6 @@
         }),
         haut = Math.max(1, ...sept.map(s => s.n)),
         hs = E.jour ? libresLe(E.jour, x) : [],
-        choisi = t => E.pris.some(p => p.d === E.jour && p.t === t),
         glisse = E.semaineDessinee !== E.sem;
       E.semaineDessinee = E.sem;
       const moments = [
@@ -443,69 +564,63 @@
         dernierPris = triees()[n - 1];
       const frappes = n > (E.frappes || 0);
       E.frappes = n;
+      const large = LARGE.matches;
       page(
-        `${
+        grille(
+          `<div class="rs-carte rs-semaine"><div class="rs-semaine__tete">${fleche(-7)}<h2 class="rs-semaine__titre" aria-live="polite">${esc(intervalle(E.sem))}</h2>${fleche(7)}</div>
+        ${large ? semaineLarge(sept, x) : semaineTel(sept, haut, glisse)}</div>
+        ${
+          large
+            ? sept.some(s => s.n)
+              ? ''
+              : '<p class="rs-texte">Rien de libre cette semaine. Regarde la suivante.</p>'
+            : E.jour
+              ? `<h2 class="rs-section">${esc(jourLong(E.jour))}</h2>${moments
+                  .map(([nom, ok]) => {
+                    const l = hs.filter(ok);
+                    return l.length
+                      ? `<div class="rs-moment"><h3 class="rs-moment__nom">${nom}</h3><div class="rs-heures">${l.map(t => heure(E.jour, t)).join('')}</div></div>`
+                      : '';
+                  })
+                  .join('')}`
+              : `<p class="rs-texte">Rien de libre cette semaine. Regarde la suivante.</p>`
+        }`,
           multi
             ? `<div class="rs-resume rs-resume--pack"><span class="rs-resume__titre">${esc(x.nom)}</span><span class="rs-resume__detail" aria-live="polite">${total ? `${faits + n} sur ${total}` : `${n} ${n > 1 ? 'dates choisies' : 'date choisie'}`}</span>${total ? C.ronds(total, faits, n) : ''}${E.droit ? '' : '<button class="rs-resume__lien" type="button" data-aller="formule">Changer de formule</button>'}</div>`
-            : resume(x, '', 'formule')
-        }
-        <div class="rs-carte rs-semaine"><div class="rs-semaine__tete"><button class="bouton-picto bouton-picto--plat" type="button" data-a="semaine" data-v="-7" aria-label="Semaine d’avant"${E.sem <= lundi(iso(new Date())) ? ' disabled' : ''}>${P('gauche')}</button><h2 class="rs-semaine__titre" aria-live="polite">${esc(intervalle(E.sem))}</h2><button class="bouton-picto bouton-picto--plat" type="button" data-a="semaine" data-v="7" aria-label="Semaine d’après"${plus(E.sem, 7) <= dernier() || encore() ? '' : ' disabled'}>${P('droite')}</button></div>
-        <div class="rs-jours" role="tablist" aria-label="Jour"${glisse ? ' data-neuve' : ''}>${sept
-          .map(
-            ({ d, n: k }, i) =>
-              `<button class="rs-jour" type="button" role="tab" data-jour="${d}" aria-selected="${d === E.jour}"${k ? '' : ' disabled'} aria-label="${esc(jourLong(d))}, ${
-                k ? `${k} ${k > 1 ? 'horaires libres' : 'horaire libre'}` : 'complet'
-              }"><span class="rs-jour__jauge"><i style="--h:${k ? Math.max(0.18, k / haut).toFixed(2) : 0};--i:${i}"></i></span><span class="rs-jour__nom">${JOURS[dt(d).getDay()].slice(0, 3)}</span><span class="rs-jour__num">${dt(d).getDate()}</span>${E.pris.some(p => p.d === d) ? '<span class="rs-jour__pris"></span>' : ''}</button>`
-          )
-          .join('')}</div><p class="rs-texte rs-petit">Plus la barre est haute, plus il reste d’horaires.</p></div>
-        ${
-          E.jour
-            ? `<h2 class="rs-section">${esc(jourLong(E.jour))}</h2>${moments
-                .map(([nom, ok]) => {
-                  const l = hs.filter(ok);
-                  return l.length
-                    ? `<div class="rs-moment"><h3 class="rs-moment__nom">${nom}</h3><div class="rs-heures">${l
-                        .map(
-                          t =>
-                            `<button class="rs-heure" type="button" data-heure="${t}" aria-pressed="${choisi(t)}">${hTxt(t)}</button>`
-                        )
-                        .join('')}</div></div>`
-                    : '';
-                })
-                .join('')}`
-            : `<p class="rs-texte">Rien de libre cette semaine. Regarde la suivante.</p>`
-        }${
-          multi && n && n < max && !(E.droit ? E.droit.t === 'stage' : x.stage)
-            ? `<button class="ligne rs-repeter" type="button" data-a="repeter">${P('agenda')}<span class="ligne__textes"><span class="ligne__titre">Répéter chaque ${JOURS[dt(dernierPris.d).getDay()]}</span><span class="ligne__detail">${max - n > 1 ? `Pose les ${max - n} dates restantes d’un coup, à ${hTxt(dernierPris.t)}` : `Pose la dernière date, à ${hTxt(dernierPris.t)}`}</span></span></button>`
-            : ''
-        }${
-          multi && n
-            ? `<h2 class="rs-section">Tes dates</h2><div class="liste">${triees()
-                .map(
-                  p =>
-                    `<button class="ligne" type="button" data-retirer="${p.d}|${p.t}" aria-label="Retirer ${esc(jourLong(p.d))} à ${hTxt(p.t)}"><span class="avatar rs-avatar">${dt(p.d).getDate()}</span><span class="ligne__textes"><span class="ligne__titre">${esc(
-                      jourLong(p.d)
-                    )}</span><span class="ligne__detail">${hTxt(p.t)}</span></span>${P('fermer', 'ligne__chevron')}</button>`
-                )
-                .join(
-                  ''
-                )}</div>${max > n ? '<p class="rs-texte rs-petit">Tu poseras les autres plus tard si tu préfères.</p>' : ''}`
-            : `<p class="rs-texte rs-petit">Annulation gratuite jusqu’à 24 h avant le cours.</p>`
-        }${action(
-          bouton(
-            !n
-              ? multi
-                ? 'Choisis tes dates'
-                : 'Choisis un horaire'
-              : multi
-                ? E.droit
-                  ? `Réserver ${n} ${n > 1 ? 'séances' : 'séance'}`
-                  : `Continuer avec ${n} ${n > 1 ? 'dates' : 'date'}`
-                : `Choisir ${JOURS[dt(premier.d).getDay()]} à ${hTxt(premier.t)}`,
-            '',
-            { classe: 'bouton--principal', a: n ? (E.droit ? 'poser' : 'versInfos') : '' }
-          )
-        )}`
+            : resume(x, '', 'formule'),
+          `${
+            multi && n && n < max && !(E.droit ? E.droit.t === 'stage' : x.stage)
+              ? `<button class="ligne rs-repeter" type="button" data-a="repeter">${P('agenda')}<span class="ligne__textes"><span class="ligne__titre">Répéter chaque ${JOURS[dt(dernierPris.d).getDay()]}</span><span class="ligne__detail">${max - n > 1 ? `Pose les ${max - n} dates restantes d’un coup, à ${hTxt(dernierPris.t)}` : `Pose la dernière date, à ${hTxt(dernierPris.t)}`}</span></span></button>`
+              : ''
+          }${
+            multi && n
+              ? `<h2 class="rs-section">Tes dates</h2><div class="liste">${triees()
+                  .map(
+                    p =>
+                      `<button class="ligne" type="button" data-retirer="${p.d}|${p.t}" aria-label="Retirer ${esc(jourLong(p.d))} à ${hTxt(p.t)}"><span class="avatar rs-avatar">${dt(p.d).getDate()}</span><span class="ligne__textes"><span class="ligne__titre">${esc(
+                        jourLong(p.d)
+                      )}</span><span class="ligne__detail">${hTxt(p.t)}</span></span>${P('fermer', 'ligne__chevron')}</button>`
+                  )
+                  .join(
+                    ''
+                  )}</div>${max > n ? '<p class="rs-texte rs-petit">Tu poseras les autres plus tard si tu préfères.</p>' : ''}`
+              : `<p class="rs-texte rs-petit">Annulation gratuite jusqu’à 24 h avant le cours.</p>`
+          }${action(
+            bouton(
+              !n
+                ? multi
+                  ? 'Choisis tes dates'
+                  : 'Choisis un horaire'
+                : multi
+                  ? E.droit
+                    ? `Réserver ${n} ${n > 1 ? 'séances' : 'séance'}`
+                    : `Continuer avec ${n} ${n > 1 ? 'dates' : 'date'}`
+                  : `Choisir ${JOURS[dt(premier.d).getDay()]} à ${hTxt(premier.t)}`,
+              '',
+              { classe: 'bouton--principal', a: n ? (E.droit ? 'poser' : 'versInfos') : '' }
+            )
+          )}`
+        )
       );
       const b = $('.rs-action .bouton');
       if (b && !n) b.disabled = true;
@@ -525,53 +640,63 @@
           t.length === 1
             ? `${jourLong(t[0].d)} à ${hTxt(t[0].t)}`
             : `${t.length} séances, dès le ${jourLong(t[0].d).toLowerCase()}`;
-      entete('Mes coordonnées', 'Étape 3 sur 3', 'dates');
+      entete('Mes coordonnées', `Avec ${prenomDe(o.coach)}`, 'dates', true);
+      parcoursResa(2, x);
       const tete = resume(x, esc(quand), 'dates');
       if (E.moi && E.moi.membre && o.buvette && !E.formulaire)
         return page(
-          `${tete}<div class="rs-carte rs-membre"><p class="rs-titre rs-gauche">Salut ${esc(prenomDe(E.moi.nom) || 'toi')}</p><p class="rs-texte">Tu es membre de ${esc(o.club)} : pas de formulaire à remplir. Ton choix te suit dans /Buvette, il reste à confirmer.</p></div>${bouton('Réserver ici sans /Buvette', '', { classe: 'bouton--discret rs-large', a: 'formulaire' })}${action(
-            `<a class="bouton bouton--principal" href="${esc(versBuvette())}"><span class="bouton__nom">Continuer dans /Buvette</span></a>`
-          )}`
+          grille(
+            `<div class="rs-carte rs-membre"><p class="rs-titre rs-gauche">Salut ${esc(prenomDe(E.moi.nom) || 'toi')}</p><p class="rs-texte">Tu es membre de ${esc(o.club)} : pas de formulaire à remplir. Ton choix te suit dans /Buvette, il reste à confirmer.</p></div>${bouton('Réserver ici sans /Buvette', '', { classe: 'bouton--discret rs-large', a: 'formulaire' })}`,
+            tete,
+            action(
+              `<a class="bouton bouton--principal" href="${esc(versBuvette())}"><span class="bouton__nom">Continuer dans /Buvette</span></a>`
+            )
+          )
         );
       page(
-        `<form class="rs-champs" id="f" novalidate>${tete}${
-          !E.demo && !(E.moi && E.moi.connecte)
-            ? `<a class="ligne rs-repeter" href="/acces.html?app=buvette&retour=${encodeURIComponent(location.pathname + location.search)}" data-garder>${P('joueur')}<span class="ligne__textes"><span class="ligne__titre">Membre du club ?</span><span class="ligne__detail">Connecte-toi, tout se remplit seul.</span></span>${P('droite', 'ligne__chevron')}</a>`
-            : ''
-        }${
-          f.length > 1
-            ? `<label class="champ"><span class="champ__boite"><span class="champ__contenu"><select class="champ__saisie" name="fiche">${f
-                .map(y => `<option value="${esc(y.id)}">${esc(y.nom)}</option>`)
-                .join('')}</select><span class="champ__nom">Pour qui</span></span></span></label>`
-            : ''
-        }<div class="rs-deux">${champ('prenom', 'Prénom', { auto: 'given-name', valeur: pre })}${champ('nom', 'Nom', { auto: 'family-name', valeur: reste.join(' ') })}</div>${champ(
-          'email',
-          'E-mail',
-          {
-            type: 'email',
-            auto: 'email',
-            mode: 'email',
-            valeur: (E.moi && E.moi.verifie && E.moi.email) || '',
-            aide: 'Le lien pour annuler arrive à cette adresse.'
-          }
-        )}${champ('tel', 'Téléphone', { type: 'tel', auto: 'tel', mode: 'tel', valeur: f0.tel || '' })}<fieldset class="rs-objectif"><legend class="rs-section">Ton objectif</legend><div class="rs-puces">${[
-          'Débuter',
-          'Volée',
-          'Service',
-          'Tactique',
-          'Préparer un tournoi',
-          'Reprendre'
-        ]
-          .map(
-            b =>
-              `<button class="rs-puce" type="button" data-objectif="${b}" aria-pressed="${E.objectifs.has(b)}">${b}</button>`
-          )
-          .join('')}</div></fieldset>${champ('objectif', `Un mot pour ${prenomDe(o.coach)} (facultatif)`, {
-          long: true,
-          aide: 'Ton niveau, une blessure à signaler…'
-        })}<input type="text" name="site" tabindex="-1" autocomplete="off" class="rs-cache" aria-hidden="true"><label class="case"><input type="checkbox" name="accord">J’accepte que ${esc(
-          prenomDe(o.coach)
-        )} garde ces informations pour mes cours, et l’annulation jusqu’à 24 h avant.</label>${action(bouton('Réserver', '', { classe: 'bouton--principal', type: 'submit' }))}<p class="rs-texte rs-petit rs-centre">Tu règles avec ${esc(prenomDe(o.coach))}, rien n’est débité ici.</p></form>`
+        grille(
+          `${
+            !E.demo && !(E.moi && E.moi.connecte)
+              ? `<a class="ligne rs-repeter" href="/acces.html?app=buvette&retour=${encodeURIComponent(location.pathname + location.search)}" data-garder>${P('joueur')}<span class="ligne__textes"><span class="ligne__titre">Membre du club ?</span><span class="ligne__detail">Connecte-toi, tout se remplit seul.</span></span>${P('droite', 'ligne__chevron')}</a>`
+              : ''
+          }${
+            f.length > 1
+              ? `<label class="champ"><span class="champ__boite"><span class="champ__contenu"><select class="champ__saisie" name="fiche">${f
+                  .map(y => `<option value="${esc(y.id)}">${esc(y.nom)}</option>`)
+                  .join('')}</select><span class="champ__nom">Pour qui</span></span></span></label>`
+              : ''
+          }<div class="rs-deux">${champ('prenom', 'Prénom', { auto: 'given-name', valeur: pre })}${champ('nom', 'Nom', { auto: 'family-name', valeur: reste.join(' ') })}</div>${champ(
+            'email',
+            'E-mail',
+            {
+              type: 'email',
+              auto: 'email',
+              mode: 'email',
+              valeur: (E.moi && E.moi.verifie && E.moi.email) || '',
+              aide: 'Le lien pour annuler arrive à cette adresse.'
+            }
+          )}${champ('tel', 'Téléphone', { type: 'tel', auto: 'tel', mode: 'tel', valeur: f0.tel || '' })}<fieldset class="rs-objectif"><legend class="rs-section">Ton objectif</legend><div class="rs-puces">${[
+            'Débuter',
+            'Volée',
+            'Service',
+            'Tactique',
+            'Préparer un tournoi',
+            'Reprendre'
+          ]
+            .map(
+              b =>
+                `<button class="rs-puce" type="button" data-objectif="${b}" aria-pressed="${E.objectifs.has(b)}">${b}</button>`
+            )
+            .join('')}</div></fieldset>${champ('objectif', `Un mot pour ${prenomDe(o.coach)} (facultatif)`, {
+            long: true,
+            aide: 'Ton niveau, une blessure à signaler…'
+          })}<input type="text" name="site" tabindex="-1" autocomplete="off" class="rs-cache" aria-hidden="true"><label class="case"><input type="checkbox" name="accord">J’accepte que ${esc(
+            prenomDe(o.coach)
+          )} garde ces informations pour mes cours, et l’annulation jusqu’à 24 h avant.</label>`,
+          tete,
+          `${action(bouton('Réserver', '', { classe: 'bouton--principal', type: 'submit' }))}<p class="rs-texte rs-petit rs-centre">Tu règles avec ${esc(prenomDe(o.coach))}, rien n’est débité ici.</p>`,
+          'form id="f" novalidate'
+        )
       );
       $('#f').addEventListener('submit', reserver);
     },
@@ -584,24 +709,87 @@
         court = d =>
           `${JOURS[dt(d).getDay()]} ${dt(d).getDate()} ${['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'][dt(d).getMonth()]}`;
       entete('C’est réservé', 'À bientôt sur le terrain');
+      parcoursResa(3, x);
       page(
-        `<article class="rs-billet"><div class="rs-billet__haut"><div class="rs-billet__ligne"><span>${esc(x.nom)}</span><span class="rs-billet__tampon">Réservé</span></div><p class="rs-billet__date">${esc(plusieurs ? `${r.cours.length} séances` : court(premier.d))}</p>${
-          plusieurs
-            ? `<ul class="rs-billet__dates">${r.cours.map(c => `<li><span>${esc(maj(court(c.d)))}</span><span>${hTxt(c.t)}</span></li>`).join('')}</ul>`
-            : `<p class="rs-billet__heure">${hTxt(premier.t)} <small>${esc(durTxt(x.duree || 60))}</small></p>`
-        }</div><div class="rs-billet__bas">${photo()}<span class="ligne__textes"><span class="ligne__titre">${esc(o.coach)}</span><span class="rs-billet__detail">${esc(o.club)}</span></span><span class="rs-billet__prix">${esc(x.prix || '')}</span></div></article>
-        <p class="rs-texte rs-petit rs-centre">${
-          E.demo
-            ? 'Démonstration : rien n’a été envoyé.'
-            : `Confirmation envoyée à ${esc(r.mail)}, avec le lien pour annuler${plusieurs ? ' chaque séance' : ''}.`
-        }</p>
+        grille(
+          `<article class="rs-billet"><div class="rs-billet__haut"><div class="rs-billet__ligne"><span>${esc(x.nom)}</span><span class="rs-billet__tampon">Réservé</span></div><p class="rs-billet__date">${esc(plusieurs ? `${r.cours.length} séances` : court(premier.d))}</p>${
+            plusieurs
+              ? `<ul class="rs-billet__dates">${r.cours.map(c => `<li><span>${esc(maj(court(c.d)))}</span><span>${hTxt(c.t)}</span></li>`).join('')}</ul>`
+              : `<p class="rs-billet__heure">${hTxt(premier.t)} <small>${esc(durTxt(x.duree || 60))}</small></p>`
+          }</div><div class="rs-billet__bas">${photo()}<span class="ligne__textes"><span class="ligne__titre">${esc(o.coach)}</span><span class="rs-billet__detail">${esc(o.club)}</span></span><span class="rs-billet__prix">${esc(x.prix || '')}</span></div></article>`,
+          '',
+          `<img class="rs-billet__ko" src="${$('#rs-ko').href}" alt="" width="160" height="160"><p class="rs-texte rs-petit rs-centre">${
+            E.demo
+              ? 'Démonstration : rien n’a été envoyé.'
+              : `Confirmation envoyée à ${esc(r.mail)}, avec le lien pour annuler${plusieurs ? ' chaque séance' : ''}.`
+          }</p>
         <div class="rs-deux">${bouton('Agenda', 'agenda', { classe: 'bouton--surface', a: 'agenda' })}${bouton('Partager', 'partager', { classe: 'bouton--surface', a: 'partager' })}</div>${
           o.buvette && !(E.moi && E.moi.membre)
             ? `<div class="rs-carte"><p class="rs-carte__titre">Ton club est dans /Buvette</p><p class="rs-carte__sous">Tes cours, l’agenda et les joueurs du club au même endroit.</p><a class="bouton bouton--surface" href="${esc(o.buvette)}#/rejoindre"><span class="bouton__nom">Rejoindre ${esc(o.club)}</span></a></div>`
             : ''
         }${bouton('Réserver une autre date', 'plus', { classe: 'bouton--discret rs-large', a: 'autre' })}`
+        )
       );
     }
+  };
+  /* ---------- la semaine : une ligne de jours au téléphone, tous les horaires d'un coup sur grand écran ---------- */
+  const fleche = n =>
+    `<button class="bouton-picto bouton-picto--plat" type="button" data-a="semaine" data-v="${n}" aria-label="Semaine d’${n < 0 ? 'avant' : 'après'}"${
+      (n < 0 ? E.sem > lundi(iso(new Date())) : plus(E.sem, 7) <= dernier() || encore()) ? '' : ' disabled'
+    }>${P(n < 0 ? 'gauche' : 'droite')}</button>`;
+  const heure = (d, t) =>
+    `<button class="rs-heure" type="button" data-heure="${t}" data-d="${d}" aria-pressed="${E.pris.some(p => p.d === d && p.t === t)}"${LARGE.matches ? ` aria-label="${esc(jourLong(d))} à ${hTxt(t)}"` : ''}>${hTxt(t)}</button>`;
+  const semaineTel = (sept, haut, glisse) =>
+    `<div class="rs-jours" role="tablist" aria-label="Jour"${glisse ? ' data-neuve' : ''}>${sept
+      .map(
+        ({ d, n: k }, i) =>
+          `<button class="rs-jour" type="button" role="tab" data-jour="${d}" aria-selected="${d === E.jour}"${k ? '' : ' disabled'} aria-label="${esc(jourLong(d))}, ${
+            k ? `${k} ${k > 1 ? 'horaires libres' : 'horaire libre'}` : 'complet'
+          }"><span class="rs-jour__jauge"><i style="--h:${k ? Math.max(0.18, k / haut).toFixed(2) : 0};--i:${i}"></i></span><span class="rs-jour__nom">${JOURS[dt(d).getDay()].slice(0, 3)}</span><span class="rs-jour__num">${dt(d).getDate()}</span>${E.pris.some(p => p.d === d) ? '<span class="rs-jour__pris"></span>' : ''}</button>`
+      )
+      .join('')}</div><p class="rs-texte rs-petit">Plus la barre est haute, plus il reste d’horaires.</p>`;
+  const semaineLarge = (sept, x) =>
+    `<div class="rs-plan">${sept
+      .map(
+        ({ d }) =>
+          `<section class="rs-plan__jour" aria-label="${esc(jourLong(d))}"><h3 class="rs-plan__tete"${d === iso(new Date()) ? ' data-auj' : ''}><span>${JOURS[dt(d).getDay()].slice(0, 3)}</span><b>${dt(d).getDate()}</b></h3>${
+            libresLe(d, x)
+              .map(t => heure(d, t))
+              .join('') || '<span class="rs-plan__rien">Complet</span>'
+          }</section>`
+      )
+      .join('')}</div>`;
+  const carteCoach = () =>
+    `<div class="rs-carte rs-coach">${photo()}<span class="ligne__textes"><span class="ligne__titre">${esc(E.o.coach)}</span><span class="ligne__detail">${esc(E.o.club)}</span></span></div>`;
+  /* déjà client : se connecter ; connecté : ce qu'il reste à poser, en un toucher */
+  const mesDroits = () =>
+    ((E.moi && E.moi.verifie && E.moi.fiches) || []).flatMap(f => (f.droits || []).map(d => ({ f, d })));
+  const carteClient = () => {
+    const m = E.moi;
+    if (!m || !m.verifie)
+      return `<button class="ligne rs-repeter" type="button" data-a="mesFormules">${P('joueur')}<span class="ligne__textes"><span class="ligne__titre">Déjà client ?</span><span class="ligne__detail">Connecte-toi avec ton e-mail et pose tes prochaines dates.</span></span>${P('droite', 'ligne__chevron')}</button>`;
+    const l = mesDroits(),
+      a = l.find(x => x.d.reste > 0);
+    if (!l.length) return '';
+    return a
+      ? `<button class="ligne rs-repeter" type="button" data-a="poser1" data-v="${esc(a.f.id + '|' + a.d.k)}">${P('agenda')}<span class="ligne__textes"><span class="ligne__titre">${esc(a.d.nom)}</span><span class="ligne__detail">${a.d.reste} ${a.d.reste > 1 ? 'séances' : 'séance'} à placer. Pose tes dates.</span></span>${P('droite', 'ligne__chevron')}</button>`
+      : `<button class="ligne rs-repeter" type="button" data-a="mesFormules">${P('agenda')}<span class="ligne__textes"><span class="ligne__titre">Mes formules</span><span class="ligne__detail">Tes séances à venir.</span></span>${P('droite', 'ligne__chevron')}</button>`;
+  };
+  /* les avis : un à la fois, juste avant de choisir (Figma 216:378, B) */
+  const avisPublics = async nb => {
+    const r = await fetch(
+      `/api/public/avis?ou=resa&c=${encodeURIComponent(E.c)}&k=${encodeURIComponent(E.k)}&nb=${nb}`
+    );
+    if (!r.ok) throw new Error();
+    return r.json();
+  };
+  const relireAvis = async () => {
+    if (!E.demo) E.avis = await avisPublics(8).catch(() => null);
+  };
+  const lesAvis = () => {
+    const d = E.avis,
+      mien = E.moi && E.moi.verifie && E.moi.avis;
+    return `<section class="rs-avis">${d && d.n ? `<h2 class="rs-section">Ce que disent ses élèves</h2>${window.AvisEleves.citation(d, { lire: 'data-a="lireAvis"' })}` : ''}${bouton(mien && mien.note ? 'Changer mon avis' : 'Donner mon avis', 'etoile', { classe: 'bouton--discret rs-large', a: 'donnerAvis' })}</section>`;
   };
   const bandeauDemo = () =>
     `<div class="bandeau">${P('info')}<span class="bandeau__textes"><span class="bandeau__titre">Démonstration</span><span class="bandeau__detail">La vraie page s’ouvre avec le lien de l’enseignant. Rien n’est envoyé.</span></span></div>`;
@@ -685,6 +873,7 @@
   function aller(e) {
     etape = e;
     if (e === 'mesFormules') return mesFormules();
+    if (e === 'connexion') return connexion();
     dessiner();
   }
   function dessiner() {
@@ -773,119 +962,246 @@
     setTimeout(() => URL.revokeObjectURL(a.href), 2000);
   }
 
-  /* ---------- Mes formules (élève connecté, adresse prouvée) ---------- */
+  /* ---------- se connecter avec son e-mail : une adresse, un code à six chiffres, et c'est tout ----------
+     Le serveur répond la même chose que l'adresse soit connue ou non ; la preuve ne vaut que pour ces pages. */
+  const ADRESSE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
+  const relireMoi = async () => {
+    if (E.demo) return;
+    E.moi = await appel(`moi?c=${encodeURIComponent(E.c)}&k=${encodeURIComponent(E.k)}`).catch(() => E.moi);
+  };
+  const demanderCode = email => (E.demo ? null : appel('code', { c: E.c, k: E.k, email }));
+  /* revenir où il en était : ses coordonnées s'il avait déjà choisi une date, sinon l'écran des formules */
+  const avantConnexion = () => (E.pris.length && !E.droit ? 'infos' : 'formule');
+  function connexion() {
+    etape = 'mesFormules';
+    entete('Se connecter', E.versAvis ? 'Pour donner ton avis' : 'Retrouve tes formules', avantConnexion());
+    parcoursConnexion(0);
+    page(
+      grille(
+        `<p class="rs-texte">Écris l’adresse que ${esc(prenomDe(E.o.coach))} connaît. On t’envoie un code : pas de mot de passe à retenir.</p>${champ(
+          'email',
+          'E-mail',
+          { type: 'email', auto: 'email', mode: 'email', valeur: E.adresse || (E.moi && E.moi.email) || '' }
+        )}`,
+        carteCoach(),
+        action(bouton('Recevoir mon code', '', { classe: 'bouton--principal', type: 'submit' })),
+        'form id="f" novalidate'
+      )
+    );
+    $('#f').addEventListener('submit', async ev => {
+      ev.preventDefault();
+      const f = ev.target,
+        email = f.email.value.trim();
+      if (!ADRESSE.test(email)) return erreurChamp(f, 'email', 'Cette adresse ne semble pas complète.');
+      try {
+        await S.occupe(f.querySelector('[type=submit]'), async () => demanderCode(email));
+      } catch (e) {
+        return S.message({ etat: 'erreur', titre: e.message });
+      }
+      E.adresse = email;
+      ecranCode();
+    });
+  }
+  function ecranCode() {
+    entete('Ton code', 'Dans ta boîte e-mail', 'connexion');
+    parcoursConnexion(1);
+    page(
+      grille(
+        `<p class="rs-texte">${
+          E.demo
+            ? 'Démonstration : écris six chiffres au hasard.'
+            : `Si ${esc(E.adresse)} est connue de ${esc(prenomDe(E.o.coach))}, un code à six chiffres vient d’arriver. Il est valable dix minutes.`
+        }</p><div class="rs-code">${champ('code', 'Code à six chiffres', { auto: 'one-time-code', mode: 'numeric' })}</div><div class="rs-puces">${bouton('Renvoyer le code', '', { classe: 'bouton--discret', a: 'renvoyer' })}${bouton('Changer d’adresse', '', { classe: 'bouton--discret', a: 'autreAdresse' })}</div>`,
+        '',
+        action(bouton('Me connecter', '', { classe: 'bouton--principal', type: 'submit' })),
+        'form id="f" novalidate'
+      )
+    );
+    const f = $('#f');
+    f.code.maxLength = 9; // « 123 456 » collé depuis l'e-mail
+    f.code.focus();
+    f.addEventListener('submit', async ev => {
+      ev.preventDefault();
+      const code = f.code.value.replace(/\D/g, '');
+      if (code.length !== 6) return erreurChamp(f, 'code', 'Le code a six chiffres.');
+      try {
+        await S.occupe(f.querySelector('[type=submit]'), async () => {
+          if (E.demo) E.moi = moiDemo(E.adresse);
+          else {
+            await appel('connexion', { email: E.adresse, code });
+            await relireMoi();
+          }
+        });
+      } catch (e) {
+        return erreurChamp(f, 'code', e.message);
+      }
+      if (E.versAvis) {
+        E.versAvis = false;
+        aller('formule');
+        return donnerAvis($('[data-a="donnerAvis"]'));
+      }
+      if (avantConnexion() === 'infos') return aller('infos');
+      mesFormules();
+    });
+  }
+  async function renvoyer(a) {
+    try {
+      await S.occupe(a, async () => demanderCode(E.adresse));
+      S.message({ etat: 'reussi', titre: 'Demande envoyée', detail: 'Seul le dernier code reçu marche.' });
+    } catch (e) {
+      S.message({ etat: 'erreur', titre: e.message });
+    }
+  }
+  async function deconnexion(a) {
+    try {
+      if (!E.demo) await S.occupe(a, () => appel('deconnexion', {}));
+    } catch (e) {
+      return S.message({ etat: 'erreur', titre: e.message });
+    }
+    E.moi = null;
+    E.adresse = '';
+    await relireMoi();
+    E.droit = null;
+    aller('formule');
+  }
+
+  /* ---------- Mes formules (adresse prouvée) : ce qu'il reste à poser, puis les prochaines séances ---------- */
   function mesFormules() {
     etape = 'mesFormules';
     const o = E.o,
       m = E.moi;
-    entete(
-      'Mes formules',
-      m && m.verifie ? `${(m.fiches[0] || {}).nom || m.email} · ${m.email}` : `Avec ${prenomDe(o.coach)}`,
-      'formule'
-    );
-    if (E.demo)
-      return page(
-        vide(
-          'cadenas',
-          'Mes formules',
-          'Dans la vraie page, l’élève reçoit un lien par e-mail pour retrouver ses formules et poser ses dates.'
-        )
-      );
-    if (!m || !m.connecte)
-      return (
-        page(
-          `<form class="rs-champs" id="f" novalidate><p class="rs-texte">Donne l’adresse que ${esc(
-            prenomDe(o.coach)
-          )} connaît : on t’envoie un lien pour retrouver tes formules et poser tes dates.</p>${champ('email', 'E-mail', { type: 'email', auto: 'email', mode: 'email' })}${action(
-            bouton('Recevoir le lien', 'envoyer', { classe: 'bouton--principal', type: 'submit' })
-          )}</form>`
-        ) || lienParMail()
-      );
-    if (!m.verifie)
-      return page(
-        `${vide('cadenas', 'Confirme ton adresse', `Pour voir tes formules, confirme que ${m.email} est bien à toi : un lien part à cette adresse.`)}${action(
-          bouton('Recevoir le lien', 'envoyer', { classe: 'bouton--principal', a: 'confirmation' })
-        )}`
-      );
-    const droits = [];
-    (m.fiches || []).forEach(f => (f.droits || []).forEach(d => droits.push({ f, d })));
-    if (!droits.length)
-      return page(
-        `${vide('cours', 'Aucune formule en cours', `${prenomDe(o.coach)} n’a pas de pack ni d’abonnement en cours à ton nom.`)}${action(
-          bouton('Choisir une formule', 'droite', { classe: 'bouton--principal', a: 'formule' })
-        )}`
-      );
-    const aVenir = droits
-      .flatMap(x => (x.d.aVenir || []).map(s => ({ ...s, nom: x.d.nom })))
-      .sort((a, b) => a.d.localeCompare(b.d) || String(a.h).localeCompare(String(b.h)));
+    if (!m || !m.verifie) return connexion();
+    entete('Mes formules', `Avec ${prenomDe(o.coach)}`, 'formule');
+    if (E.posees || mesDroits().some(x => x.d.reste > 0)) parcoursDroit(E.posees ? 2 : 0);
+    E.posees = false;
+    const droits = mesDroits(),
+      seances = m.fiches.flatMap(f => (f.cours || []).map(c => ({ ...c, f }))).sort((a, b) => a.d.localeCompare(b.d)),
+      plusieurs = m.fiches.length > 1,
+      qui = `<div class="rs-carte rs-qui"><p class="rs-carte__titre">${esc((m.fiches[0] || {}).nom || m.nom || 'Connecté')}</p><p class="rs-carte__sous">${esc(m.email)}</p>${m.parCode ? '<button class="rs-lien" type="button" data-a="deconnexion">Se déconnecter</button>' : '<button class="rs-lien" type="button" data-a="autreAdresse">Utiliser une autre adresse</button>'}</div>`;
+    let principal = false;
     page(
-      `${droits
-        .map(({ f, d }) => {
-          const total = d.total || d.faites + (d.aVenir || []).length + d.reste;
-          const cases =
-            d.t === 'abo'
-              ? ''
-              : `<div class="rs-cases" aria-hidden="true">${Array.from({ length: Math.min(total, 30) }, (_, i) => `<span class="rs-case${i < d.faites ? ' rs-case--faite' : i < d.faites + (d.aVenir || []).length ? ' rs-case--prevue' : ''}">${i < d.faites ? P('cocher') : ''}</span>`).join('')}</div>`;
-          return `<article class="rs-carte rs-droit"><div class="rs-droit__tete"><p class="rs-carte__titre">${esc(d.nom)}</p><p class="rs-droit__reste">${d.reste} ${
-            d.reste > 1 ? 'à placer' : 'à placer'
-          }</p></div>${cases}<p class="rs-carte__sous">${
-            (m.fiches || []).length > 1 ? esc(f.nom) + ' · ' : ''
-          }${d.faites} faite${d.faites > 1 ? 's' : ''}${(d.aVenir || []).length ? ` · ${(d.aVenir || []).length} prévue${(d.aVenir || []).length > 1 ? 's' : ''}` : ''}${d.fin ? ` · jusqu’au ${esc(jourLong(d.fin).toLowerCase())}` : ''}</p>${
-            d.reste > 0
-              ? bouton('Poser mes dates', 'agenda', {
-                  classe: 'bouton--discret rs-large',
-                  a: 'poser1',
-                  v: f.id + '|' + d.k
+      grille(
+        `${
+          droits.length
+            ? droits
+                .map(({ f, d }) => {
+                  const prevues = (d.aVenir || []).length,
+                    total = d.total || d.faites + prevues + d.reste,
+                    classe = principal ? 'bouton--surface' : 'bouton--principal';
+                  if (d.reste > 0) principal = true;
+                  return `<article class="rs-droit"><div class="rs-droit__tete"><h2 class="rs-resume__titre">${esc(d.nom)}</h2><p class="rs-droit__reste">${d.reste > 0 ? `<b>${d.reste}</b> à placer` : 'Tout est placé'}</p></div>${
+                    d.t === 'abo' ? '' : C.ronds(total, d.faites + prevues)
+                  }<p class="rs-resume__detail">${[
+                    plusieurs ? esc(f.nom) : '',
+                    `${d.faites} faite${d.faites > 1 ? 's' : ''}`,
+                    prevues ? `${prevues} prévue${prevues > 1 ? 's' : ''}` : '',
+                    d.fin ? `jusqu’au ${esc(jourLong(d.fin).toLowerCase())}` : ''
+                  ]
+                    .filter(Boolean)
+                    .join(
+                      ' · '
+                    )}</p>${d.reste > 0 ? bouton('Poser mes dates', 'agenda', { classe: classe + ' rs-large', a: 'poser1', v: f.id + '|' + d.k }) : ''}</article>`;
                 })
-              : ''
-          }</article>`;
-        })
-        .join('')}${
-        aVenir.length
-          ? `<h2 class="rs-section">Mes prochaines séances</h2><div class="liste">${aVenir
-              .map(
-                s =>
-                  `<div class="ligne"><span class="avatar rs-avatar">${dt(s.d).getDate()}</span><span class="ligne__textes"><span class="ligne__titre">${esc(jourLong(s.d))}</span><span class="ligne__detail">${esc(s.h)} · ${esc(
-                    s.nom
-                  )}</span></span></div>`
+                .join('')
+            : vide(
+                'cours',
+                'Aucune formule en cours',
+                `${prenomDe(o.coach)} n’a pas de pack ni d’abonnement en cours à cette adresse.`
               )
-              .join(
-                ''
-              )}</div><p class="rs-texte rs-petit">Pour annuler une séance, ouvre le lien de son e-mail de confirmation, jusqu’à 24 h avant.</p>`
-          : ''
-      }`
+        }${
+          seances.length
+            ? `<h2 class="rs-section">Mes prochaines séances</h2><div class="liste">${seances
+                .map(
+                  s =>
+                    `<div class="ligne"><span class="avatar rs-avatar">${dt(s.d).getDate()}</span><span class="ligne__textes"><span class="ligne__titre">${esc(jourLong(s.d))}</span><span class="ligne__detail">${esc([s.h, s.nom, plusieurs ? s.f.nom : ''].filter(Boolean).join(' · '))}</span></span>${
+                      s.annuler
+                        ? `<button class="bouton-picto bouton-picto--plat" type="button" data-a="annulerSeance" data-v="${esc(s.id)}" aria-label="Annuler ${esc(jourLong(s.d).toLowerCase())}">${P('fermer')}</button>`
+                        : ''
+                    }</div>`
+                )
+                .join('')}</div><p class="rs-texte rs-petit">Annulation gratuite jusqu’à 24 h avant.</p>`
+            : ''
+        }`,
+        qui,
+        bouton('Prendre une nouvelle formule', 'plus', { classe: 'bouton--discret rs-large', a: 'formule' })
+      )
     );
   }
-  function lienParMail() {
-    const f = $('#f');
-    if (!f) return;
-    f.addEventListener('submit', async ev => {
-      ev.preventDefault();
-      const email = f.email.value.trim();
-      if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email))
-        return erreurChamp(f, 'email', 'Cette adresse ne semble pas complète.');
-      try {
-        await S.occupe(f.querySelector('[type=submit]'), () =>
-          appel('acces', { c: E.c, k: E.k, email, chemin: location.pathname })
-        );
-      } catch (e) {
-        return S.message({ etat: 'erreur', titre: e.message });
-      }
-      page(
-        fait(
-          'Regarde tes e-mails',
-          'Si cette adresse est connue de ton enseignant, un lien t’attend. Il est valable une heure.'
-        )
-      );
+  const seance = id => E.moi.fiches.flatMap(f => f.cours || []).find(c => c.id === id);
+  function demanderAnnulation(id) {
+    const s = seance(id),
+      d = $('#rs-panneau');
+    d.innerHTML = `<div class="panneau__poignee" aria-hidden="true"></div><div class="panneau__corps"><div class="panneau__tete"><div class="panneau__titres"><h2 class="panneau__titre" id="rs-panneau-titre">Annuler ce cours ?</h2></div><button class="bouton-picto" type="button" data-fermer aria-label="Fermer">${P('fermer')}</button></div><p class="rs-texte">${esc(jourLong(s.d))}, ${esc(s.h)}. ${esc(prenomDe(E.o.coach))} est prévenu et la séance revient dans ta formule.</p><div class="panneau__pied">${bouton('Annuler le cours', '', { classe: 'bouton--danger rs-large', a: 'annulerOui', v: id })}</div></div>`;
+    S.volet(d);
+    S.ouvrir(d);
+  }
+  async function annulerSeance(a) {
+    const s = seance(a.dataset.v);
+    try {
+      await S.occupe(a, async () => {
+        if (E.demo) return annulerDemo(s);
+        const u = new URLSearchParams(s.annuler.split('?')[1]);
+        await appel('annuler', { c: u.get('c'), id: u.get('id'), t: u.get('t') });
+        await relireMoi();
+      });
+    } catch (e) {
+      return S.message({ etat: 'erreur', titre: e.message });
+    }
+    S.fermer($('#rs-panneau'));
+    S.message({ etat: 'reussi', titre: 'Cours annulé' });
+    mesFormules();
+  }
+
+  /* la démonstration : un pack entamé, deux séances prévues ; tout reste dans la page */
+  function moiDemo(email) {
+    const auj = iso(new Date()),
+      cours = [2, 9].map((n, i) => ({ id: 'd' + i, d: plus(auj, n), h: '17 h', nom: 'Pack 10 séances', annuler: '#' }));
+    const aVenir = cours.map(c => ({ d: c.d, h: c.h }));
+    return {
+      connecte: true,
+      verifie: true,
+      parCode: true,
+      email,
+      nom: 'Camille Roux',
+      avis: { t: 'demo', note: 0 },
+      fiches: [
+        {
+          id: 'e1',
+          nom: 'Camille Roux',
+          tel: '',
+          cours,
+          droits: [
+            { k: 'h:1', t: 'pack', nom: 'Pack 10 séances', formule: 'f1', total: 10, faites: 4, reste: 4, aVenir }
+          ]
+        }
+      ]
+    };
+  }
+  function poserDemo() {
+    const f = E.moi.fiches[0],
+      d = f.droits[0];
+    E.pris.forEach((p, i) => {
+      f.cours.push({ id: 'n' + Date.now() + i, d: p.d, h: hTxt(p.t), nom: d.nom, annuler: '#' });
+      d.aVenir.push({ d: p.d, h: hTxt(p.t) });
+      d.reste--;
     });
+  }
+  function annulerDemo(s) {
+    const f = E.moi.fiches[0],
+      d = f.droits[0];
+    f.cours = f.cours.filter(c => c !== s);
+    d.aVenir = d.aVenir.filter(c => c.d !== s.d || c.h !== s.h);
+    d.reste++;
   }
   async function poser() {
     const m = E.moi,
+      n = E.pris.length,
       fiche = m.fiches.find(f => f.id === E.droitFiche);
     const btn = $('.rs-action .bouton');
     const [pre, ...reste] = String(fiche.nom || '').split(' ');
     try {
       await S.occupe(btn, async () => {
+        if (E.demo) return poserDemo();
         await appel('reserver-plusieurs', {
           c: E.c,
           k: E.k,
@@ -905,12 +1221,13 @@
     }
     S.message({
       etat: 'reussi',
-      titre: `${E.pris.length} ${E.pris.length > 1 ? 'séances réservées' : 'séance réservée'}`,
-      detail: 'Un e-mail de confirmation part pour chacune.'
+      titre: `${n} ${n > 1 ? 'séances réservées' : 'séance réservée'}`,
+      detail: E.demo ? 'Démonstration : rien n’est envoyé.' : 'Un e-mail de confirmation part pour chacune.'
     });
     E.pris = [];
     E.droit = null;
-    E.moi = await appel(`moi?c=${encodeURIComponent(E.c)}&k=${encodeURIComponent(E.k)}`).catch(() => E.moi);
+    E.posees = true;
+    await relireMoi();
     mesFormules();
   }
 
@@ -940,7 +1257,7 @@
         vide(
           'attention',
           'Lien expiré ou déjà utilisé',
-          'Ouvre « J’ai déjà une formule » et demande un nouveau lien.'
+          'Ouvre la page et touche « Se connecter » : un code t’arrive par e-mail.'
         ) +
           action(
             `<a class="bouton bouton--principal" href="${esc(location.pathname)}"><span class="bouton__nom">Aller à la page</span></a>`
@@ -979,6 +1296,165 @@
       `${vide('agenda', 'Annuler ce cours ?', 'Gratuit jusqu’à 24 h avant. Ton enseignant est prévenu et le créneau se libère.')}${action(
         bouton('Annuler le cours', 'interdit', { classe: 'bouton--danger', a: 'annulerCours' })
       )}`
+    );
+  }
+
+  /* ---------- liens des e-mails (lib/mails-dojo.js) : je serai là, créer mon compte, donner un avis, ne plus recevoir ----------
+     Ouvrir la page ne change rien ; seul le bouton agit. */
+  const jeton = () => q.get('t') || '';
+  async function lienMail() {
+    const quoi = q.get('lien');
+    entete('Un instant', '');
+    charge();
+    let d;
+    try {
+      d = await appel(`${quoi}?t=${encodeURIComponent(jeton())}`);
+    } catch (e) {
+      entete('Lien', '');
+      return page(vide('attention', 'Lien indisponible', e.message));
+    }
+    E.lien = d;
+    ({ presence: ecranPresence, compte: ecranCompte, avis: ecranAvis, stop: ecranStop })[quoi](d);
+  }
+  function ecranPresence(d) {
+    const quand = `${jourLong(d.d)} à ${d.h}`,
+      non = q.get('r') === 'non';
+    entete(d.nom, `Avec ${d.coach}`);
+    if (d.annule) return page(vide('interdit', 'Cours annulé ou déplacé', 'Regarde le dernier e-mail reçu.'));
+    if (d.passe) return page(vide('agenda', 'Cours déjà passé', quand));
+    page(
+      `${vide('agenda', non ? 'Un empêchement ?' : 'Tu seras là ?', `${quand}. ${d.coach} voit ta réponse tout de suite.`)}${action(
+        non
+          ? bouton('Je ne serai pas là', 'fermer', { classe: 'bouton--principal', a: 'presence', v: 'non' }) +
+              bouton('En fait, je viens', 'cocher', { classe: 'bouton--discret', a: 'presence', v: 'oui' })
+          : bouton('Je serai là', 'cocher', { classe: 'bouton--principal', a: 'presence', v: 'oui' }) +
+              bouton('J’ai un empêchement', 'fermer', { classe: 'bouton--discret', a: 'presence', v: 'non' })
+      )}`
+    );
+  }
+  async function repondrePresence(a) {
+    const oui = a.dataset.v === 'oui',
+      d = E.lien;
+    try {
+      await S.occupe(a, () => appel('presence', { t: jeton(), oui }));
+      page(
+        fait(oui ? 'C’est noté' : 'Absence notée', oui ? `${jourLong(d.d)}, ${d.h}.` : `${d.coach} est au courant.`) +
+          (!oui && d.annuler
+            ? `<p class="rs-texte">Il reste plus de 24 h : tu peux aussi annuler le cours et libérer le créneau.</p>${action(
+                `<a class="bouton bouton--surface" href="${esc(d.annuler)}">${P('interdit')}<span class="bouton__nom">Annuler le cours</span></a>`
+              )}`
+            : '')
+      );
+    } catch (e) {
+      S.message({ etat: 'erreur', titre: e.message });
+    }
+  }
+  function ecranCompte(d) {
+    entete('Ton compte', d.coach ? `Avec ${d.coach}` : '');
+    if (d.existe)
+      return page(
+        vide('cocher', 'Ton compte existe déjà', `Connecte-toi avec ${d.mail}.`) +
+          action(
+            `<a class="bouton bouton--principal" href="${esc(d.page || '/connexion')}"><span class="bouton__nom">Continuer</span></a>`
+          )
+      );
+    page(
+      `<form class="rs-champs" id="f" novalidate><h2 class="rs-titre">Salut ${esc(d.prenom)}</h2><p class="rs-texte">${
+        d.aPoser ? `${d.aPoser} ${d.aPoser > 1 ? 'séances t’attendent' : 'séance t’attend'}. ` : ''
+      }Choisis ton mot de passe et c’est prêt.</p><p class="rs-texte">Adresse du compte : <strong>${esc(d.mail)}</strong></p>${champ('password', 'Mot de passe', { type: 'password', auto: 'new-password', aide: '8 caractères au moins.' })}${bouton('Créer mon compte', 'cocher', { classe: 'bouton--principal rs-large', type: 'submit' })}</form>`
+    );
+    $('#f').addEventListener('submit', async ev => {
+      ev.preventDefault();
+      const f = ev.target,
+        v = f.password.value;
+      if (v.length < 8) return erreurChamp(f, 'password', '8 caractères au moins.');
+      try {
+        const r = await S.occupe(f.querySelector('[type=submit]'), () => appel('compte', { t: jeton(), password: v }));
+        history.replaceState(null, '', location.pathname);
+        page(
+          fait('Compte créé', 'Ta connexion est déjà faite sur cet appareil.') +
+            (r.page
+              ? action(
+                  `<a class="bouton bouton--principal" href="${esc(r.page)}?formules">${P('agenda')}<span class="bouton__nom">Poser mes dates</span></a>`
+                )
+              : '')
+        );
+      } catch (e) {
+        S.message({ etat: 'erreur', titre: e.message });
+      }
+    });
+  }
+  /* donner son avis : le même formulaire (socle/avis-eleves.js) par l'e-mail ou depuis cette page */
+  const ko = nom => $('#rs-ko').href.replace('pret-a-jouer', nom);
+  const formulaireAvis = (boite, t, d, plus) =>
+    window.AvisEleves.donner(boite, {
+      info: d,
+      ko,
+      envoyer: b => (E.demo ? {} : appel('avis', { t, ...b })),
+      retirer: () => (E.demo ? {} : appel('avis', { t, retirer: true })),
+      ...plus
+    });
+  function ecranAvis(d) {
+    page('<div id="rs-avis"></div>');
+    formulaireAvis($('#rs-avis'), jeton(), d, {
+      note: Math.min(5, +q.get('n') || 0),
+      titre: (x, sous) => entete(x, sous)
+    });
+  }
+  const panneau = (titre, corps) => {
+    const d = $('#rs-panneau');
+    d.innerHTML = `<div class="panneau__poignee" aria-hidden="true"></div><div class="panneau__corps"><div class="panneau__tete"><div class="panneau__titres"><h2 class="panneau__titre" id="rs-panneau-titre">${esc(titre)}</h2></div><button class="bouton-picto" type="button" data-fermer aria-label="Fermer">${P('fermer')}</button></div>${corps}</div>`;
+    S.volet(d);
+    S.ouvrir(d);
+    return d;
+  };
+  /* pas d'avis sans adresse prouvée : la connexion d'abord, puis le formulaire s'ouvre tout seul */
+  async function donnerAvis(a) {
+    if (!E.moi || !E.moi.verifie) {
+      E.versAvis = true;
+      return connexion();
+    }
+    if (!E.moi.avis)
+      return S.message({
+        etat: 'info',
+        titre: 'Pas encore de cours à cette adresse',
+        detail: `Tu pourras donner ton avis après ton premier cours avec ${prenomDe(E.o.coach)}.`
+      });
+    const t = E.moi.avis.t;
+    let info;
+    try {
+      info = E.demo
+        ? { coach: E.o.coach, prenom: 'Camille', seances: 8, depuis: iso(new Date()).slice(0, 7) }
+        : await S.occupe(a, () => appel('avis?t=' + encodeURIComponent(t)));
+    } catch (e) {
+      return S.message({ etat: 'erreur', titre: e.message });
+    }
+    const d = panneau('Ton avis', '<div data-avis-form></div>');
+    formulaireAvis(d.querySelector('[data-avis-form]'), t, info, {
+      titre: window.AvisEleves.titrer(d),
+      fini: async () => {
+        S.fermer(d);
+        await Promise.all([relireMoi(), relireAvis()]);
+        dessiner();
+      }
+    });
+  }
+  async function lireAvis(a) {
+    try {
+      const d = E.demo ? E.avis : await S.occupe(a, () => avisPublics(500));
+      panneau('Tous les avis', window.AvisEleves.chiffres(d));
+    } catch (e) {
+      S.message({ etat: 'erreur', titre: 'Pas de connexion internet : réessaie dans un instant.' });
+    }
+  }
+  function ecranStop(d) {
+    entete('Ne plus recevoir', d.coach);
+    page(
+      vide(
+        'cloche',
+        d.compte ? 'Ce n’est pas toi ?' : 'Arrêter ces e-mails ?',
+        `Tu ne recevras plus ${d.quoi} de ${d.coach}. Les e-mails de tes cours réservés continuent.`
+      ) + action(bouton('Ne plus recevoir', 'cocher', { classe: 'bouton--principal', a: 'stopMail' }))
     );
   }
 
@@ -1142,6 +1618,7 @@
     }
     const h = t.closest('[data-heure]');
     if (h) {
+      if (h.dataset.d) E.jour = h.dataset.d;
       const x = E.droit || E.choix,
         tm = +h.dataset.heure,
         i = E.pris.findIndex(p => p.d === E.jour && p.t === tm);
@@ -1184,6 +1661,7 @@
     const al = t.closest('[data-aller]');
     if (al) {
       if (al.dataset.aller === 'formule') E.droit = null;
+      if (al.dataset.aller !== 'connexion') E.versAvis = false;
       return aller(al.dataset.aller);
     }
     const a = t.closest('[data-a]');
@@ -1191,7 +1669,7 @@
     const quoi = a.dataset.a;
     if (quoi === 'versDates') return aller('dates');
     if (quoi === 'versInfos') return aller('infos');
-    if (quoi === 'mesFormules') return mesFormules();
+    if (quoi === 'mesFormules') return ((E.versAvis = false), mesFormules());
     if (quoi === 'formule') return ((E.droit = null), aller('formule'));
     if (quoi === 'agenda') return agenda();
     if (quoi === 'partager') return partager();
@@ -1226,7 +1704,9 @@
       }
     if (quoi === 'poser') return poser();
     if (quoi === 'poser1') {
-      const [fid, k] = a.dataset.v.split('|');
+      const v = a.dataset.v,
+        fid = v.slice(0, v.indexOf('|')),
+        k = v.slice(fid.length + 1); // la clé d'un achat peut contenir « | »
       E.droitFiche = fid;
       E.droit = E.moi.fiches.find(f => f.id === fid).droits.find(d => d.k === k);
       const fo = (E.o.formules || []).find(x => x.id === E.droit.formule);
@@ -1235,14 +1715,20 @@
       E.jour = E.sem = '';
       return aller('dates');
     }
-    if (quoi === 'confirmation')
+    if (quoi === 'annulerSeance') return demanderAnnulation(a.dataset.v);
+    if (quoi === 'autreAdresse') return connexion();
+    if (quoi === 'renvoyer') return renvoyer(a);
+    if (quoi === 'deconnexion') return deconnexion(a);
+    if (quoi === 'annulerOui') return annulerSeance(a);
+    if (quoi === 'presence') return repondrePresence(a);
+    if (quoi === 'lireAvis') return lireAvis(a);
+    if (quoi === 'donnerAvis') return donnerAvis(a);
+    if (quoi === 'stopMail')
       try {
-        await S.occupe(a, () => appel('confirmation', { c: E.c, k: E.k, chemin: location.pathname }), {
-          reussi: 'Lien envoyé'
-        });
-        S.message({ etat: 'reussi', titre: 'Regarde tes e-mails', detail: 'Le lien est valable une heure.' });
+        await S.occupe(a, () => appel('stop', { t: jeton() }));
+        return page(fait('C’est noté', 'Tu ne recevras plus ces e-mails.'));
       } catch (e) {
-        S.message({ etat: 'erreur', titre: e.message });
+        return S.message({ etat: 'erreur', titre: e.message });
       }
     if (quoi === 'annulerCours')
       try {
@@ -1272,7 +1758,11 @@
       }
   });
 
+  /* tourner l'iPad ou élargir la fenêtre pendant le choix des dates : la semaine change de forme */
+  LARGE.addEventListener('change', () => E.o && etape === 'dates' && dessiner());
+
   if (q.get('v') && (mode === 'resa' || mode === 'collectif')) lienConfirmation();
+  else if (mode === 'lien') lienMail();
   else if (mode === 'annuler') annulation();
   else if (mode === 'desinscrire') desinscription();
   else if (mode === 'collectif') collectif();

@@ -17,6 +17,9 @@
     clubs: [],
     rev: 0,
     offres: { formules: [], packs: [], abos: [] },
+    lus: {}, // par discussion : jusqu'où les autres ont lu
+    recus: {}, // et jusqu'où leurs appareils ont reçu
+    plusAnciens: {}, // discussions qui ont des messages plus anciens sur le serveur
     erreur: ''
   });
   let donnees = new Map(); // ce que l'appli affiche (celles du club ouvert, sauf le temps d'un D.dans)
@@ -58,20 +61,24 @@
     cles(y) &&
     (x === undefined ? y.length > 0 : cles(x)) &&
     J((x || []).filter(v => y.includes(v)).concat(y.filter(v => !(x || []).includes(v)))) === J(y);
-  function ecart(a, b, chemin, out) {
+  function ecart(coll, a, b, chemin, out) {
     Object.keys(b).forEach(k => {
       const x = a[k],
         y = b[k];
       if (J(x) === J(y)) return;
       const p = chemin.concat(k);
       const objet = o => o && typeof o === 'object' && !Array.isArray(o);
-      if (objet(x) && objet(y)) ecart(x, y, p, out);
+      if (objet(x) && objet(y)) ecart(coll, x, y, p, out);
       // une liste de clés (élèves, inscrits) : seulement ce qui entre et ce qui sort, pour ne pas effacer
       // l'inscription qu'un autre appareil vient de faire
       else if (ajoutsRetraits(x, y)) {
         (x || []).filter(v => !y.includes(v)).forEach(v => out.push({ p, t: 'rm', v }));
         y.filter(v => !(x || []).includes(v)).forEach(v => out.push({ p, t: 'add', v }));
-      } else out.push({ p, t: 'set', v: y });
+      }
+      // ma réaction ou mon premier repère de lecture : on n'écrit que ma case
+      else if (['prefs', 'msg', 'suivi'].includes(coll) && x === undefined && objet(y) && Object.keys(y).length)
+        ecart(coll, {}, y, p, out);
+      else out.push({ p, t: 'set', v: y });
     });
     Object.keys(a).forEach(k => {
       if (!(k in b)) out.push({ p: chemin.concat(k), t: 'unset' });
@@ -91,7 +98,7 @@
       // une création pas encore partie reste une création, avec son contenu à jour
       if (!avant || (deja && deja.op === 'put')) enAttente.set(cle(coll, id), { coll, id, op: 'put', data: apres });
       else {
-        const patch = ecart(avant, apres, [], []);
+        const patch = ecart(coll, avant, apres, [], []);
         enAttente.set(cle(coll, id), {
           coll,
           id,
@@ -113,6 +120,9 @@
     DJ.redessiner();
   };
 
+  /* encore sur l'appareil : le serveur ne l'a pas reçu */
+  D.enRoute = (coll, id) => enAttente.has(cle(coll, id)) || enVol.has(cle(coll, id));
+
   /* ---------- serveur ---------- */
   /* sans corps : GET ; avec : POST ; methode pour PATCH et DELETE */
   async function api(chemin, corps, methode) {
@@ -133,6 +143,7 @@
     return d;
   }
   D.api = api;
+  D.duClub = (route, corps) => api('/api/ram/c/' + D.club + '/' + route, corps);
   let envoi = null,
     numero = 0, // change quand on ouvre un club : la réponse d'un envoi d'avant ne touche plus à l'écran
     encore = false,
@@ -288,16 +299,29 @@
       D.role = r.me.role;
     }
     if (r.roles) D.roles = r.roles;
+    const coches = J([D.lus, D.recus]) !== J([r.reads || {}, r.recv || {}]);
+    Object.assign(D, { lus: r.reads || {}, recus: r.recv || {} });
+    if (!depuis) D.plusAnciens = r.more || {};
     const change = appliquer(r.items);
     D.rev = r.rev || D.rev;
     if (!depuis) D.histo = !r.histoAvant;
     completer();
     if (change) window.Socle.mouvement.distant();
-    if (change || forcer) {
+    if (change || coches || forcer) {
       retenir();
       DJ.redessiner();
     }
   }
+  /* les messages d'avant, à la demande */
+  D.lireAnciens = async ref => {
+    const l = D.liste('msg').filter(m => m.ref === ref),
+      avant = l.length ? Math.min(...l.map(m => m.at || Infinity)) : '',
+      r = await D.duClub(`older?ref=${encodeURIComponent(ref)}&before=${avant}&n=50`);
+    if (r.more) D.plusAnciens[ref] = 1;
+    else delete D.plusAnciens[ref];
+    appliquer(r.items);
+    DJ.redessiner();
+  };
   /* À l'ouverture, le serveur n'envoie que les cours et les séances des 90 derniers jours, pour s'afficher vite.
      Les plus anciens arrivent juste après, une seule fois (D.histo : ils sont là) : sans eux, le planning, les
      statistiques, les fiches et le décompte des packs seraient incomplets. On n'ajoute que ce qui manque : ce qui
@@ -329,7 +353,7 @@
     attendu = setTimeout(() => {
       attendu = 0;
       if (D.mode !== 'live' || !D.rev) return;
-      const { clubs, club, moi, role, roles, rev, histo, offres, autres } = D;
+      const { clubs, club, moi, role, roles, rev, histo, offres, autres, lus, recus, plusAnciens } = D;
       window.Appareil.memoire.ecrire('dojo', {
         clubs,
         club,
@@ -340,6 +364,9 @@
         histo,
         offres,
         autres,
+        lus,
+        recus,
+        plusAnciens,
         items: donnees
       });
     }, 2000);
@@ -378,7 +405,10 @@
       role: '',
       rev: 0,
       histo: false,
-      tous: false
+      tous: false,
+      lus: {},
+      recus: {},
+      plusAnciens: {}
     });
   }
   D.synchroniser = synchroniser;
@@ -449,7 +479,7 @@
           else a.items.set(cle(it.coll, it.id), Object.assign({}, it.data, { id: it.id }));
         });
         a.rev = r.rev || a.rev;
-        if (!depuis) a.histo = !r.histoAvant;
+        if (!depuis) Object.assign(a, { histo: !r.histoAvant, plusAnciens: r.more || {} });
         const neuf = !D.autres.has(c.id);
         D.autres.set(c.id, a);
         return neuf || !!(r.items || []).length;
@@ -510,6 +540,7 @@
         roles: D.roles,
         rev: D.rev,
         histo: D.histo,
+        plusAnciens: D.plusAnciens,
         items: new Map(donnees)
       });
     garder(); // ce qui n'est pas encore accepté reste rangé au nom du club quitté
@@ -524,6 +555,7 @@
     D.club = id;
     D.rev = 0;
     D.histo = false;
+    Object.assign(D, { lus: {}, recus: {}, plusAnciens: (deja && deja.plusAnciens) || {} });
     histoApres = 0;
     if (deja) {
       deja.items.forEach((v, k) => donnees.set(k, v));
@@ -626,8 +658,30 @@
         DJ.redessiner();
       })
       .catch(() => {});
-    // les changements des autres : toutes les 6 s quand l'appli est à l'écran, et en revenant dessus
-    setInterval(() => document.visibilityState === 'visible' && synchroniser().catch(() => {}), 6000);
+    // le direct : un mot dès que quelque chose change, ou que quelqu'un écrit
+    let direct = false;
+    if (window.EventSource) {
+      const es = new EventSource('/api/ram/events', { withCredentials: true });
+      es.onopen = () => (direct = true);
+      es.onerror = () => (direct = false);
+      es.onmessage = ev => {
+        let d = {};
+        try {
+          d = JSON.parse(ev.data);
+        } catch (e) {
+          return;
+        }
+        if (d.club && d.club !== D.club) return;
+        if (d.typing) return window.Discussion.ecrit(d.typing);
+        if (d.rev > D.rev && document.visibilityState === 'visible') synchroniser().catch(() => {});
+      };
+    }
+    // sans direct, on demande toutes les 6 s ; avec, une vérification de temps en temps suffit
+    let tour = 0;
+    setInterval(
+      () => (!direct || ++tour % 5 === 0) && document.visibilityState === 'visible' && synchroniser().catch(() => {}),
+      6000
+    );
     setInterval(() => document.visibilityState === 'visible' && lireAutres(), 60000);
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState !== 'visible') return;

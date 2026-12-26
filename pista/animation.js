@@ -411,7 +411,7 @@
       )
       .join('')}</tbody></table></div>${
       a.status === 'done'
-        ? `<button class="bouton bouton--surface bouton--plein" type="button" data-a="rouvrirAnim">Rouvrir l’animation</button>`
+        ? `<button class="bouton bouton--surface bouton--plein" type="button" data-a="rouvrirAnim">Rouvrir l’animation</button>${PI.avisJoueurs(D.tid)}`
         : ''
     }`;
   }

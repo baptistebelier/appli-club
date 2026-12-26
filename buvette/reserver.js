@@ -13,7 +13,7 @@
     { id: 'i', nom: 'Cours individuel', sport: 'Padel', joueurs: 1, duree: 60, prix: 40, par: 'seance' },
     { id: 'd', nom: 'Cours à deux', sport: 'Padel', joueurs: 2, duree: 90, prix: 30, par: 'personne' }
   ];
-  const offresDemo = () => ({
+  const offresDemo = (BV.offresDemo = () => ({
     formules: BV.FORMULES_DEMO.concat(
       { id: 'i2', nom: 'Cours individuel', sport: 'Padel', joueurs: 1, duree: 90, prix: 55, par: 'seance' },
       { id: 'g3', nom: 'Collectif à 3', sport: 'Padel', joueurs: 3, duree: 60, prix: 20, par: 'personne' },
@@ -45,7 +45,24 @@
         duree: 90
       }
     ]
-  });
+  }));
+  /* les offres d'un enseignant pour sa fiche : jamais celles qu'il a masquées, et la durée d'une séance sur chaque pack et abonnement
+     (les offres publiques donnent la durée de l'abonnement en mois, la page de réservation celle de la séance) */
+  BV.offresPubliques = o => {
+    const vues = l => (l || []).filter(x => !x.masque),
+      f = o.formules || [],
+      seance = x => (f.find(y => y.id === x.formule) || {}).duree || 60;
+    return {
+      f: vues(f),
+      p: vues(o.packs).map(p => ({ ...p, nom: p.nom || `Pack ${p.seances} séances`, duree: seance(p) })),
+      a: vues(o.abos).map(a => ({
+        ...a,
+        nom: a.ens ? `${a.ens} · ${a.nom}` : a.nom,
+        engagement: a.engagement || a.duree,
+        duree: seance(a)
+      }))
+    };
+  };
   const demo = () => ({
     ouvert: true,
     offres: offresDemo(),

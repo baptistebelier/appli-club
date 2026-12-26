@@ -1205,7 +1205,34 @@
   else init();
   doc.fonts?.ready.then(() => $$('.barre-bas').forEach(b => majBarre(b, false)));
 
+  /* redessine sur place : seuls les attributs, textes et éléments qui changent sont touchés. Les images ne se
+     rechargent pas, les animations d'entrée ne rejouent pas, le champ en cours de saisie et le défilement restent. */
+  function accorder(vieux, html) {
+    const m = doc.createElement('template');
+    m.innerHTML = html;
+    egaler(vieux, m.content.firstElementChild);
+    return vieux;
+  }
+  function egaler(a, b) {
+    [...a.attributes].forEach(x => b.hasAttribute(x.name) || a.removeAttribute(x.name));
+    [...b.attributes].forEach(x => a.getAttribute(x.name) !== x.value && a.setAttribute(x.name, x.value));
+    if (a.localName === 'input' || a.localName === 'textarea') {
+      if (a !== doc.activeElement && a.value !== b.value) a.value = b.value;
+      if (a.localName === 'textarea') return;
+    }
+    const suite = [...b.childNodes];
+    suite.forEach((n, i) => {
+      const v = a.childNodes[i];
+      if (!v) a.append(n);
+      else if (v.nodeType !== n.nodeType || v.localName !== n.localName) v.replaceWith(n);
+      else if (n.nodeType === 1) egaler(v, n);
+      else if (v.data !== n.data) v.data = n.data;
+    });
+    while (a.childNodes.length > suite.length) a.lastChild.remove();
+  }
+
   window.Socle = {
+    accorder,
     majBarre,
     picto,
     pictos,

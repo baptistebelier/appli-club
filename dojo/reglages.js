@@ -230,6 +230,13 @@
     abonnement: ['Outlook, iCloud et autres', () => DJ.pageAbonnement(), 'agendas'],
     occupe: ['Mes rendez-vous personnels', () => DJ.pageOccupe(), 'agendas'],
     calendly: ['Calendly', calendly, 'agendas'],
+    emails: ['E-mails', () => DJ.pageMails()],
+    invitations: ['Inviter mes élèves', () => DJ.pageInvitations(), 'emails'],
+    avis: ['Mes avis', () => DJ.pageAvis()],
+    'avis-site': ['Le code pour mon site', () => DJ.pageAvisSite(), 'avis'],
+    ...Object.fromEntries(
+      Object.entries(window.MAILS.TYPES).map(([k, t]) => ['mail-' + k, [t.nom, () => DJ.pageMail(k), 'emails']])
+    ),
     notifications: ['Notifications', () => window.Appareil.reglages()],
     apparence: ['Apparence', R.apparence],
     compte: ['Compte', compte]
@@ -256,7 +263,9 @@
           [
             ['reservation', 'agenda', 'Réservation', DJ.pageOuverte() ? { reussi: 'Ouverte' } : 'Fermée'],
             ['horaires', 'horloge', 'Disponibilités', min ? DJ.duree(min) : 'À remplir'],
-            ['agendas', 'lien', 'Agendas et Calendly', DJ.resumeAgendas()]
+            ['agendas', 'lien', 'Agendas et Calendly', DJ.resumeAgendas()],
+            ['emails', 'envoyer', 'E-mails', DJ.resumeMails()],
+            ['avis', 'etoile', 'Mes avis', DJ.resumeAvis()]
           ]
         ],
         [

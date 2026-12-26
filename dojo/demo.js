@@ -189,13 +189,13 @@
       u12: ['Coup droit croisé', 'Service', 'Matchs à thème', 'Revers', 'Smash', 'Jeu au filet'],
       padl: [
         'Bandeja : préparation',
-        'Sortie de double vitre',
+        'Descente de double vitre',
         'Transitions fond-filet',
         'Víbora de placement',
         'Smash par 3',
         'Retour de service croisé'
       ],
-      indiv: ['Bandeja', 'Lob défensif', 'Sortie de vitre', 'Service', 'Volées']
+      indiv: ['Bandeja', 'Lob défensif', 'Descente de vitre', 'Service', 'Volées']
     };
     // les séances passées des six dernières semaines (appel fait, bilan pour certaines) et les prochaines
     groupes
@@ -237,7 +237,7 @@
         couvert: 'pack'
       });
       if (n < 0)
-        add('seance', 'paul' + i + '.' + d, { g: 'paul' + i, d, pres: { paul: 'P' }, theme: 'Sortie de vitre' });
+        add('seance', 'paul' + i + '.' + d, { g: 'paul' + i, d, pres: { paul: 'P' }, theme: 'Descente de vitre' });
     });
 
     const il = j => Date.now() - j * 864e5;

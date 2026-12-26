@@ -168,7 +168,6 @@
       if (dedans) delete nv.at[D.moi][jour];
       else nv.at[D.moi][jour] = Date.now();
     });
-  BV.A.voirPhoto = d => BV.panneau('Photo', `<img class="bv-photo-grande" src="${esc(d.src)}" alt="">`);
   BV.A.optionsPub = d => {
     const p = D.get('post', d.id);
     if (!p) return;

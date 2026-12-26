@@ -25,12 +25,14 @@
   const NUIT = {
     pista: ['#4a1625', '#f3e6e9', '#e07b92'],
     dojo: ['#332a4a', '#bedb75'],
-    buvette: ['#1c3357', '#86a4d5']
+    buvette: ['#1c3357', '#86a4d5'],
+    vestiaire: ['#593728', '#f3e9e5']
   };
   const JOUR = {
     pista: ['#74102a', '#f6dde3', '#ff3d6b'],
     dojo: ['#e0f50a', '#1b2206'],
-    buvette: ['#2467d6', '#f3f5fa']
+    buvette: ['#2467d6', '#f3f5fa'],
+    vestiaire: ['#fbcdb3', '#3b2720']
   };
   function image(l, h, traits, titre, [fond, logo, accent]) {
     const r = window.devicePixelRatio || 1,

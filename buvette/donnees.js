@@ -486,7 +486,7 @@
           return;
         }
         if (d.club && d.club !== D.club) return;
-        if (d.typing) return BV.ecrit && BV.ecrit(d.typing);
+        if (d.typing) return window.Discussion.ecrit(d.typing);
         if (d.rev < 0) {
           window.Socle.message({ etat: 'info', titre: 'Tu ne fais plus partie de ce club' });
           oublier();

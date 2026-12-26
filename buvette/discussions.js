@@ -1,5 +1,6 @@
-/* Nouvelle /Buvette — buvette/discussions.js : la liste des discussions et une discussion ouverte (Figma 156:2223),
-   chacune en trois affichages. Ce que contient un message vient de messages.js ; ici, on le dessine. */
+/* Nouvelle /Buvette — buvette/discussions.js : la liste des discussions (Figma 156:2223), en trois affichages, et ce
+   qui n'existe qu'ici dans une discussion : une publication partagée, le prochain rendez-vous avec ma réponse.
+   La discussion elle-même vient du socle (socle/discussion.js). */
 (function () {
   const BV = window.BV,
     D = BV.D,
@@ -7,14 +8,8 @@
     P = BV.P,
     B = BV.B,
     V = BV.VUES,
-    esc = BV.esc;
-
-  /* où en est mon message : une coche envoyé, deux coches reçu par tous, deux coches en couleur lu par tous ;
-     le mot reste pour les lecteurs d'écran */
-  const coches = (BV.coches = statut =>
-    !statut
-      ? ''
-      : `<span class="bv-coches"${/^Lu/.test(statut) ? ' data-lu' : ''}>${P(/^(Envoi|Partira)/.test(statut) ? 'horloge' : 'cocher')}${/^(Lu|Reçu)/.test(statut) ? P('cocher') : ''}<span class="lecteur">${esc(statut)}</span></span>`);
+    esc = BV.esc,
+    Disc = window.Discussion;
 
   /* ================= La liste ================= */
   const lien = c => '#/conversation/' + encodeURIComponent(c.cid);
@@ -23,7 +18,7 @@
   const muet = c =>
     c.muet ? `<span class="bv-muet">${P('interdit')}<span class="lecteur">Notifications coupées</span></span>` : '';
   const rang = (c, choisi) =>
-    `<a class="ligne bv-conv" href="${esc(lien(c))}"${c.cid === choisi && BV.grand() ? ' aria-selected="true"' : ''}${c.neufs ? ' data-neuf' : ''}>${BV.visageConv(c)}<span class="ligne__textes"><span class="bv-conv__haut"><span class="ligne__titre">${esc(c.nom)}</span><time>${esc(c.der ? BV.moment(c.at) : '')}</time></span><span class="bv-conv__bas"><span class="ligne__detail">${c.der && M.estMien(c.der.by) ? BV.coches(BV.statutDe(c.cid, c.der)) : ''}${esc(c.txt)}</span>${muet(c)}${nombre(c)}</span></span></a>`;
+    `<a class="ligne bv-conv" href="${esc(lien(c))}"${c.cid === choisi && BV.grand() ? ' aria-selected="true"' : ''}${c.neufs ? ' data-neuf' : ''}>${BV.visageConv(c)}<span class="ligne__textes"><span class="bv-conv__haut"><span class="ligne__titre">${esc(c.nom)}</span><time>${esc(c.der ? BV.moment(c.at) : '')}</time></span><span class="bv-conv__bas"><span class="ligne__detail">${c.der && M.estMien(c.der.by) ? Disc.coches(Disc.statut(c.cid, c.der)) : ''}${esc(c.txt)}</span>${muet(c)}${nombre(c)}</span></span></a>`;
   const boite = html => `<div class="tri repertoire bv-aff__col bv-messages">${html}</div>`;
   const rangs = (titre, l, choisi) =>
     B.bloc(
@@ -72,8 +67,7 @@
     }
   };
 
-  /* ================= Une discussion =================
-     o : { cid, l, groupe, nNeufs, neufs(m) : le repère des nouveaux messages, lire(m, avant), anciens, haut, bas, rdv } */
+  /* ================= Dans une discussion ================= */
   const LIEN = /\S*#\/(?:post|publication|evenement|tournoi)\/([\w%-]+)\S*/;
   /* une publication partagée dans un message : sa carte, à toucher */
   BV.cartePartagee = txt => {
@@ -84,37 +78,11 @@
       reste = p.play ? M.reste(p) : null;
     return {
       reste: txt.replace(LIEN, '').trim(),
-      html: `<span class="bv-carte"><a href="${BV.lienPub(p)}">${P(M.sorte(p)[0])}<span><b>${esc(M.titre(p))}</b><span>${esc(reste == null ? M.sorte(p)[1] : reste ? `Il manque ${BV.pluriel(reste, 'joueur')}` : 'Partie complète')}</span></span></a>${g && g.oui ? B.surFonce(g.nom, g.a, g.donnees, g) : ''}</span>`
+      html: `<span class="di-carte"><a href="${BV.lienPub(p)}">${P(M.sorte(p)[0])}<span><b>${esc(M.titre(p))}</b><span>${esc(reste == null ? M.sorte(p)[1] : reste ? `Il manque ${BV.pluriel(reste, 'joueur')}` : 'Partie complète')}</span></span></a>${g && g.oui ? B.surFonce(g.nom, g.a, g.donnees, g) : ''}</span>`
     };
   };
-  const bulle = (o, m, avant, apres) => {
-    const x = o.lire(m, avant),
-      fin = !apres || !o.lire(apres, m).suite;
-    return `<div class="bv-message${x.mien ? ' bv-message--moi' : ''}${x.suite ? ' bv-message--suite' : ''}" data-m="${esc(m.id)}"${x.options ? ' data-options' : ''}>${
-      o.groupe && !x.mien
-        ? fin
-          ? `<a class="bv-message__qui" href="#/adherent/${esc(m.by)}" aria-label="${esc(M.nom(m.by))}">${BV.visage(m.by, 32)}</a>`
-          : '<span class="bv-message__qui"></span>'
-        : ''
-    }<div class="bv-message__corps"><div class="bv-bulle${x.mien ? ' bv-bulle--moi' : ''}${fin ? ' bv-bulle--fin' : ''}${x.ko ? ' bv-bulle--ko' : ''}">${o.groupe && !x.mien && !x.suite ? `<b class="bv-bulle__nom">${esc(M.nom(m.by))}</b>` : ''}${x.corps}<span class="bv-bulle__heure">${m.mod ? 'modifié, ' : ''}${esc(x.heure)}${BV.coches(x.statut)}</span></div>${x.reactions}${x.options ? `<button class="bouton-picto bv-message__plus" type="button" data-a="optionsMsg" data-id="${esc(m.id)}" aria-label="Options du message">${P('plusdoptions')}</button>` : ''}</div></div>`;
-  };
-  /* les messages rangés par jour */
-  const fil = o => {
-    const jour = m => BV.iso(new Date(m.at || 0)),
-      meme = (a, b) => a && b && jour(a) === jour(b);
-    return `<div class="discussion__fil"><div class="bv-echanges">${o.anciens}${
-      o.l
-        .map((m, i) => {
-          const avant = meme(o.l[i - 1], m) ? o.l[i - 1] : null,
-            apres = meme(m, o.l[i + 1]) ? o.l[i + 1] : null;
-          return `${avant ? '' : `<p class="bv-jour-fil">${esc(BV.quand(jour(m)))}</p>`}${o.neufs(m) ? `<p class="discussion__neufs">${o.nNeufs > 1 ? o.nNeufs + ' nouveaux messages' : 'Nouveau message'}</p>` : ''}${bulle(o, m, avant, apres)}`;
-        })
-        .join('') || BV.etat('message', 'Pas encore de message', 'Écris le premier.')
-    }</div></div>`;
-  };
   /* le prochain rendez-vous de la discussion, avec ma réponse */
-  const rendezVous = o => {
-    const r = o.rdv;
+  BV.carteRendezVous = r => {
     if (!r) return '';
     const v = r.reponse;
     return `<article class="bv-fonce bv-epingle"><a class="bv-resume__textes" href="${esc(r.href)}"><b>${esc(B.jourHeure(r.d, r.h))}</b><span>${esc([r.titre, r.oui ? BV.pluriel(r.oui, 'présent') : ''].filter(Boolean).join(' · '))}</span></a>${
@@ -135,13 +103,6 @@
           )
         : ''
     }</article>`;
-  };
-  const cadre = (o, haut = '', style = '') =>
-    `<div class="discussion bv-disc"${style ? ` data-style="${style}"` : ''} data-fil="${esc(o.cid)}">${o.haut}${haut}${fil(o)}${o.bas}</div>`;
-  V.conversation = {
-    a: o => cadre(o),
-    b: o => cadre(o, rendezVous(o)),
-    c: o => cadre(o, '', 'accent')
   };
   /* ---------- le bouton « + » : partager une partie, un événement ---------- */
   BV.A.partagerDans = d => {
@@ -177,16 +138,7 @@
   };
   BV.A.partagerPub = d => {
     const x = `${location.origin}${location.pathname}#/post/${encodeURIComponent(d.pub)}`;
-    if (d.id[0] === 's') BV.ecrireSuivi(d.id.slice(2), x);
-    else D.modifier('msg', BV.nouvelId('m'), o => Object.assign(o, { ref: d.id, by: D.moi, at: Date.now(), x }));
+    Disc.envoyer(d.id, { txt: x });
     BV.dire('Partagé dans la discussion');
-  };
-  /* chercher un mot dans la discussion ouverte */
-  BV.A.chercherDans = d => {
-    BV.F.dansConv = BV.F.dansConv === d.id ? '' : d.id;
-    BV.F.motConv = '';
-    BV.dessiner();
-    const z = document.querySelector('[data-cherche="motConv"]');
-    if (z) z.focus();
   };
 })();

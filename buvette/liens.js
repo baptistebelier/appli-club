@@ -59,13 +59,9 @@
 
   /* ---------- discussions avec mes enseignants déjà lues dans une autre appli ou sur un autre appareil ---------- */
   let vu = {};
-  const luIci = M.luAt,
-    marquerIci = M.marquerLu;
-  M.luAt = cid => Math.max(luIci(cid), cid[0] === 's' ? +vu[cid.slice(2)] || 0 : 0);
-  M.marquerLu = (cid, at) => {
-    const neuf = at && M.luAt(cid) < at;
-    marquerIci(cid, at);
-    if (!neuf || cid[0] !== 's' || !enLigne()) return;
+  BV.luAilleurs = cid => (cid[0] === 's' && +vu[cid.slice(2)]) || 0;
+  BV.quandLu = (cid, at) => {
+    if (cid[0] !== 's' || !enLigne()) return;
     const k = cid.slice(2);
     vu[k] = at;
     D.api('/api/ram/suivi-vu', { vu: { [k]: at } }).catch(() => {});

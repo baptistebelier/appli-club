@@ -351,7 +351,9 @@
     placer(nouvelEcran);
     finir(DJ.S.vue, { nouvel: nouvelEcran, sens: Math.sign(rang(DJ.S.vue) - rang(venu)) });
     if (nouvelEcran) page.focus({ preventScroll: true });
+    DJ.apresDessin.forEach(f => f());
   }
+  DJ.apresDessin = [];
   DJ.dessiner = dessiner;
 
   /* ---------- briques communes ---------- */

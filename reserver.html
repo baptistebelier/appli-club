@@ -9,11 +9,13 @@
      Poser mes dates, annulation par le lien de l'e-mail, inscription à un collectif et désinscription.
      Adresses : ?c=<club>&k=<enseignant> ou ?n=<nom de la page>[&club=] ; ?annuler&c&id&t ; ?c&p&t (collectif) ;
      ?desinscrire&c&p&k&d&t. Seulement le socle et reserver/. Serveur : /api/public/resa/*. -->
+<link rel="prefetch" as="image" id="rs-ko" href="buvette/ko/pret-a-jouer.webp">
 <link rel="stylesheet" href="fonts/fonts.css">
 <link rel="stylesheet" href="socle/jetons.css">
 <link rel="stylesheet" href="socle/base.css">
 <link rel="stylesheet" href="socle/composants.css">
 <link rel="stylesheet" href="socle/cours.css">
+<link rel="stylesheet" href="socle/avis-eleves.css">
 <link rel="stylesheet" href="reserver/reserver.css">
 <script src="socle/pictos.js"></script>
 <script src="socle/logos.js"></script>
@@ -22,10 +24,12 @@
 <body>
 <div class="rs">
   <header class="entete rs-entete" id="rs-entete"></header>
+  <nav class="rs-parcours" id="rs-parcours" aria-label="Étapes" hidden></nav>
   <main class="rs-page" id="rs-page" tabindex="-1"></main>
 </div>
 <dialog class="panneau" id="rs-panneau" aria-labelledby="rs-panneau-titre"></dialog>
 <script src="socle/cours.js"></script>
+<script src="socle/avis-eleves.js"></script>
 <script src="reserver/reserver.js"></script>
 </body>
 </html>

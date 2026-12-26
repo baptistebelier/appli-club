@@ -143,9 +143,7 @@ button.bv-d__joueur > i { border: 0; background: var(--c-structure-accent); colo
 .bv-mots-vide > b { color: var(--c-text); font: var(--t-carte); }
 .panneau [data-mots] { display: grid; gap: var(--space-4); }
 .panneau .bv-mots, .panneau .bv-mots-vide { padding: 0; box-shadow: none; background: none; }
-.panneau .bv-emojis button { background: var(--c-sunken); }
-.bv-aff .bv-emojis button { background: var(--c-surface); }
+.bv-aff .di-emojis button { background: var(--c-surface); }
 .bv-panneau-ecrire { display: grid; gap: var(--space-2); width: 100%; }
 
-.bv-repond > span { display: grid; min-width: 0; padding-block: 0.375rem; font: var(--t-petit); overflow-wrap: anywhere; }
-.bv-fixe > .bv-repond, .bv-aff .bv-repond { margin-bottom: var(--space-2); background: var(--c-surface); }
+.bv-fixe > .di-repond, .bv-aff .di-repond { margin-bottom: var(--space-2); background: var(--c-surface); }

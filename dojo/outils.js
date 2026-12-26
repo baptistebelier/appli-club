@@ -9,6 +9,8 @@
       /[&<>"']/g,
       c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]
     );
+  /* un texte écrit par quelqu'un, sans signes codés */
+  DJ.net = window.Textes.net;
   /* pictogramme du socle, en texte */
   DJ.P = (nom, classe) => window.Socle.picto(nom, classe ? 'picto ' + classe : 'picto');
   /* « 3 séances », « 1 séance », « aucune séance » */

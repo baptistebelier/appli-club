@@ -116,7 +116,7 @@
         gauche: `${B.image(o.p.img)}${MUR.dessin(o.p, true)}${B.tuiles([
           epreuve(o) && B.tuile({ sur: 'Épreuve', nom: epreuve(o) }),
           (o.j.formule || o.j.fmt) && B.tuile({ sur: 'Formule', nom: BV.net(o.j.formule || o.j.fmt) })
-        ])}${interne(o)}${suite.length ? B.bloc('Ensuite', suite.map(rangRes)) : ''}${famille(o)}${chercher(o)}${B.texte(o.p.body)}${infos(o)}${gerer()}`,
+        ])}${BV.avisTournoi(o)}${interne(o)}${suite.length ? B.bloc('Ensuite', suite.map(rangRes)) : ''}${famille(o)}${chercher(o)}${B.texte(o.p.body)}${infos(o)}${gerer()}`,
         droite: `${liste(o)}${B.mots(ref(o))}${bas ? ecrire(o) : ''}`,
         bas: bas || ecrire(o),
         ou: bas ? 'gauche' : 'droite'
@@ -138,7 +138,7 @@
           .join('')}</ol>${principal(o)}${famille(o)}${B.tuiles([
           epreuve(o) && B.tuile({ sur: 'Épreuve', nom: epreuve(o) }),
           (o.j.formule || o.j.fmt) && B.tuile({ sur: 'Formule', nom: BV.net(o.j.formule || o.j.fmt) })
-        ])}${interne(o)}${resultats(o)}`,
+        ])}${BV.avisTournoi(o)}${interne(o)}${resultats(o)}`,
         droite: `${B.image(o.p.img)}${B.texte(o.p.body)}${liste(o)}${B.bloc('Infos', [
           o.p.place
             ? BV.ligne({
@@ -171,7 +171,7 @@
             valeur: `${+o.j.count || 0}${+o.j.max ? '/' + +o.j.max : ''}`,
             detail: n == null || o.e !== 'avenir' ? '' : n ? BV.pluriel(n, 'place libre', 'places libres') : 'Complet'
           })
-        ])}${resultats(o)}${liste(o)}${famille(o)}${interne(o)}`,
+        ])}${resultats(o)}${BV.avisTournoi(o)}${liste(o)}${famille(o)}${interne(o)}`,
         droite: `${B.image(o.p.img)}${B.texte(o.p.body)}${infos(o)}${gerer()}${B.mots(ref(o), { style: 'rapide' })}${bas ? ecrire(o) : ''}`,
         bas: bas || ecrire(o),
         ou: bas ? 'gauche' : 'droite'

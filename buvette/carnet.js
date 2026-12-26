@@ -34,6 +34,8 @@
     Padel: ['Volée', 'Bandeja', 'Smash', 'Lob', 'Sortie de vitre', 'Service', 'Retour', 'Placement', 'Mental'],
     Tennis: ['Service', 'Retour', 'Coup droit', 'Revers', 'Volée', 'Smash', 'Déplacement', 'Mental']
   };
+  /* le nom affiché ; la clé rangée dans le carnet ne change pas, les parties déjà notées la gardent */
+  const nomCoup = (BV.nomCoup = c => (c === 'Sortie de vitre' ? 'Descente de vitre' : c));
   const dessin = (nom, t) =>
     `<img src="buvette/ko/${nom}.webp" alt="" width="${t}" height="${t}" loading="lazy" decoding="async" draggable="false">`;
   const kao = (i, t) => dessin(BV.RESSENTIS[i][0], t);
@@ -95,6 +97,13 @@
     if (!p) return '';
     const autres = [...new Set([p.by, ...p.play.in])].filter(k => k !== D.moi).map(M.nomJoueur);
     return `<section class="bv-fonce bv-apres"><div class="bv-apres__tete"><img src="buvette/ko/high-five.webp" alt="" width="84" height="84"><div><h2>Alors, cette partie\u00a0?</h2><p>${esc([B.jourHeure(p.play.d, p.play.time), autres.length ? 'avec ' + autres.join(', ') : ''].filter(Boolean).join(', '))}</p></div><button class="bouton-picto" type="button" data-a="pasNoter" data-id="${esc(p.id)}" aria-label="Ne pas noter cette partie">${P('fermer')}</button></div><b>Comment tu t’es senti ?</b>${ressentis('ressentiVite', -1, ` data-id="${esc(p.id)}"`)}<span class="bv-fonce__detail">Un toucher suffit. Le reste se complète plus tard.</span></section>`;
+  };
+  /* sur l'accueil : mon carnet à un doigt, et noter une partie libre tout de suite */
+  BV.carteCarnet = () => {
+    const l = M.carnet(),
+      mois = BV.auj().slice(0, 7),
+      n = l.filter(x => x.d.startsWith(mois)).length;
+    return `<section class="carte pile bv-raccourci"><a class="bv-raccourci__lien" href="#/carnet"><img src="buvette/ko/pret-a-jouer.webp" alt="" width="56" height="56"><span class="ligne__textes"><span class="ligne__titre">Mon carnet de parties</span><span class="ligne__detail">${esc(l.length ? (n ? `${BV.pluriel(n, 'partie')} ce mois-ci` : BV.pluriel(l.length, 'partie notée', 'parties notées')) : 'Tes parties libres et tes progrès')}</span></span>${P('droite', 'ligne__chevron')}</a>${BV.bouton('Noter une partie', 'noterPartie', { picto: 'plus', plein: true })}</section>`;
   };
   const ressentis = (a, choisi, attr = '') =>
     `<div class="bv-ressentis" role="group" aria-label="Ton ressenti">${BV.RESSENTIS.map(([, nom], i) => `<button type="button" data-a="${a}" data-v="${i}"${attr} aria-pressed="${i === choisi}">${kao(i, 48)}<span>${nom}</span></button>`).join('')}</div>`;
@@ -182,7 +191,7 @@
   const coups = (champ, titre) =>
     `<div class="pile"><b class="t-petit-fort">${titre}</b><div class="bv-rangee">${choix(
       'coup',
-      (COUPS[N.sport] || COUPS.Padel).map(c => [champ + '|' + c, c]),
+      (COUPS[N.sport] || COUPS.Padel).map(c => [champ + '|' + c, nomCoup(c)]),
       v => (N[champ] || []).includes(v.split('|')[1])
     )}</div></div>`;
   const equipes = () =>
@@ -249,7 +258,7 @@
     // ce qui est déplié le reste
     N.ouvert = z.querySelector('[data-partie]').open;
     N.coups = z.querySelector('[data-coups]').open;
-    z.outerHTML = page();
+    window.Socle.accorder(z, page());
   };
   BV.ECRANS.noter = {
     parent: 'carnet',

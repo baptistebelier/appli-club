@@ -1,10 +1,13 @@
 /* ---------- Service worker de l'appli du club : hors connexion + notifications push ----------
    Changer VERSION à chaque mise en ligne : l'ancien cache est supprimé à l'activation. */
-const VERSION = '2027-01-07-apres-partie';
-/* /Dojo (dojo.html) enregistre ce même fichier avec « ?app=coach » : sa page et ses fichiers à lui */
-const APP = new URL(location.href).searchParams.get('app') === 'coach' ? 'coach' : 'club';
-const SHELL = APP === 'coach' ? 'dojo.html' : 'buvette.html',
-  PAGE = APP === 'coach' ? 'dojo' : 'buvette'; // la page à garder hors connexion (en-tête X-Club-Page) : jamais les anciennes
+const VERSION = '2027-01-12-vestiaire';
+/* /Dojo et /Vestiaire enregistrent ce même fichier avec « ?app=coach » et « ?app=vestiaire » : leur page et leurs fichiers à eux */
+const APPS = { coach: ['dojo', '/Dojo'], vestiaire: ['vestiaire', '/Vestiaire'], club: ['buvette', '/Buvette'] };
+const voulue = new URL(location.href).searchParams.get('app'),
+  APP = Object.hasOwn(APPS, voulue) ? voulue : 'club',
+  [PAGE, NOM] = APPS[APP],
+  SHELL = PAGE + '.html',
+  ICONE = APP === 'club' ? 'icon-180.png' : PAGE + '-icon-180.png'; // PAGE : la page à garder hors connexion (en-tête X-Club-Page) : jamais les anciennes
 const CACHE = 'appli-' + APP + '-' + VERSION;
 /* regroupement des notifications d'une même discussion (FIL_NOTIF) */
 try {
@@ -19,7 +22,17 @@ const CORE = [
 ].concat(
   APP === 'coach'
     ? ['coach.webmanifest', 'dojo-icon-180.png', 'dojo-icon-192.png', 'dojo-icon-512.png', 'img/dojo-favicon.png']
-    : ['manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png', 'img/favicon.png']
+    : APP === 'vestiaire'
+      ? [
+          'vestiaire.webmanifest',
+          'vestiaire-icon-180.png',
+          'vestiaire-icon-192.png',
+          'vestiaire-icon-512.png',
+          'img/vestiaire-favicon.png',
+          'buvette/ko/emoji-salut.webp',
+          'buvette/ko/trop-content.webp'
+        ]
+      : ['manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png', 'img/favicon.png']
 );
 
 self.addEventListener('install', e => {
@@ -120,10 +133,10 @@ async function montrer(d) {
   const f = self.FIL_NOTIF
     ? self.FIL_NOTIF.filNotif(prev, d)
     : { body: d.body || '', data: { url: d.url || '' }, renotify: !!d.tag };
-  return self.registration.showNotification(d.title || (APP === 'coach' ? '/Dojo' : '/Buvette'), {
+  return self.registration.showNotification(d.title || NOM, {
     body: f.body,
-    icon: APP === 'coach' ? 'dojo-icon-180.png' : 'icon-180.png',
-    badge: APP === 'coach' ? 'dojo-icon-180.png' : 'icon-180.png',
+    icon: ICONE,
+    badge: ICONE,
     tag: d.tag,
     data: f.data,
     renotify: f.renotify

@@ -1621,7 +1621,7 @@ dialog[data-sortie]::backdrop { animation: socle-fondu 200ms var(--ease-sortie) 
 
 /* ---------- les discussions : on écrit toujours en bas de l'écran ---------- */
 .discussion { min-width: 0; }
-.discussion__fil > :is(.dj-echanges, .bv-echanges) { margin-bottom: 0; padding-block: var(--space-2); }
+.discussion__fil > .di-echanges { margin-bottom: 0; padding-block: var(--space-2); }
 .discussion__neufs { align-self: center; margin: var(--space-2) 0; padding: var(--space-1) var(--space-4); border-radius: var(--radius-pill); background: var(--c-structure); color: var(--c-on-structure); font: var(--t-petit-fort); }
 .discussion > form { position: sticky; bottom: 0; z-index: 3; padding-block: var(--space-2) calc(var(--space-2) + var(--safe-bas)); background: var(--c-background); }
 .dossier__panneau .discussion > form { margin-bottom: calc(-1 * var(--space-4)); background: var(--fond-dossier); border-radius: var(--r); }
@@ -1637,7 +1637,7 @@ dialog[data-sortie]::backdrop { animation: socle-fondu 200ms var(--ease-sortie) 
 @media (min-height: 320px) and (min-width: 768px) { .cadre--fil :is(.dj-zone, .pi-zone, .bv-zone) { height: calc(var(--ecran, 100dvh) - 2 * var(--space-4)); } }
 /* peu de messages : ils se posent en bas, contre la zone d'écriture */
 .discussion__fil { display: flex; flex-direction: column; }
-.discussion__fil > :is(.dj-echanges, .bv-echanges) { margin-top: auto; }
+.discussion__fil > .di-echanges { margin-top: auto; }
 .discussion__fil > .etat { margin-block: auto; }
 
 /* ---------- fiche-prof.js : l'affiche d'un enseignant (Figma 157:1526) ---------- */

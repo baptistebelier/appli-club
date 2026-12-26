@@ -1,0 +1,29 @@
+{
+ "name": "/Vestiaire",
+ "short_name": "/Vestiaire",
+ "start_url": "./",
+ "scope": "./",
+ "display": "standalone",
+ "background_color": "#fbcdb3",
+ "theme_color": "#fcf5f0",
+ "lang": "fr",
+ "icons": [
+  {
+   "src": "vestiaire-icon-180.png",
+   "sizes": "180x180",
+   "type": "image/png"
+  },
+  {
+   "src": "vestiaire-icon-192.png",
+   "sizes": "192x192",
+   "type": "image/png"
+  },
+  {
+   "src": "vestiaire-icon-512.png",
+   "sizes": "512x512",
+   "type": "image/png",
+   "purpose": "any maskable"
+  }
+ ],
+ "description": "Tes habitudes à cocher, un casier pour chacune"
+}

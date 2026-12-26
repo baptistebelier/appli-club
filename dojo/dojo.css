@@ -422,3 +422,14 @@ p.dj-adresse:has(.picto) { display: flex; align-items: center; gap: var(--space-
 .dj-heures__copie[aria-pressed="true"] { background: var(--c-text); color: var(--c-surface); }
 /* page d'un cours collectif : les boutons ne se touchent pas */
 .dj-pied + .dj-pied, .dj-offres__tete ~ .t-petit + .dj-pied { margin-top: var(--space-2); }
+
+/* ---------- e-mails automatiques (Réglages) ---------- */
+.dj-mail { padding-block: 0; }
+.dj-mail__lien { display: flex; flex: 1; align-items: center; gap: 0.75rem; min-width: 0; min-height: 4.25rem; color: inherit; text-decoration: none; }
+.dj-mail__lien > .picto { flex: none; width: var(--size-icon-small); height: var(--size-icon-small); color: var(--c-text-secondary); }
+.dj-mail-page { display: grid; gap: var(--space-6); align-items: start; }
+@media (min-width: 1500px) { .dj-mail-page { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
+.dj-mail__variables { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.dj-mail__variables .bouton { flex: 0 1 auto; }
+.dj-mail__apercu { min-width: 0; }
+.dj-mail__apercu iframe { display: block; width: 100%; height: 40rem; border: 0; border-radius: var(--radius-card); background: var(--c-sunken); pointer-events: none; }

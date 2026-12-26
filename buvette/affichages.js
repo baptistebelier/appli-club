@@ -121,7 +121,7 @@
         ['c', 'etoile', 'Sa forme', 'Ses derniers matchs en un coup d’œil']
       ],
       enseignant: [
-        ['a', 'joueur', 'L’affiche', 'Son portrait, ses places, ses tarifs'],
+        ['a', 'joueur', 'L’affiche', 'Son portrait, ses places, ses formules'],
         ['b', 'agenda', 'Réserver en trois gestes', 'Le cours, le jour, l’heure'],
         ['c', 'groupe', 'Vous deux', 'Votre prochain cours et ton suivi']
       ],

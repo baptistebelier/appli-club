@@ -75,6 +75,9 @@ body {
 .rs-action .bouton {
   width: 100%;
 }
+.rs-action .bouton + .bouton {
+  margin-top: var(--space-2);
+}
 
 /* cartes */
 .rs-carte {
@@ -134,44 +137,99 @@ body {
   color: var(--c-on-primary, var(--c-text));
 }
 
-/* Mes formules */
-.rs-droit__tete {
+/* Mes formules : une carte foncée par formule, ses séances poinçonnées */
+.rs-droit {
   display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  gap: var(--space-2);
-}
-.rs-droit__reste {
-  margin: 0;
-  color: var(--c-text-secondary);
-  font: var(--t-petit-fort);
-  white-space: nowrap;
-}
-.rs-cases {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-}
-.rs-case {
-  display: grid;
-  place-items: center;
-  width: 1.6rem;
-  height: 1.6rem;
-  border-radius: var(--radius-small);
-  background: var(--c-sunken);
-}
-.rs-case--faite {
+  flex-direction: column;
+  gap: var(--space-4);
+  padding: var(--space-4);
+  border-radius: var(--radius-card);
   background: var(--c-structure);
   color: var(--c-on-structure);
 }
-.rs-case--prevue {
-  background: var(--c-surface);
-  border: 2px solid var(--c-text);
-  box-sizing: border-box;
+.rs-droit__tete {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: var(--space-4);
 }
-.rs-case .picto {
-  width: 14px;
-  height: 14px;
+.rs-droit__tete h2 {
+  margin: 0;
+}
+.rs-droit__reste {
+  flex: none;
+  margin: 0;
+  color: var(--c-on-structure-secondary);
+  font: var(--t-petit-fort);
+}
+.rs-droit__reste b {
+  color: var(--c-structure-accent);
+  font: var(--t-section);
+}
+.rs-droit .rs-resume__detail {
+  margin: 0;
+}
+.rs-qui {
+  gap: 0;
+  overflow-wrap: anywhere;
+}
+.rs-lien {
+  align-self: flex-start;
+  min-height: var(--size-tap);
+  margin-bottom: calc(var(--space-2) * -1);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: var(--t-petit-fort);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.rs-code .champ__saisie {
+  font: var(--t-section);
+  letter-spacing: 0.2em;
+}
+/* en haut à droite : se connecter, ou son prénom */
+.rs-compte {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-2);
+  max-width: 11rem;
+  min-width: var(--size-tap);
+  min-height: var(--size-tap);
+  padding: 0 var(--space-4);
+  border: 0;
+  border-radius: var(--radius-pill);
+  corner-shape: round;
+  background: var(--c-surface);
+  box-shadow: var(--elevation-1);
+  color: var(--c-text);
+  font: var(--t-petit-fort);
+  cursor: pointer;
+}
+.rs-compte > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.rs-compte .picto {
+  flex: none;
+  width: 20px;
+  height: 20px;
+}
+:is(.rs-compte, .rs-lien, .rs-heure, .rs-jour, .rs-puce, .rs-resume__lien):focus-visible {
+  outline: 3px solid var(--c-text);
+  outline-offset: 2px;
+}
+.rs-droit .bouton:focus-visible {
+  outline-color: var(--c-on-structure);
+}
+button.rs-repeter {
+  width: 100%;
+  border: 0;
+  text-align: left;
 }
 
 /* collectif */
@@ -222,22 +280,6 @@ body {
 .rs-fait__rond .picto {
   width: 28px;
   height: 28px;
-}
-
-@media (min-width: 900px) {
-  .rs {
-    max-width: 34rem;
-    padding-top: var(--space-8);
-  }
-  .rs-action {
-    position: static;
-    margin-top: var(--space-4);
-    background: none;
-  }
-  .rs-page,
-  .rs-champs {
-    flex: none;
-  }
 }
 
 /* ---------- refonte du 25/12/2026 (Figma 190:147) ---------- */
@@ -540,3 +582,375 @@ body {
     opacity: 0;
   }
 }
+
+/* ---------- la grille (26/12/2026) ----------
+   Au téléphone : une colonne, le rappel au-dessus et le bouton principal en bas. À partir de l'iPad : le contenu à gauche ;
+   à droite, ce qu'on a choisi et le bouton principal restent à l'écran. */
+.rs-grille {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+.rs-corps,
+.rs-haut {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
+}
+.rs-cote {
+  display: contents;
+}
+.rs-haut {
+  order: -1;
+}
+.rs-grand {
+  display: none;
+}
+@media (max-width: 479px) {
+  .rs-compte {
+    padding: 0;
+    justify-content: center;
+    width: var(--size-tap);
+    border-radius: 50%;
+  }
+  .rs-compte > span {
+    display: none;
+  }
+}
+@media (min-width: 768px) {
+  .rs {
+    max-width: 34rem;
+    padding: var(--space-4) var(--space-6);
+  }
+  .rs:has(.rs-grille) {
+    max-width: 76rem;
+  }
+  .rs:has(.rs-grille) .rs-entete {
+    padding-inline: 0;
+  }
+  .rs-page {
+    flex: none;
+    padding-block: var(--space-2) var(--space-8);
+  }
+  .rs-champs {
+    flex: none;
+  }
+  .rs-grille {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 17rem;
+    align-items: start;
+    gap: var(--space-4);
+  }
+  .rs-cote {
+    position: sticky;
+    top: var(--space-4);
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+    max-height: calc(100dvh - var(--space-8));
+    overflow-y: auto;
+    /* l'ombre des cartes et le contour des boutons ne sont pas coupés */
+    margin: calc(var(--space-2) * -1);
+    padding: var(--space-2);
+  }
+  .rs-cote > * {
+    flex: none;
+  }
+  .rs-haut {
+    order: 0;
+  }
+  .rs-grand {
+    display: block;
+  }
+  .rs-action {
+    position: static;
+    margin: 0;
+    padding: 0;
+    background: none;
+  }
+  .rs-corps > .co-cartes {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(20rem, 1fr));
+    align-items: start;
+  }
+  /* la semaine entière : une colonne par jour, tous les horaires */
+  .rs-plan {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: var(--space-1);
+  }
+  .rs-plan__jour {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    min-width: 0;
+  }
+  .rs-plan__tete {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    margin: 0 0 var(--space-1);
+    padding: var(--space-1) 0;
+    border-radius: var(--radius-inner);
+    color: var(--c-text-secondary);
+    font: var(--t-petit);
+  }
+  .rs-plan__tete b {
+    color: var(--c-text);
+    font: var(--t-section);
+  }
+  .rs-plan__tete[data-auj] {
+    background: var(--c-sunken);
+  }
+  .rs-plan .rs-heure {
+    min-height: var(--size-tap);
+    padding: 0;
+    font: var(--t-petit-fort);
+    border-radius: var(--radius-inner);
+  }
+  .rs-plan__rien {
+    padding: var(--space-2) 0;
+    color: var(--c-text-secondary);
+    font: var(--t-petit);
+    text-align: center;
+  }
+}
+@media (min-width: 1100px) {
+  /* l'offre ouverte à gauche, les autres empilées à droite */
+  .rs-corps > .co-cartes:has(> .co-carte--ouverte) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-auto-flow: dense;
+  }
+  .rs-corps > .co-cartes > .co-carte--ouverte {
+    grid-column: 1;
+    grid-row: 1 / span 6;
+  }
+  .rs-corps > .co-cartes > .co-carte--pliee {
+    grid-column: 2;
+  }
+  .rs-grille {
+    grid-template-columns: minmax(0, 1fr) 22rem;
+    gap: var(--space-6);
+  }
+  .rs-plan {
+    gap: var(--space-2);
+  }
+  .rs-plan__jour {
+    gap: var(--space-2);
+  }
+}
+@media (hover: hover) {
+  .rs-heure:not([aria-pressed='true']):hover {
+    border-color: var(--c-text);
+  }
+}
+
+/* ---------- le parcours : une ligne de terrain, une balle qui va d'étape en étape ---------- */
+.rs-parcours {
+  --rond: 2.5rem;
+  position: relative;
+  margin-bottom: var(--space-4);
+  padding: var(--space-4) var(--space-1) var(--space-2);
+  border-radius: var(--radius-card);
+  background: var(--c-structure);
+  color: var(--c-on-structure);
+}
+.rs-parcours[hidden] {
+  display: none;
+}
+.rs-parcours ol {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(var(--n), minmax(0, 1fr));
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.rs-stop > * {
+  display: grid;
+  justify-items: center;
+  width: 100%;
+  min-height: 4.5rem;
+  align-content: start;
+  padding: 0 var(--space-1);
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: center;
+}
+.rs-stop > button {
+  cursor: pointer;
+}
+.rs-stop > button:focus-visible {
+  outline: 3px solid var(--c-on-structure);
+  outline-offset: -2px;
+  border-radius: var(--radius-inner);
+}
+.rs-stop__rond {
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: var(--rond);
+  height: var(--rond);
+  margin-bottom: var(--space-1);
+  border-radius: 50%;
+  corner-shape: round;
+  background: var(--c-structure-raised);
+  color: var(--c-on-structure-secondary);
+}
+.rs-stop__rond .picto {
+  position: relative;
+  width: 1.25rem;
+  height: 1.25rem;
+}
+.rs-stop[data-fait] .rs-stop__rond {
+  color: var(--c-structure-accent);
+}
+/* la balle est posée derrière le picto de l'étape en cours */
+.rs-stop[aria-current] .rs-stop__rond {
+  background: none;
+  color: var(--c-on-primary);
+}
+.rs-stop__nom {
+  max-width: 100%;
+  color: var(--c-on-structure-secondary);
+  font: var(--t-petit-fort);
+}
+.rs-stop:is([aria-current], [data-fait]) .rs-stop__nom {
+  color: var(--c-on-structure);
+}
+.rs-stop__choix {
+  display: none; /* au téléphone, le résumé juste dessous le dit déjà */
+  max-width: 100%;
+  overflow: hidden;
+  color: var(--c-on-structure-secondary);
+  font: var(--t-petit);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.rs-trait {
+  position: absolute;
+  top: calc(var(--space-4) + var(--rond) / 2 - 1px);
+  left: calc(var(--space-1) + (100% - 2 * var(--space-1)) / var(--n) / 2);
+  right: calc(var(--space-1) + (100% - 2 * var(--space-1)) / var(--n) / 2);
+  height: 2px;
+  background: var(--c-structure-raised);
+}
+.rs-trait > i {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: var(--c-structure-accent);
+  transform: scaleX(calc(var(--i, 0) / (var(--n) - 1)));
+  transform-origin: left;
+}
+.rs-balle {
+  position: absolute;
+  top: var(--space-4);
+  left: var(--space-1);
+  width: calc((100% - 2 * var(--space-1)) / var(--n));
+  height: var(--rond);
+  transform: translateX(calc(var(--i, 0) * 100%));
+  pointer-events: none;
+}
+.rs-balle > i {
+  display: block;
+  width: var(--rond);
+  height: var(--rond);
+  margin: 0 auto;
+  border-radius: 50%;
+  corner-shape: round;
+  background: var(--c-primary);
+}
+.rs-parcours ol {
+  z-index: 1;
+}
+.rs-billet__ko {
+  display: block;
+  width: 8rem;
+  height: auto;
+  margin: 0 auto;
+}
+@media (min-width: 768px) {
+  .rs-stop__choix {
+    display: block;
+    font: var(--t-corps);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .rs-balle {
+    transition: transform 460ms cubic-bezier(0.45, 0.1, 0.45, 1);
+  }
+  .rs-trait > i {
+    transition: transform 460ms cubic-bezier(0.45, 0.1, 0.45, 1);
+  }
+  .rs-balle--vole > i {
+    animation: rs-vole 700ms both;
+  }
+  .rs-parcours:has(.rs-balle--vole) .rs-stop[aria-current] .picto {
+    animation: rs-parait 200ms 380ms both;
+  }
+  .rs-page--entre > * {
+    animation: rs-avance 260ms var(--ease-vif) both;
+  }
+  .rs-page--entre[data-sens='recule'] > * {
+    animation-name: rs-recule;
+  }
+  .rs-billet__ko {
+    animation: rs-saute 520ms var(--ease-vif) 620ms both;
+  }
+}
+@keyframes rs-vole {
+  0% {
+    transform: none;
+    animation-timing-function: cubic-bezier(0.2, 0.7, 0.4, 1);
+  }
+  33% {
+    transform: translateY(-1.5rem) scale(0.92);
+    animation-timing-function: cubic-bezier(0.6, 0, 0.8, 0.4);
+  }
+  66% {
+    transform: scale(1.08, 0.9);
+    animation-timing-function: cubic-bezier(0.2, 0.7, 0.4, 1);
+  }
+  82% {
+    transform: translateY(-0.375rem);
+    animation-timing-function: cubic-bezier(0.6, 0, 0.8, 0.4);
+  }
+  100% {
+    transform: none;
+  }
+}
+@keyframes rs-parait {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes rs-avance {
+  from {
+    opacity: 0;
+    transform: translateX(1.5rem);
+  }
+}
+@keyframes rs-recule {
+  from {
+    opacity: 0;
+    transform: translateX(-1.5rem);
+  }
+}
+@keyframes rs-saute {
+  from {
+    opacity: 0;
+    transform: translateY(2rem) scale(0.8);
+  }
+}
+/* un écran qui glisse ne fait jamais défiler la page de côté */
+.rs {
+  overflow-x: clip;
+}
+
+/* les avis, sous les formules */
+.rs-avis { display: flex; flex-direction: column; gap: var(--space-4); margin-top: var(--space-4); }
