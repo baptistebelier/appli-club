@@ -72,7 +72,8 @@
   };
 
   /* ---------- ma fiche joueur /Pista ---------- */
-  let fiche = null;
+  let fiche = null,
+    repondu = false; // j'ai répondu : la question suivante attend la prochaine ouverture de l'appli
   const place = x =>
     x.place
       ? (x.place === 1 ? '1er' : x.place + 'e') + (x.placeLo && x.placeLo !== x.place ? `–${x.placeLo}e` : '')
@@ -95,20 +96,71 @@
       BV.redessiner();
     });
   BV.fichePista = () => (fiche && fiche.linked ? tournois(fiche.linked.history, 12) : '');
-  BV.estCeToi = () =>
-    ((fiche && fiche.candidates) || [])
-      .slice(0, 1)
-      .map(
-        p =>
-          `<article class="carte pile"><h2 class="t-section">Est-ce toi ?</h2><p class="t-corps">Une fiche joueur /Pista porte ton nom${p.club ? `, au club ${esc(p.club)}` : ''}.</p>${tournois(p.history, 3)}<div class="bv-boutons">${BV.bouton('Oui, c’est moi', 'fichePista', { genre: 'surface', attr: ` data-id="${esc(p.id)}"` })}${BV.bouton('Ce n’est pas moi', 'pasMaFiche', { genre: 'discret', attr: ` data-id="${esc(p.id)}"` })}</div></article>`
-      )
-      .join('');
-  BV.A.fichePista = d =>
-    ecrireFiche({ player: d.id }).then(
-      () => BV.dire('Fiche reliée', 'Tes tournois apparaissent dans Mon jeu.'),
-      e => BV.dire('Fiche pas reliée', e.message, 'erreur')
+  /* « Est-ce toi ? » : tout ce qui permet de reconnaître la fiche, et ce que change la réponse */
+  const quand = d => {
+    const x = new Date(+d || d);
+    return isNaN(x) ? '' : `${x.getDate()} ${BV.moisCourt(x.getMonth())} ${x.getFullYear()}`;
+  };
+  const resultat = x =>
+    BV.ligne({
+      picto: 'trophee',
+      titre: x.tournament || 'Tournoi',
+      detail: [
+        /^\d{4}-\d\d-\d\d/.test(x.date || '') ? quand(x.date.slice(0, 10) + 'T12:00') : x.date,
+        x.club,
+        x.partner && 'avec ' + x.partner
+      ]
+        .filter(Boolean)
+        .join(' · '),
+      fin: `<b>${esc(place(x))}</b>`
+    });
+  BV.estCeToi = () => {
+    const l = (fiche && fiche.candidates) || [],
+      p = l[0];
+    if (!p || repondu) return '';
+    const h = p.history || [],
+      nom = [p.first, p.last].filter(Boolean).join(' '),
+      absent = '<span class="t-second">Non renseigné</span>';
+    return `<article class="carte pile bv-toi"><div class="bv-bloc__tete"><h2 class="t-section">Est-ce toi ?</h2>${l.length > 1 ? `<span class="t-petit t-second">1 sur ${l.length}</span>` : ''}</div>
+      <div class="bv-toi__qui">${window.Reglages.visage(nom, '', 48)}<div><p class="t-carte">${esc(nom)}</p><p class="t-petit t-second">Fiche joueur /Pista, reliée à aucun compte</p></div></div>
+      ${BV.fiche([
+        ['Téléphone', p.tel ? esc(p.tel) : absent],
+        [
+          'E-mail',
+          p.mail
+            ? `<span class="bv-toi__mail">${esc(p.mail)}</span>${p.aMoi ? '<br><b class="t-petit-fort">Le même que ton compte</b>' : ''}`
+            : absent
+        ],
+        ['Club', p.club ? esc(p.club) : absent],
+        ['Notée où', p.ou ? esc(p.ou) : ''],
+        ['Licence', p.licence ? `Se termine par ${esc(p.licence.replace(/^… /, ''))}` : absent],
+        ['Padel', p.rank ? `Classement ${esc(p.rank)}` : absent],
+        ['Tennis', p.tennisRank ? `Classement ${esc(p.tennisRank)}` : ''],
+        ['Créée le', p.since ? esc(quand(p.since)) : '']
+      ]).replace('bv-infos carte', 'bv-infos')}
+      ${
+        h.length
+          ? `<div><p class="t-petit-fort t-second">${BV.pluriel(h.length, 'tournoi terminé', 'tournois terminés')}${h.length > 3 ? ', les 3 derniers' : ''}</p>${BV.liste(h.slice(0, 3).map(resultat))}</div>`
+          : '<p class="t-petit t-second">Aucun tournoi terminé sur cette fiche pour l’instant.</p>'
+      }
+      <p class="t-petit">Si c’est toi, elle est reliée à ton compte et ses tournois arrivent dans Mon jeu.</p>
+      <div class="bv-boutons">${BV.bouton('Oui, c’est moi', 'fichePista', { genre: 'surface', attr: ` data-id="${esc(p.id)}"` })}${BV.bouton('Ce n’est pas moi', 'pasMaFiche', { genre: 'discret', attr: ` data-id="${esc(p.id)}"` })}</div></article>`;
+  };
+  /* la carte part tout de suite ; elle ne revient que si la réponse n'a pas pu être enregistrée */
+  const repondre = (corps, titre, texte) => {
+    repondu = true;
+    BV.redessiner();
+    return ecrireFiche(corps).then(
+      () => BV.dire(titre, texte),
+      e => {
+        repondu = false;
+        BV.redessiner();
+        BV.dire('Réponse pas enregistrée', e.message, 'erreur');
+      }
     );
-  BV.A.pasMaFiche = d => ecrireFiche({ dismiss: d.id }).catch(e => BV.dire('Pas enregistré', e.message, 'erreur'));
+  };
+  BV.A.fichePista = d => repondre({ player: d.id }, 'Fiche reliée', 'Tes tournois apparaissent dans Mon jeu.');
+  BV.A.pasMaFiche = d => repondre({ dismiss: d.id }, 'C’est noté', 'Cette fiche ne te sera plus proposée.');
   /* mes réglages suivent sur le compte et la fiche /Pista : nom, licence, classement */
   BV.suivreJeu = v =>
     D.mode === 'live' && ecrireFiche({ licence: v.lic.trim(), rank: /^\d+$/.test(v.pl) ? v.pl : '' }).catch(() => {});

@@ -268,7 +268,15 @@
     };
     publier({ kind: 'perf', res });
     D.modifier('member', D.moi, m => (m.res = [res].concat(m.res || [])));
-    BV.dire(gagne ? 'Bravo !' : 'C’est noté', 'Ton match est dans ton palmarès.');
+    if (gagne && !D.prefs().fetesNon)
+      BV.feterVite(v.perf ? 'perf' : 'match', {
+        score: res.sc,
+        contre: v.opp,
+        suite: M.suiteVictoires((M.fiche(D.moi).res || []).map(x => x.w)),
+        lui: v.or.length < 6 ? v.or : '',
+        moi: v.or && v.or.length < 6 ? BV.net(M.fiche(D.moi).r) : ''
+      });
+    else BV.dire(gagne ? 'Bravo !' : 'C’est noté', 'Ton match est dans ton palmarès.');
   });
   BV.envoi('sondage', v => {
     const o = [1, 2, 3, 4, 5, 6].map(n => v['o' + n]).filter(Boolean);
@@ -431,7 +439,7 @@
 
   /* ---------- écrire : le champ du bas d'une discussion ou de commentaires ---------- */
   BV.composer = (ref, invite, partage) =>
-    `<form class="bv-composer" data-form="ecrire" data-id="${esc(ref)}" data-brouillon="${esc(ref)}" autocomplete="off">${partage ? `<button class="bouton-picto bouton-picto--plat" type="button" data-a="partagerDans" data-id="${esc(ref)}" aria-label="Partager une partie ou un événement">${P('plus')}</button>` : ''}<span class="bv-champ-msg"><textarea class="bv-saisie" name="x" rows="1" placeholder="${esc(invite)}" aria-label="${esc(invite)}"></textarea><label class="bouton-picto bouton-picto--plat bv-joindre" aria-label="Joindre une photo">${P('photo')}<input type="file" name="photo" accept="image/*"></label></span><button class="bouton-picto bv-envoyer" type="submit" aria-label="Envoyer">${P('envoyer')}</button></form>`;
+    `<form class="bv-composer" data-form="ecrire" data-id="${esc(ref)}" data-brouillon="${esc(ref)}" autocomplete="off">${partage ? `<button class="bouton-picto bouton-picto--plat" type="button" data-a="partagerDans" data-id="${esc(ref)}" aria-label="Partager une partie ou un événement">${P('plus')}</button>` : ''}<span class="bv-champ-msg"><textarea class="bv-saisie" name="x" rows="1" placeholder="${esc(invite)}" aria-label="${esc(invite)}"></textarea><button class="bouton-picto bouton-picto--plat bv-ko" type="button" data-a="autocollants" data-id="${esc(ref)}" aria-label="Envoyer un autocollant">${P('autocollant')}</button><label class="bouton-picto bouton-picto--plat bv-joindre" aria-label="Joindre une photo">${P('photo')}<input type="file" name="photo" accept="image/*"></label></span><button class="bouton-picto bv-envoyer" type="submit" aria-label="Envoyer">${P('envoyer')}</button></form>`;
   BV.envoi('ecrire', async (v, f) => {
     const m = fichierDe(f, 'photo');
     if (!v.x && !m) return false;

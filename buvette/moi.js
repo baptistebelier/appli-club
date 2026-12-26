@@ -21,6 +21,7 @@
       .slice(0, 10);
     return `${BV.pageTrophees()}
       ${R.bloc('Cadre de ta photo', BV.galerieCadres())}
+      ${R.bloc('Récompenses', BV.mesFetes())}
       ${top.length > 2 ? R.bloc('Les plus actifs du club', BV.liste(top.map(([k, v], j) => BV.ligne({ href: '#/adherent/' + k, avant: `<span class="bv-rang">${j + 1}</span>`, titre: M.nom(k), choisi: k === D.moi, fin: `<b>${BV.nombre(v)}</b>` })))) : ''}`;
   };
 
@@ -201,6 +202,7 @@
     team: ['Mon équipe', 'Convocations et scores'],
     live: ['Rencontres en direct', ''],
     play: ['Parties', 'Une partie de mon niveau'],
+    carnet: ['Carnet de parties', 'Après une partie, pour la noter'],
     follow: ['Adhérents suivis', 'Leurs résultats'],
     mine: ['Mes publications', 'Réactions et commentaires']
   };
@@ -325,6 +327,7 @@
     M.active('bar')
       ? BV.ligne({ href: '#/points', picto: 'bar', titre: 'Mes points du bar', detail: BV.pluriel(M.solde(), 'point') })
       : '',
+    BV.ligne({ href: '#/carnet', picto: 'statistiques', titre: 'Mon carnet de parties' }),
     BV.ligne({
       href: '#/adherent/' + D.moi,
       picto: 'joueur',

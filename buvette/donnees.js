@@ -19,6 +19,7 @@
     comptes: {},
     solde: { earned: 0, rules: {} },
     lus: {}, // par discussion : jusqu'où tous les autres ont lu
+    recus: {}, // et jusqu'où leurs appareils ont reçu
     code: '',
     abonnes: {},
     plusAnciens: {}, // discussions qui ont des messages plus anciens sur le serveur
@@ -246,6 +247,7 @@
     counts: 'comptes',
     wallet: 'solde',
     reads: 'lus',
+    recv: 'recus',
     fol: 'abonnes'
   };
   async function synchroniser(forcer) {
@@ -332,6 +334,7 @@
     'comptes',
     'solde',
     'lus',
+    'recus',
     'code',
     'abonnes',
     'plusAnciens',
@@ -340,8 +343,9 @@
   ];
   let attendu = 0;
   function retenir() {
-    clearTimeout(attendu);
+    if (attendu) return; // des synchros qui se suivent ne repoussent pas la copie
     attendu = setTimeout(() => {
+      attendu = 0;
       if (D.mode !== 'live' || !D.rev) return;
       const o = { items: donnees };
       GARDES.forEach(k => (o[k] = D[k]));
@@ -378,6 +382,7 @@
   function oublier() {
     window.Appareil.memoire.vider();
     clearTimeout(attendu);
+    attendu = 0;
     remettreAZero();
     Object.assign(D, VIDE());
   }
