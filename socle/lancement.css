@@ -3,7 +3,7 @@
    (socle/lancement.js), sans rien retarder ; il laisse passer les touchers, et s'efface seul si un script échoue. */
 :root { --l-fond: #74102a; --l-logo: #f6dde3; --l-accent: #ff3d6b; }
 /* la place de la barre de défilement prend la même couleur, sinon une bande claire reste au bord */
-:root[data-app]:has(.lancement:not([data-parti])) { background: var(--l-fond); }
+:root[data-app]:not([data-sans-lancement]):has(.lancement:not([data-parti])) { background: var(--l-fond); }
 .lancement {
   --l-cote: min(66vmin, 400px);
   --l-nom: 2.25rem;
@@ -16,6 +16,7 @@
   color: var(--l-logo);
   animation: lancement-parti 160ms 8s forwards;
 }
+:root[data-sans-lancement] .lancement { display: none; }
 .lancement svg { position: absolute; left: 50%; top: 48%; width: var(--l-cote); height: var(--l-cote); transform: translate(-50%, -50%); fill: currentColor; }
 .lancement .accent { fill: var(--l-accent); }
 .lancement__nom { position: absolute; inset: auto 0 calc(5.5% + var(--safe-bas, 0px)); text-align: center; font: 400 var(--l-nom)/1.1 var(--font-titre, 'Anton', sans-serif); }

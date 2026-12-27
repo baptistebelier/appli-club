@@ -1108,3 +1108,473 @@ body {
 .ve-fonce .ve-puce {
   padding-inline: 0.625rem;
 }
+
+/* ---------- l'accueil : la carte prend la couleur de son casier à mesure qu'il avance ---------- */
+:root[data-app='vestiaire'] {
+  --k-neutre: #d8d3cd;
+}
+.ve-cartes {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+.ve-carte {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-height: 5.5rem;
+  padding-right: var(--space-4);
+  border-radius: var(--radius-card);
+  background: var(--c-surface);
+  box-shadow: var(--elevation-1);
+  color: var(--c-text);
+  overflow: hidden;
+  isolation: isolate;
+}
+.ve-carte__niveau {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--k);
+  opacity: 0.38;
+  transform-origin: left;
+  transition:
+    transform 420ms var(--ease-vif),
+    opacity var(--duree-entree) var(--ease-vif);
+}
+.ve-carte[data-fait] {
+  color: var(--k-encre);
+}
+.ve-carte[data-fait] .ve-carte__niveau {
+  opacity: 1;
+}
+.ve-carte[data-repos] :is(.ve-carte__picto, .ve-carte__nom) {
+  opacity: 0.6;
+}
+.ve-carte__corps {
+  flex: 1;
+  min-width: 0;
+  align-self: stretch;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.75rem 0.75rem 0.75rem var(--space-4);
+  border: 0;
+  border-radius: var(--radius-card);
+  background: none;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.ve-carte__corps:focus-visible {
+  outline-offset: -3px;
+}
+.ve-carte__picto {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 3rem;
+  height: 3rem;
+  border-radius: calc(var(--radius-card) - 0.5rem);
+  background: var(--k);
+  color: var(--k-encre);
+}
+.ve-carte[data-fait] .ve-carte__picto {
+  background: #ffffff80;
+}
+.ve-carte__textes {
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+  min-width: 0;
+}
+.ve-carte__nom {
+  font: var(--t-section);
+  text-transform: uppercase;
+  overflow-wrap: anywhere;
+}
+.ve-carte__detail {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  font: var(--t-petit);
+  overflow-wrap: anywhere;
+}
+.ve-carte:active {
+  transform: scale(0.99);
+}
+.ve-coche--ronde {
+  width: 3rem;
+  height: 3rem;
+  border-radius: 50%;
+  corner-shape: round;
+}
+.ve-carte .ve-coche--ronde[aria-checked='true'] {
+  background: var(--k-encre);
+  color: var(--k);
+}
+
+/* ---------- ressentis : une ou plusieurs réponses ---------- */
+.ve-ressentis {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+.ve-ressentis > button,
+.ve-puces > button {
+  min-height: var(--size-tap);
+  padding: 0 0.875rem;
+  border: 0;
+  border-radius: var(--radius-pill);
+  corner-shape: round;
+  background: var(--c-sunken);
+  color: var(--c-text);
+  font: var(--t-petit-fort);
+  cursor: pointer;
+}
+.ve-ressentis > button {
+  padding: 0 0.25rem;
+}
+:is(.ve-ressentis, .ve-puces) > button[aria-checked='true'] {
+  background: var(--c-text);
+  color: var(--c-surface);
+}
+:is(.ve-ressentis, .ve-puces, .ve-pictos) > button:focus-visible,
+.ve-objchoix:focus-visible,
+.ve-dos:focus-visible {
+  outline: 2px solid var(--c-text);
+  outline-offset: 2px;
+}
+
+/* ---------- projets et objectifs ---------- */
+.ve-rail {
+  display: flex;
+  gap: var(--space-1);
+  margin-top: 0.375rem;
+}
+.ve-rail > i {
+  flex: 1;
+  height: 0.5rem;
+  border-radius: var(--radius-pill);
+  background: var(--c-sunken);
+  overflow: hidden;
+}
+.ve-rail > i > b {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--k);
+}
+.ve-fonce .ve-rail > i {
+  background: var(--c-structure-raised);
+}
+.ve-fonce .ve-rail > i > b {
+  background: var(--c-structure-accent);
+}
+.ve-pct {
+  flex: none;
+  font: var(--t-corps-fort);
+  font-variant-numeric: tabular-nums;
+}
+.ve-gros {
+  font: var(--t-ecran);
+  font-size: 2.5rem;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+.ve-dossiers {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr));
+  gap: 1.25rem var(--space-4);
+}
+.ve-dos {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+  min-height: 10rem;
+  margin-top: 0.875rem;
+  padding: var(--space-4) 0.75rem 0.75rem;
+  border: 0;
+  border-radius: 0 0.875rem 0.875rem 0.875rem;
+  corner-shape: round;
+  background: var(--k);
+  color: var(--k-encre);
+  text-align: left;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.ve-dos__onglet {
+  position: absolute;
+  left: 0;
+  top: -0.875rem;
+  width: 55%;
+  height: 1rem;
+  border-radius: 0.625rem 0.625rem 0 0;
+  corner-shape: round;
+  background: var(--k);
+}
+.ve-dos > .picto {
+  width: 1.75rem;
+  height: 1.75rem;
+}
+.ve-dos__bas {
+  margin-top: auto;
+}
+.ve-dos .ve-rail {
+  width: 100%;
+  margin: 0;
+}
+.ve-dos .ve-rail > i {
+  background: #ffffff73;
+}
+.ve-dos .ve-rail > i > b {
+  background: var(--k-encre);
+}
+.ve-dos--plus {
+  align-items: center;
+  justify-content: center;
+  border: 2px dashed var(--c-text-secondary);
+  border-radius: 0.875rem;
+  background: none;
+  color: var(--c-text);
+  text-align: center;
+}
+.ve-dos:active {
+  transform: scale(0.98);
+}
+.ve-anneau {
+  position: relative;
+  width: 14rem;
+  height: 14rem;
+  margin: 0 auto;
+}
+.ve-anneau > svg {
+  width: 100%;
+  height: 100%;
+  fill: none;
+  stroke: var(--c-sunken);
+  stroke-width: 10;
+}
+.ve-anneau__fait {
+  stroke: var(--k);
+  stroke-linecap: round;
+  transition: stroke-dasharray 420ms var(--ease-vif);
+}
+.ve-anneau > div {
+  position: absolute;
+  inset: 1.75rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.25rem;
+  text-align: center;
+}
+.ve-anneau > div > .picto {
+  width: 2rem;
+  height: 2rem;
+}
+.ve-recherche {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 3rem;
+  padding: 0 var(--space-4);
+  border-radius: var(--radius-control, 0.75rem);
+  background: var(--c-surface);
+  color: var(--c-text-secondary);
+}
+.ve-recherche > input {
+  flex: 1;
+  min-width: 0;
+  height: 3rem;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: none;
+  color: var(--c-text);
+  font: var(--t-corps);
+  font-size: max(1rem, 16px);
+}
+.ve-recherche > input::placeholder {
+  color: var(--c-text-secondary);
+}
+.ve-recherche:focus-within {
+  box-shadow: inset 0 0 0 2px var(--c-text);
+}
+.ve-pictos {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(2.75rem, 1fr));
+  gap: var(--space-2);
+}
+.ve-pictos > button {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  padding: 0;
+  border: 0;
+  border-radius: 0.625rem;
+  background: var(--c-sunken);
+  color: var(--c-text);
+  cursor: pointer;
+}
+.ve-pictos > button[aria-checked='true'] {
+  background: var(--k);
+  color: var(--k-encre);
+  box-shadow: inset 0 0 0 2px var(--k-encre);
+}
+.ve-puces,
+.ve-rapides {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.ve-rapides {
+  justify-content: center;
+}
+/* noter : l'objectif en haut, la quantité en grand */
+.ve-objchoisis {
+  display: flex;
+  gap: var(--space-2);
+  margin-inline: calc(-1 * var(--space-4));
+  padding: 2px var(--space-4);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.ve-objchoix {
+  flex: none;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.375rem;
+  width: 7rem;
+  padding: 0.625rem 0.25rem;
+  border: 0;
+  border-radius: var(--radius-card);
+  background: var(--c-surface);
+  color: var(--c-text);
+  font: var(--t-petit-fort);
+  text-align: center;
+  cursor: pointer;
+}
+.ve-objchoix > span:not(.ve-tuile) {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  max-width: 100%;
+  font-size: 0.8125rem;
+  overflow-wrap: anywhere;
+}
+.ve-objchoix > b {
+  margin-top: auto;
+}
+.ve-objchoix[aria-checked='true'] {
+  background: var(--c-structure);
+  color: var(--c-on-structure);
+  box-shadow: inset 0 0 0 2px var(--c-on-structure);
+}
+.ve-grandpas {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+.ve-grandpas > .bouton-picto {
+  flex: none;
+  width: 3.5rem;
+  height: 3.5rem;
+  background: var(--c-sunken);
+}
+.ve-grandpas > label {
+  flex: 1;
+  min-width: 0;
+  text-align: center;
+}
+.ve-grandpas input {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-inner);
+  background: none;
+  color: inherit;
+  font: var(--t-ecran);
+  font-size: 3.25rem;
+  line-height: 1.2;
+  text-align: center;
+}
+.ve-avant {
+  position: relative;
+  height: 1rem;
+  border-radius: var(--radius-pill);
+  background: var(--c-sunken);
+  overflow: hidden;
+}
+.ve-avant > * {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: var(--k);
+}
+.ve-avant > b {
+  opacity: 0.45;
+}
+.ve-lien--centre {
+  align-self: center;
+  border: 0;
+  background: none;
+}
+button.ve-lien {
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+.ve-curseur {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: var(--size-tap);
+  margin: 0;
+  background: none;
+  cursor: pointer;
+}
+.ve-curseur::-webkit-slider-runnable-track {
+  height: 0.75rem;
+  border-radius: var(--radius-pill);
+  background: linear-gradient(to right, var(--k) var(--v), var(--c-sunken) var(--v));
+}
+.ve-curseur::-moz-range-track {
+  height: 0.75rem;
+  border-radius: var(--radius-pill);
+  background: linear-gradient(to right, var(--k) var(--v), var(--c-sunken) var(--v));
+}
+.ve-curseur::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 2rem;
+  height: 2rem;
+  margin-top: -0.625rem;
+  border: 2px solid var(--c-text);
+  border-radius: 50%;
+  background: var(--c-primary);
+}
+.ve-curseur::-moz-range-thumb {
+  box-sizing: border-box;
+  width: 2rem;
+  height: 2rem;
+  border: 2px solid var(--c-text);
+  border-radius: 50%;
+  background: var(--c-primary);
+}
+.ve-moment__corps.ve-pile {
+  width: min(100%, 24rem);
+}
+@media (prefers-reduced-motion: reduce) {
+  .ve-carte__niveau,
+  .ve-anneau__fait {
+    transition: none;
+  }
+}

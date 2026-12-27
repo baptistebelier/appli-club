@@ -12,6 +12,19 @@
   } catch (e) {
     /* stockage interdit : le mode de l'appareil */
   }
+  /* un seul logo par ouverture : pas d'écran de lancement quand l'appli vient de se recharger pour une mise à jour
+     (socle/appareil.js), ni dans une appli installée dont la page porte data-lancement="systeme" : le téléphone a déjà montré le sien */
+  try {
+    if (sessionStorage.getItem('relance')) racine.dataset.sansLancement = '';
+    sessionStorage.removeItem('relance');
+  } catch (e) {
+    /* stockage interdit : l'écran s'affiche */
+  }
+  if (
+    racine.dataset.lancement === 'systeme' &&
+    (navigator.standalone === true || matchMedia('(display-mode: standalone)').matches)
+  )
+    racine.dataset.sansLancement = '';
   const ecran = () => doc.getElementById('lancement');
   function fini() {
     const el = ecran();

@@ -64,13 +64,23 @@ body {
   opacity: 0;
 }
 
-/* le bouton principal reste en bas de l'écran */
+/* le bouton principal reste en bas de l'écran. Fond uni et pleine largeur : Safari (iOS 26) teinte sa barre avec la couleur de
+   l'élément collé au bord ; avec un dégradé, il prenait celle de l'ombre du bouton (bande verte, 27/12/2026) */
 .rs-action {
   position: sticky;
   bottom: 0;
-  margin-top: auto;
-  padding: var(--space-4) 0 calc(var(--safe-bas, 0px) + var(--space-2));
-  background: linear-gradient(transparent, var(--c-background) 30%);
+  z-index: 2;
+  margin: auto calc(-1 * var(--space-4)) 0;
+  padding: var(--space-1) var(--space-4) calc(var(--safe-bas, 0px) + 0.75rem);
+  background: var(--c-background);
+}
+.rs-action::before {
+  content: '';
+  position: absolute;
+  inset: auto 0 100%;
+  height: var(--space-4);
+  background: linear-gradient(transparent, var(--c-background));
+  pointer-events: none;
 }
 .rs-action .bouton {
   width: 100%;
@@ -680,6 +690,9 @@ button.rs-repeter {
     padding: 0;
     background: none;
   }
+  .rs-action::before {
+    content: none;
+  }
   .rs-corps > .co-cartes {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(20rem, 1fr));
@@ -884,3 +897,12 @@ button.rs-repeter {
 /* un message se pose au-dessus du bouton du bas, jamais dessus */
 body:has(.rs-action) { --decalage-bas: 4.75rem; }
 body:has(.rs-action .bouton + .bouton) { --decalage-bas: 8.5rem; }
+
+/* se connecter : un code, ou le mot de passe /RAM */
+.rs-mdp {
+  display: flex;
+  flex-direction: column;
+}
+.rs-mdp[hidden] {
+  display: none;
+}

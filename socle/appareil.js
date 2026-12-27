@@ -42,6 +42,11 @@
         const a = document.activeElement;
         if ((a && /^(INPUT|TEXTAREA)$/.test(a.tagName)) || document.querySelector('dialog[open]'))
           return setTimeout(recharger, 4000);
+        try {
+          sessionStorage.setItem('relance', '1'); // sans repasser par l'écran de lancement (socle/lancement.js)
+        } catch (e) {
+          /* stockage interdit : l'écran repasse */
+        }
         location.reload();
       };
       recharger();

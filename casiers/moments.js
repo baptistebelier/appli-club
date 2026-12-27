@@ -27,7 +27,7 @@
           )
         )
       ) +
-      '<p class="t-petit t-second ve-centre">Les objectifs s’ajoutent plus tard, si tu en veux.</p>',
+      '<p class="t-petit t-second ve-centre">Les rythmes et les projets s’ajoutent plus tard, si tu en veux.</p>',
     pied: () => VE.bouton('Commencer', 'commencer', { genre: 'principal' })
   };
   A.choisirPremier = d => {
@@ -73,6 +73,32 @@
     d.innerHTML = `<div class="ve-moment__corps">${ko('trop-content', 200)}<p class="ve-moment__nombre">${t.cible}</p><h1 class="t-ecran">jours de suite</h1><p class="t-petit t-second">${esc(GRANDS[t.id])}. Tu gagnes la plaque ${t.cible}.</p></div><div class="ve-moment__pied"><button class="bouton bouton--principal bouton--plein" type="button" data-a="finMoment">Continuer</button>${navigator.share ? VE.bouton('Partager', 'partagerMoment', { picto: 'partager' }) : ''}</div>`;
     d.showModal();
   }
+  /* ce qui attend la fin du moment à l'écran : une autre fête, puis l'humeur */
+  const file = [];
+  VE.apresMoment = f => (document.getElementById('ve-moment').open ? file.push(f) : f());
+  document.getElementById('ve-moment').addEventListener('close', e => {
+    while (file.length && !e.target.open) file.shift()();
+  });
+  /* un objectif vient d'atteindre son total */
+  VE.feterObjectif = oid =>
+    VE.apresMoment(() => {
+      const o = V.objectif(D.etat, oid),
+        p = V.projetDe(D.etat, oid);
+      if (!o) return;
+      const l = V.notes(D.etat, o),
+        j = l.length ? V.ecart(l[0], l[l.length - 1]) + 1 : 0,
+        n = p.objs.filter(x => V.acheve(D.etat, x)).length,
+        tout = n === p.objs.length,
+        d = document.getElementById('ve-moment');
+      VE.fermer();
+      d.dataset.texte = `${o.nom} : objectif atteint dans mon /Vestiaire`;
+      d.innerHTML = `<div class="ve-moment__corps ve-pile">${ko('emoji-confettis', 180)}<p class="t-petit-fort t-second">${esc(p.nom)}</p><h1 class="ve-gros">${esc(tout && n > 1 ? 'Projet terminé\u00a0!' : `${o.nom}, c’est\u00a0fini\u00a0!`)}</h1><p>${esc(VE.pourcent(o) ? '100 %' : VE.qte(o.total, o))}${j ? ` en ${VE.pluriel(j, 'jour')}` : ''}.</p><div class="carte ve-pile ve-pile--serree">${VE.rail(p)}<p class="t-petit t-second">${VE.pluriel(n, 'objectif atteint', 'objectifs atteints')} sur ${p.objs.length}</p></div></div><div class="ve-moment__pied"><button class="bouton bouton--principal bouton--plein" type="button" data-a="finMoment">Continuer</button>${VE.bouton('Choisir la suite', 'suiteObjectif', { data: `data-id="${p.id}"` })}</div>`;
+      d.showModal();
+    });
+  A.suiteObjectif = d => {
+    A.finMoment();
+    VE.aller('objneuf', d.id);
+  };
   A.finMoment = () => document.getElementById('ve-moment').close();
   A.partagerMoment = () =>
     navigator.share({ text: document.getElementById('ve-moment').dataset.texte }).catch(() => {});

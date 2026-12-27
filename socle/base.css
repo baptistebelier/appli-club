@@ -61,6 +61,8 @@ a { color: inherit; }
 /* Focus clavier : anneau de 2 px de la couleur du texte, à 3 px du bord, jamais au doigt */
 :focus { outline: none; }
 :focus-visible { outline: 2px solid var(--c-text); outline-offset: 3px; }
+/* la page et le titre d'un panneau reçoivent le focus pour la lecture à voix haute, on n'y agit pas : jamais entourés (Safari le faisait au doigt) */
+:is(main, .panneau__titre):focus-visible { outline: none; }
 
 /* Lecteurs d'écran seulement */
 .lecteur {

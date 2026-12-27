@@ -25,7 +25,7 @@
   let H = null;
   const valeur = () => V.valeur(D.etat, V.casier(D.etat, H.id), H.d);
   const peindre = () =>
-    VE.panneau('Tu te sens comment ?', VE.choixHumeurs((valeur() || {}).h, 'humeur'), {
+    VE.panneau('C’était comment ?', VE.choixHumeurs((valeur() || {}).h, 'humeur'), {
       sous: `${V.casier(D.etat, H.id).nom}, c’est coché. Choisis-en une ou plusieurs.`,
       pied: VE.bouton((valeur() || {}).h ? 'C’est noté' : 'Pas maintenant', 'finHumeur', {
         genre: (valeur() || {}).h ? 'principal' : 'surface'
@@ -33,12 +33,10 @@
     });
   /* seulement aujourd'hui et quand la case vient d'être cochée ; une grande série se fête d'abord */
   VE.demanderHumeur = (id, d) => {
-    const c = V.casier(D.etat, id),
-      fete = document.getElementById('ve-moment');
+    const c = V.casier(D.etat, id);
     if (!c || !c.hum || d !== D.auj() || !V.fait(D.etat, c, d)) return;
     H = { id, d };
-    if (fete.open) fete.addEventListener('close', peindre, { once: true });
-    else peindre();
+    VE.apresMoment(peindre);
   };
   A.humeur = d => {
     const v = valeur();

@@ -13,8 +13,9 @@
     else if (v.n) l.push(VE.nombre(v.n) + ' notés');
     if (v.s) l.push(v.s);
     if (v.m) l.push(VE.duree(v.m));
-    if (v.x) l.push(VE.RESSENTIS[v.x - 1]);
+    V.ressentis(v).forEach(i => l.push(VE.RESSENTIS[i - 1]));
     (v.h || []).forEach(k => l.push(VE.HUMEURS[k][0]));
+    VE.notesDuJour(c, d).forEach(([o, n]) => l.push(`${o.nom} : ${VE.ajout(n, o)}`));
     return l.join(', ');
   };
   function etatDuJour(c, d) {
@@ -23,15 +24,17 @@
       r = VE.resume(c, d);
     if (r) return r;
     if (v.f) return v.a ? 'Coché à ' + VE.heure(v.a) : 'Coché';
-    return V.prevu(c, d) ? 'Pas encore coché' : 'Pas prévu aujourd’hui';
+    if (!V.prevu(c, d)) return 'Pas prévu aujourd’hui';
+    return VE.enCours(c) || (c.obj ? VE.objectif(c) : 'Pas encore coché');
   }
-  /* les cases de la semaine, les repas du jour ou la barre de l'objectif */
-  function avancee(c, d) {
-    if (!c.obj) return '';
-    const n = c.obj.par === 's' ? V.total(D.etat, c, V.semaine(d)) : V.quantite(D.etat, c, d);
-    if (c.obj.n <= 7 && Number.isInteger(c.obj.n))
-      return `<span class="ve-parts" ${VE.fond(c.c)}>${Array.from({ length: c.obj.n }, (_, i) => `<i${i < n ? ' data-fait' : ''}></i>`).join('')}</span>`;
-    return VE.jauge(n / c.obj.n, c.c);
+  /* la carte d'un casier : la couleur y monte avec la quantité du jour, et la remplit quand la case est cochée.
+     Le rond coche, le reste ouvre le détail. */
+  function carte(c, d) {
+    const on = V.fait(D.etat, c, d),
+      n = !c.obj ? 0 : c.obj.par === 's' ? V.total(D.etat, c, V.semaine(d)) : V.quantite(D.etat, c, d),
+      part = on ? 1 : c.obj ? Math.min(1, n / c.obj.n) : 0,
+      ids = `data-id="${c.id}" data-d="${d}"`;
+    return `<div class="ve-carte" ${VE.fond(c.c)}${on ? ' data-fait' : ''}${on || V.prevu(c, d) ? '' : ' data-repos'}><span class="ve-carte__niveau" style="transform:scaleX(${Math.round(part * 100) / 100})"></span><button class="ve-carte__corps" type="button" data-a="noter" ${ids} data-cle="carte-${c.id}"><span class="ve-carte__picto">${P(c.p)}</span><span class="ve-carte__textes"><span class="ve-carte__nom">${esc(c.nom)}</span><span class="ve-carte__detail">${esc(etatDuJour(c, d))}</span></span></button><button class="ve-coche ve-coche--ronde" type="button" role="checkbox" aria-checked="${on}" aria-label="${esc(c.nom)}" data-a="cocher" ${ids} data-cle="coche-${c.id}">${on ? P('cocher') : ''}</button></div>`;
   }
 
   function semaine(auj) {
@@ -156,24 +159,7 @@
         VE.section(
           'Mes casiers',
           l.length
-            ? VE.liste(
-                l.map(c =>
-                  VE.ligne({
-                    avant: VE.tuile(c),
-                    titre: c.nom,
-                    detail: etatDuJour(c, auj),
-                    plus: avancee(c, auj),
-                    a: 'noter',
-                    data: `data-id="${c.id}" data-d="${auj}"`,
-                    fin: VE.coche(
-                      c,
-                      V.fait(D.etat, c, auj),
-                      'cocher',
-                      `data-id="${c.id}" data-d="${auj}" data-cle="coche-${c.id}"`
-                    )
-                  })
-                )
-              )
+            ? `<div class="ve-cartes">${l.map(c => carte(c, auj)).join('')}</div>`
             : VE.vide('dodo', 'Tout est en pause', 'Rouvre un casier quand tu veux reprendre.'),
           '<a class="ve-lien" href="#/casiers">Ranger</a>'
         ) +
@@ -184,8 +170,8 @@
   A.nouveau = () => VE.aller('nouveau');
 
   /* ---------- toucher une case ---------- */
-  const vibre = () =>
-    navigator.vibrate && !matchMedia('(prefers-reduced-motion: reduce)').matches && navigator.vibrate(10);
+  const vibre = (VE.vibre = () =>
+    navigator.vibrate && !matchMedia('(prefers-reduced-motion: reduce)').matches && navigator.vibrate(10));
   VE.changerCase = (id, d, dire) => {
     const c = V.casier(D.etat, id);
     if (!c || d > D.auj()) return;
@@ -194,17 +180,29 @@
       ici = d === D.auj(),
       v = V.cocher(c, avant, ici ? maintenant.getHours() + maintenant.getMinutes() / 60 : null);
     if (v && v.f && ici) v.a = maintenant.getTime();
-    if (!VE.tenter({ t: 'jour', id, d, v })) return;
+    // vider la case retire aussi ce qu'elle avait fait avancer ce jour-là ; « Annuler » remet tout
+    const retirees = v && v.f ? [] : VE.notesDuJour(c, d);
+    if (!VE.tenter([{ t: 'jour', id, d, v }, ...retirees.map(([o]) => ({ t: 'av', id: o.id, d, n: 0 }))])) return;
     vibre();
-    if (dire)
-      VE.annulable(v && v.f ? `${c.nom}, c’est coché` : `${c.nom}, case vidée`, VE.date.long(d), () => {
-        VE.tenter({ t: 'jour', id, d, v: avant || null });
-        VE.redessiner();
-      });
+    if (dire || retirees.length)
+      VE.annulable(
+        v && v.f ? `${c.nom}, c’est coché` : `${c.nom}, case vidée`,
+        retirees.length ? 'Ce que tu avais noté dans tes projets est retiré.' : VE.date.long(d),
+        () => {
+          VE.tenter([
+            { t: 'jour', id, d, v: avant || null },
+            ...retirees.map(([o, n]) => ({ t: 'av', id: o.id, d, n }))
+          ]);
+          VE.redessiner();
+        }
+      );
     VE.redessiner();
     if (v && v.f) VE.feter();
   };
   A.cocher = d => {
+    const c = V.casier(D.etat, d.id);
+    // un projet attend ce casier : on demande d'abord ce qui a avancé
+    if (c && !V.fait(D.etat, c, d.d) && V.proposes(D.etat, c.id).length) return VE.avancer({ cid: c.id, d: d.d });
     VE.changerCase(d.id, d.d, d.d !== D.auj());
     VE.demanderHumeur(d.id, d.d);
   };
@@ -303,31 +301,34 @@
               )
             : ''
         }${c.obj && c.obj.u !== 'fois' ? '' : bloc('Combien de temps ?', VE.segments('Durée', durees, String(v.m || ''), 'duree'))}${bloc(
-          'Comment tu t’es senti ?',
-          VE.segments(
-            'Ressenti',
-            VE.RESSENTIS.map((t, i) => [String(i + 1), t]),
-            String(v.x || ''),
-            'ressenti'
-          )
+          'C’était comment ?',
+          `<div class="ve-ressentis" role="group" aria-label="C’était comment ? Une ou plusieurs réponses">${VE.RESSENTIS.map((t, i) => `<button type="button" role="checkbox" aria-checked="${V.ressentis(v).includes(i + 1)}" data-a="ressenti" data-v="${i + 1}">${t}</button>`).join('')}</div>`
         )}</div>`
       );
     }
     if (c.hum || (v.h || []).length)
-      cartes.push(`<div class="carte ve-pile">${bloc('Ton humeur', VE.choixHumeurs(v.h, 'humeurNote'))}</div>`);
+      cartes.push(
+        `<div class="carte ve-pile">${bloc(!c.obj || sport ? 'Tes émotions' : 'C’était comment ?', VE.choixHumeurs(v.h, 'humeurNote'))}</div>`
+      );
     const sous = `${VE.date.long(N.d)}${c.obj ? ', ' + VE.objectif(c).toLowerCase() : v.f ? ', c’est coché' : ''}`;
     VE.panneau(
       c.nom,
       cartes.join('') +
-        `<div class="ve-deux">${VE.bouton('Voir le casier', 'voirCasier', { data: `data-id="${c.id}"` })}${VE.bouton(c.obj ? 'Modifier l’objectif' : 'Régler', 'regler', { data: `data-id="${c.id}"` })}</div>`,
+        VE.projetsANoter(c, N.d) +
+        `<div class="ve-deux">${VE.bouton('Voir le casier', 'voirCasier', { data: `data-id="${c.id}"` })}${VE.bouton(c.obj ? 'Modifier le rythme' : 'Régler', 'regler', { data: `data-id="${c.id}"` })}</div>`,
       { sous, pied: parRepas && !sport ? '' : VE.bouton('Enregistrer', 'garderNote', { genre: 'principal' }) }
     );
   }
   VE.compteur = (id, n, a, pas) =>
     `<span class="plus-moins ve-compteur"><button class="bouton-picto" type="button" data-a="${a}" data-n="${-pas}" aria-label="Moins">${P('moins')}</button><input id="${id}" class="plus-moins__valeur" inputmode="decimal" autocomplete="off" maxlength="6" value="${String(n).replace('.', ',')}"><button class="bouton-picto" type="button" data-a="${a}" data-n="${pas}" aria-label="Plus">${P('plus')}</button></span>`;
-  VE.lireNombre = id => {
+  VE.lireNombre = (id, max = 9999) => {
     const i = document.getElementById(id);
-    return i ? Math.min(9999, Math.max(0, Math.round((parseFloat(i.value.replace(',', '.')) || 0) * 10) / 10)) : 0;
+    return i
+      ? Math.min(
+          max,
+          Math.max(0, Math.round((parseFloat(i.value.replace(/\s/g, '').replace(',', '.')) || 0) * 10) / 10)
+        )
+      : 0;
   };
   VE.poserNombre = (id, n) =>
     (document.getElementById(id).value = String(Math.max(0, Math.round(n * 10) / 10)).replace('.', ','));
@@ -373,7 +374,8 @@
   };
   A.ressenti = d => {
     avantPeindre();
-    N.v.x = N.v.x === +d.v ? 0 : +d.v;
+    const l = V.ressentis(N.v);
+    N.v.x = l.includes(+d.v) ? l.filter(i => i !== +d.v) : [...l, +d.v];
     peindre();
   };
   A.humeurNote = d => {

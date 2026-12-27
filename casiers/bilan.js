@@ -23,6 +23,7 @@
       objectifs = l.filter(c => c.obj && !V.enPause(c));
     return (
       `<section class="ve-fonce"><p class="t-petit-fort t-second">Cases cochées</p><p class="ve-enorme">${n}</p><p class="t-petit t-second">${a ? phrase + suite : n ? 'Ta première semaine' + suite : 'Rien de coché pour l’instant' + suite}.</p></section>` +
+      VE.projetsAvances(s, 'cette semaine') +
       VE.section(
         'Par casier',
         VE.liste(
@@ -42,7 +43,7 @@
       ) +
       (objectifs.length
         ? VE.section(
-            'Mes objectifs',
+            'Mes rythmes',
             VE.liste(
               objectifs.map(c => {
                 const nom = `${VE.unite(c.obj.n, c.obj.u)} par ${c.obj.par === 's' ? 'semaine' : 'jour'}`;
@@ -59,7 +60,7 @@
                 return VE.ligne({
                   titre: nom,
                   detail: passes.length
-                    ? `Atteint ${VE.pluriel(ok, 'jour')} sur ${passes.length}`
+                    ? `Tenu ${VE.pluriel(ok, 'jour')} sur ${passes.length}`
                     : 'Rien de prévu pour l’instant',
                   plus: VE.jauge(passes.length ? ok / passes.length : 0, c.c)
                 });
@@ -96,6 +97,7 @@
           fort: s.includes(auj)
         }))
       )}</section>` +
+      VE.projetsAvances(jours, 'ce mois-ci') +
       VE.section(
         'Par casier',
         VE.liste(

@@ -787,7 +787,7 @@
   const carteClient = () => {
     const m = E.moi;
     if (!m || !m.verifie)
-      return `<button class="ligne rs-repeter" type="button" data-a="mesFormules">${P('joueur')}<span class="ligne__textes"><span class="ligne__titre">Déjà client ?</span><span class="ligne__detail">Connecte-toi avec ton e-mail et pose tes prochaines dates.</span></span>${P('droite', 'ligne__chevron')}</button>`;
+      return `<button class="ligne rs-repeter" type="button" data-a="mesFormules">${P('joueur')}<span class="ligne__textes"><span class="ligne__titre">Déjà client ?</span><span class="ligne__detail">Connecte-toi et pose tes prochaines dates.</span></span>${P('droite', 'ligne__chevron')}</button>`;
     const l = mesDroits(),
       a = l.find(x => x.d.reste > 0);
     if (!l.length) return '';
@@ -993,13 +993,32 @@
   const demanderCode = email => (E.demo ? null : appel('code', { c: E.c, k: E.k, email }));
   /* revenir où il en était : ses coordonnées s'il avait déjà choisi une date, sinon l'écran des formules */
   const avantConnexion = () => (E.pris.length && !E.droit ? 'infos' : 'formule');
+  /* connecté, mais l'adresse du compte n'a jamais été prouvée : un code, une seule fois */
+  const aConfirmer = () => !!(!E.changer && E.moi && E.moi.connecte && !E.moi.verifie);
+  /* deux façons d'entrer : un code reçu par e-mail, ou son mot de passe /RAM. La dernière choisie revient la fois suivante */
+  const maniere = v => {
+    try {
+      if (v) localStorage.setItem('resa-connexion', v);
+      return v || localStorage.getItem('resa-connexion') || 'code';
+    } catch (e) {
+      return v || 'code';
+    }
+  };
   function connexion() {
     etape = 'mesFormules';
-    entete('Se connecter', E.versAvis ? 'Pour donner ton avis' : 'Retrouve tes formules', avantConnexion());
+    const confirme = aConfirmer(),
+      choix = (v, nom) =>
+        `<button class="segment" type="button" role="radio" data-valeur="${v}" aria-checked="${v === m}">${nom}</button>`;
+    let m = confirme ? 'code' : maniere();
+    entete(
+      confirme ? 'Ton adresse' : 'Se connecter',
+      E.versAvis ? 'Pour donner ton avis' : 'Retrouve tes formules',
+      avantConnexion()
+    );
     parcoursConnexion(0);
     page(
       grille(
-        `<p class="rs-texte">Écris l’adresse que ${esc(prenomDe(E.o.coach))} connaît. On t’envoie un code : pas de mot de passe à retenir.</p>${champ(
+        `${confirme ? '' : `<div class="segments rs-maniere" role="radiogroup" aria-label="Comment te connecter">${choix('code', 'Code par e-mail')}${choix('mdp', 'Mot de passe')}</div>`}<p class="rs-texte" id="rs-dit"></p>${champ(
           'email',
           'E-mail',
           {
@@ -1008,19 +1027,52 @@
             mode: 'email',
             valeur: E.adresse || (!E.changer && E.moi && E.moi.email) || ''
           }
-        )}`,
+        )}<div class="rs-mdp" id="rs-mdp">${champ('mdp', 'Mot de passe', { type: 'password', auto: 'current-password' })}<button class="rs-lien" type="button" data-a="mdpOublie">Mot de passe oublié, ou jamais créé ?</button></div>`,
         carteCoach(),
         action(bouton('Recevoir mon code', '', { classe: 'bouton--principal', type: 'submit' })),
         'form id="f" novalidate'
       )
     );
-    $('#f').addEventListener('submit', async ev => {
+    const f = $('#f');
+    // changer de façon ne refait pas la page : l'adresse déjà écrite reste, seul le mot de passe apparaît
+    const montrer = () => {
+      const mdp = m === 'mdp';
+      $('#rs-mdp').hidden = !mdp;
+      $('#rs-dit').textContent = confirme
+        ? 'Dernière étape, une seule fois : on t’envoie un code pour vérifier que cette adresse est bien la tienne.'
+        : mdp
+          ? 'Le même compte que /Buvette, /Dojo et /Pista.'
+          : `Écris l’adresse que ${prenomDe(E.o.coach)} connaît. On t’envoie un code : pas de mot de passe à retenir.`;
+      f.querySelector('[type=submit] .bouton__nom').textContent = mdp ? 'Me connecter' : 'Recevoir mon code';
+      const e = document.querySelectorAll('#rs-parcours .rs-stop__nom')[1];
+      if (e) e.textContent = mdp ? 'Mot de passe' : 'Code';
+    };
+    if (!confirme)
+      f.querySelector('.rs-maniere').addEventListener('choix', ev => {
+        m = maniere(ev.detail.valeur);
+        montrer();
+      });
+    montrer();
+    f.addEventListener('submit', async ev => {
       ev.preventDefault();
-      const f = ev.target,
-        email = f.email.value.trim();
+      const email = f.email.value.trim(),
+        envoi = f.querySelector('[type=submit]');
       if (!ADRESSE.test(email)) return erreurChamp(f, 'email', 'Cette adresse ne semble pas complète.');
+      if (m === 'mdp') {
+        if (!f.mdp.value) return erreurChamp(f, 'mdp', 'Écris ton mot de passe.');
+        try {
+          await S.occupe(envoi, async () => {
+            if (E.demo) return void (E.moi = moiDemo(email));
+            await appel('motdepasse', { email, password: f.mdp.value });
+            await relireMoi();
+          });
+        } catch (e) {
+          return e.statut === 401 ? erreurChamp(f, 'mdp', e.message) : S.message({ etat: 'erreur', titre: e.message });
+        }
+        return apresConnexion();
+      }
       try {
-        await S.occupe(f.querySelector('[type=submit]'), async () => demanderCode(email));
+        await S.occupe(envoi, async () => demanderCode(email));
       } catch (e) {
         return S.message({ etat: 'erreur', titre: e.message });
       }
@@ -1036,7 +1088,9 @@
         `<p class="rs-texte">${
           E.demo
             ? 'Démonstration : écris six chiffres au hasard.'
-            : `Si ${esc(E.adresse)} est connue de ${esc(prenomDe(E.o.coach))}, un code à six chiffres vient d’arriver. Il est valable dix minutes.`
+            : aConfirmer()
+              ? `Un code à six chiffres vient de partir à ${esc(E.adresse)}. Il est valable dix minutes.`
+              : `Si ${esc(E.adresse)} est connue de ${esc(prenomDe(E.o.coach))}, un code à six chiffres vient d’arriver. Il est valable dix minutes.`
         }</p><div class="rs-code">${champ('code', 'Code à six chiffres', { auto: 'one-time-code', mode: 'numeric' })}</div><div class="rs-puces">${bouton('Renvoyer le code', '', { classe: 'bouton--discret', a: 'renvoyer' })}${bouton('Changer d’adresse', '', { classe: 'bouton--discret', a: 'autreAdresse' })}</div>`,
         '',
         action(bouton('Me connecter', '', { classe: 'bouton--principal', type: 'submit' })),
@@ -1061,14 +1115,40 @@
       } catch (e) {
         return erreurChamp(f, 'code', e.message);
       }
-      if (E.versAvis) {
-        E.versAvis = false;
-        aller('formule');
-        return donnerAvis($('[data-a="donnerAvis"]'));
-      }
-      if (avantConnexion() === 'infos') return aller('infos');
-      mesFormules();
+      apresConnexion();
     });
+  }
+  /* entré : il retrouve ce qu'il faisait */
+  function apresConnexion() {
+    E.changer = false;
+    E.adresse = '';
+    if (avantConnexion() === 'infos' && !E.versAvis) return aller('infos');
+    if (!E.moi || !E.moi.verifie) return connexion();
+    if (E.versAvis) {
+      E.versAvis = false;
+      aller('formule');
+      return donnerAvis($('[data-a="donnerAvis"]'));
+    }
+    mesFormules();
+  }
+  /* le lien pour choisir un mot de passe ramène ici, connecté */
+  async function mdpOublie(a) {
+    const f = $('#f'),
+      email = f.email.value.trim();
+    if (!ADRESSE.test(email)) return erreurChamp(f, 'email', 'Écris d’abord ton e-mail.');
+    try {
+      a.disabled = true;
+      if (!E.demo) await appel('acces', { c: E.c, k: E.k, email, chemin: location.pathname });
+      S.message({
+        etat: 'reussi',
+        titre: 'Regarde ta boîte e-mail',
+        detail: 'Si cette adresse est connue, un lien pour choisir ton mot de passe vient de partir.'
+      });
+    } catch (e) {
+      S.message({ etat: 'erreur', titre: e.message });
+    } finally {
+      a.disabled = false;
+    }
   }
   async function renvoyer(a) {
     try {
@@ -1785,6 +1865,7 @@
       E.changer = true;
       return connexion();
     }
+    if (quoi === 'mdpOublie') return mdpOublie(a);
     if (quoi === 'renvoyer') return renvoyer(a);
     if (quoi === 'deconnexion') return deconnexion(a);
     if (quoi === 'annulerOui') return annulerSeance(a);

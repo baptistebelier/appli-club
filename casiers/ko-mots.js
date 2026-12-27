@@ -93,6 +93,7 @@
     'En vacances ? Mets un casier en pause : sa série t’attend.',
     'Glisse tes casiers pour mettre le plus important en premier.',
     'De tes casiers, tes amis ne voient que les séries que tu choisis.',
+    'Un grand but ? Range-le dans Projets : il avance quand tu coches.',
     'Même sans réseau, tu peux cocher. Tout part quand il revient.'
   ];
   return { dire, ASTUCES };

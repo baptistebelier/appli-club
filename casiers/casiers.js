@@ -5,7 +5,7 @@
   const existe = id => !!V.casier(D.etat, id);
 
   VE.objectif = c =>
-    c.obj ? `Objectif : ${VE.unite(c.obj.n, c.obj.u)} par ${c.obj.par === 's' ? 'semaine' : 'jour'}` : 'Case à cocher';
+    c.obj ? `Rythme : ${VE.unite(c.obj.n, c.obj.u)} par ${c.obj.par === 's' ? 'semaine' : 'jour'}` : 'Case à cocher';
   const depuisPause = c => 'Depuis le ' + VE.date.court(c.pauses.find(p => !p[1])[0]);
 
   /* ---------- Mes casiers ---------- */
@@ -96,8 +96,10 @@
     g = null;
     delete ligne.dataset.deplacee;
     ligne.style.transform = '';
-    ranger(ordre(z));
+    deposer(z, ordre(z));
   };
+  /* la liste dit qui garde son ordre ; sans rien dire, ce sont les casiers */
+  const deposer = (z, ids) => (A[z.dataset.ranger] || ranger)(ids);
   document.addEventListener('pointerup', poser);
   document.addEventListener('pointercancel', poser);
   document.addEventListener('keydown', e => {
@@ -110,7 +112,7 @@
       i = ids.indexOf(l.dataset.rang);
     if (!ids[i + n]) return;
     [ids[i], ids[i + n]] = [ids[i + n], ids[i]];
-    ranger(ids);
+    deposer(l.parentElement, ids);
   });
 
   /* ---------- la fiche ---------- */
@@ -133,10 +135,10 @@
     return [
       [VE.nombre(n), n > 1 ? 'jours cochés' : 'jour coché'],
       [VE.nombre(t), VE.V.UNITES[c.obj.u].nom.toLowerCase()],
-      [f, 'fois l’objectif']
+      [f, c.obj.par === 's' ? (f > 1 ? 'semaines tenues' : 'semaine tenue') : f > 1 ? 'jours tenus' : 'jour tenu']
     ];
   }
-  /* les sept derniers jours, ou les six dernières semaines quand l'objectif est à la semaine */
+  /* les sept derniers jours, ou les six dernières semaines quand le rythme est à la semaine */
   function barres(c, auj) {
     const s = c.obj.par === 's',
       l = s
@@ -150,7 +152,7 @@
         fort: V.atteint(D.etat, c, l[i])
       })),
       c.c
-    )}<p class="t-petit t-second">En couleur, ${s ? 'les semaines' : 'les jours'} où l’objectif est atteint.</p></section>`;
+    )}<p class="t-petit t-second">En couleur, ${s ? 'les semaines' : 'les jours'} où le rythme est tenu.</p></section>`;
   }
   VE.barres = (l, c) => {
     const max = Math.max(1, ...l.map(x => x.n));
@@ -175,6 +177,7 @@
           .reverse()
           .slice(0, 5);
       return (
+        VE.projetsDuCasier(c) +
         `<section class="ve-fonce">${VE.chiffres(chiffres(c, auj))}${s.max ? `<p class="t-petit t-second">Série en cours : ${VE.pluriel(s.n, s.u)}. La plus longue : ${VE.pluriel(s.max, s.u)}.</p>` : ''}</section>` +
         (V.enPause(c)
           ? `<div class="carte ve-pile"><p class="t-petit t-second">En pause ${esc(depuisPause(c).toLowerCase())}. Tes jours cochés sont gardés.</p>${VE.bouton('Reprendre', 'reprendre', { data: `data-id="${id}"` })}</div>`
@@ -233,11 +236,11 @@
       u = o && V.UNITES[o.u],
       l = [
         VE.ligne({
-          titre: 'Me fixer un objectif',
+          titre: 'Me fixer un rythme',
           detail: o
             ? `Oui : je compte ${o.par === 's' ? 'sur la semaine' : 'dans la journée'}.`
             : 'Non : une simple case à cocher.',
-          fin: VE.interrupteur('Me fixer un objectif', !!o, 'avecObjectif')
+          fin: VE.interrupteur('Me fixer un rythme', !!o, 'avecObjectif')
         })
       ];
     if (o)
@@ -247,7 +250,7 @@
           a: 'choisirUnite',
           fin: `<button class="ve-choix" type="button" data-a="choisirUnite" aria-label="Changer : ${u.des}">${u.des}${P('bas')}</button>`
         }),
-        `<div class="ligne"><label class="ligne__textes" for="ve-objectif"><span class="ligne__titre">Mon objectif</span></label>${VE.compteur('ve-objectif', o.n, 'nombreObjectif', 1).replace('<input', '<input data-i="saisirObjectif" data-cle="objectif"')}</div>`,
+        `<div class="ligne"><label class="ligne__textes" for="ve-objectif"><span class="ligne__titre">Mon rythme</span></label>${VE.compteur('ve-objectif', o.n, 'nombreObjectif', 1).replace('<input', '<input data-i="saisirObjectif" data-cle="objectif"')}</div>`,
         `<div class="ligne">${VE.segments(
           'Période',
           [
@@ -261,15 +264,15 @@
     const radio = (v, titre) =>
       `<button class="ligne" type="button" role="radio" aria-checked="${o.des === v}" data-a="desObjectif" data-v="${v}"><span class="ligne__textes"><span class="ligne__titre">${titre}</span></span><span class="ve-rond">${o.des === v ? P('cocher') : ''}</span></button>`;
     return (
-      VE.section('Objectif', VE.liste(l)) +
+      VE.section('Rythme', VE.liste(l)) +
       (o && o.par === 'j' && o.n > 1
         ? VE.section(
             'La case se coche',
-            `<div class="liste ve-liste" role="radiogroup" aria-label="La case se coche">${radio('un', u.premier)}${radio('tout', 'Quand l’objectif est atteint')}</div>`
+            `<div class="liste ve-liste" role="radiogroup" aria-label="La case se coche">${radio('un', u.premier)}${radio('tout', 'Quand le rythme est tenu')}</div>`
           )
         : '') +
       (o && !B.neuf
-        ? '<p class="t-petit t-second ve-note">Changer ou retirer l’objectif ne décoche aucun jour passé.</p>'
+        ? '<p class="t-petit t-second ve-note">Changer ou retirer le rythme ne décoche aucun jour passé.</p>'
         : '')
     );
   }

@@ -139,7 +139,9 @@
         // jamais une formule dans le tableur
         return `"${(/^[=+@\t-]/.test(t) ? "'" + t : t).replace(/"/g, '""')}"`;
       },
-      l = [['Jour', 'Casier', 'Coché', 'Quantité', 'Unité', 'Sport', 'Minutes', 'Ressenti', 'Humeur']];
+      l = [
+        ['Jour', 'Casier', 'Coché', 'Quantité', 'Unité', 'Sport', 'Minutes', 'Ressenti', 'Humeur', 'Projet', 'Objectif']
+      ];
     D.etat.casiers.forEach(c =>
       Object.entries(D.etat.jours[c.id] || {})
         .sort()
@@ -152,10 +154,33 @@
             v.n && c.obj ? c.obj.u : '',
             v.s,
             v.m,
-            v.x ? VE.RESSENTIS[v.x - 1] : '',
-            (v.h || []).map(k => VE.HUMEURS[k][0]).join(', ')
+            V.ressentis(v)
+              .map(i => VE.RESSENTIS[i - 1])
+              .join(', '),
+            (v.h || []).map(k => VE.HUMEURS[k][0]).join(', '),
+            '',
+            ''
           ])
         )
+    );
+    D.etat.projets.forEach(p =>
+      p.objs.forEach(o =>
+        V.notes(D.etat, o).forEach(d =>
+          l.push([
+            d,
+            (V.casierDe(D.etat, p) || {}).nom,
+            '',
+            String(V.note(D.etat, o, d)).replace('.', ','),
+            o.pl,
+            '',
+            '',
+            '',
+            '',
+            p.nom,
+            o.nom
+          ])
+        )
+      )
     );
     const a = document.createElement('a');
     a.href = URL.createObjectURL(
@@ -164,7 +189,7 @@
     a.download = `vestiaire-${D.auj()}.csv`;
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 5000);
-    VE.dire('Fichier prêt', `${VE.pluriel(l.length - 1, 'jour noté', 'jours notés')}, à ouvrir dans un tableur.`);
+    VE.dire('Fichier prêt', `${VE.pluriel(l.length - 1, 'ligne')}, à ouvrir dans un tableur.`);
   };
 
   /* ---------- couleurs et apparence ---------- */

@@ -1,8 +1,11 @@
 /* /Vestiaire — regles.js : tous les calculs (jours prévus, séries, objectifs, trophées) et les changements permis.
    Le même fichier sert au serveur (lib/vestiaire.js) et à l'appli : ce qui est coché sans réseau donne le même résultat partout.
-   etat = { casiers: [casier], jours: { casier: { 'AAAA-MM-JJ': v } }, reg: { repos }, troph: { id: jour gagné }, lu }
+   etat = { casiers: [casier], jours: { casier: { 'AAAA-MM-JJ': v } }, reg: { repos }, troph: { id: jour gagné }, lu, projets: [projet] }
    casier = { id, nom, c: couleur, p: picto, obj: null | { u, n, par: 'j' | 's', des: 'un' | 'tout' }, jours: [0…6], pauses: [[du, au]], cree, partage, hum: demander l'humeur }
-   v = { f: 1 si la case est cochée, n: quantité, r: repas (un bit chacun), s: sport, m: minutes, x: ressenti 1 à 4, h: [humeurs], a: heure du geste }
+   v = { f: 1 si la case est cochée, n: quantité, r: repas (un bit chacun), s: sport, m: minutes, x: ressenti 1 à 4 ou plusieurs [1, 4], h: [humeurs], a: heure du geste }
+   projet = { id, nom, p, casier: id | null, vise: jour | null, pause, fini: jour | null, rouvert, objs: [objectif] }
+   objectif = { id, nom, p, un, pl (l'unité, un et plusieurs), v: nombres à virgule, total, deja, mode: 'a' ce que j'ai fait | 'b' où j'en suis, fini: jour | null }
+   ce qui est noté pour un objectif se range avec les jours : jours[objectif][jour] = { n }
    La case cochée (f) est rangée dans le jour : changer ou retirer un objectif ne décoche jamais un jour passé. */
 (function (racine, fabrique) {
   if (typeof module === 'object' && module.exports) module.exports = fabrique();
@@ -48,7 +51,10 @@
     'fier',
     'heureux'
   ];
-  const MAX_CASIERS = 30;
+  const MAX_CASIERS = 30,
+    MAX_PROJETS = 60,
+    MAX_OBJECTIFS = 30,
+    GRAND = 9999999;
 
   /* ---------- dates, écrites AAAA-MM-JJ, comptées en jours entiers (aucun fuseau, aucun changement d'heure) ---------- */
   const num = d => Math.round(Date.UTC(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8, 10)) / 864e5);
@@ -103,13 +109,15 @@
     else if (!v.n && ['fois', 'repas'].includes(c.obj.u)) v.n = 1;
     return v;
   }
+  /* le ressenti s'écrivait avec un seul nombre, il peut en avoir plusieurs */
+  const ressentis = v => [1, 2, 3, 4].filter(i => [].concat((v || {}).x || []).includes(i));
   /* noter une quantité ou des repas : la case suit la règle du casier */
   function noter(c, avant, change) {
     const v = { ...avant, ...change };
     if ('r' in change) v.n = bits(v.r);
     if (c.obj && ('n' in change || 'r' in change))
       v.f = v.n >= (c.obj.par === 'j' && c.obj.des === 'tout' ? c.obj.n : 0.1) ? 1 : 0;
-    return v.f || v.n || v.s || v.m || v.x || (v.h || []).length ? v : null;
+    return v.f || v.n || v.s || v.m || ressentis(v).length || (v.h || []).length ? v : null;
   }
 
   /* ---------- séries ---------- */
@@ -180,6 +188,103 @@
     return l.length > 1 && l.every(c => fait(e, c, d));
   };
 
+  /* ---------- projets et objectifs ---------- */
+  const lesProjets = e => e.projets || [];
+  const projet = (e, id) => lesProjets(e).find(p => p.id === id);
+  const projetDe = (e, oid) => lesProjets(e).find(p => p.objs.some(o => o.id === oid));
+  const objectif = (e, oid) => ((projetDe(e, oid) || {}).objs || []).find(o => o.id === oid);
+  const arrondi = n => Math.round(n * 10) / 10;
+  const note = (e, o, d) => ((e.jours[o.id] || {})[d] || {}).n || 0;
+  const notes = (e, o) => Object.keys(e.jours[o.id] || {}).sort();
+  const somme = (e, o, jours) => arrondi(jours.reduce((s, d) => s + note(e, o, d), 0));
+  /* où en est l'objectif, avec ce qui était fait avant de commencer */
+  const ouEnEst = (e, o) => Math.max(0, arrondi((o.deja || 0) + somme(e, o, notes(e, o))));
+  const part = (e, o) => (o.fini ? 1 : Math.min(1, ouEnEst(e, o) / o.total));
+  const acheve = (e, o) => !!o.fini || ouEnEst(e, o) >= o.total;
+  /* le jour où le total a été atteint pour de bon */
+  function finLe(e, o) {
+    if (o.fini) return o.fini;
+    if (!acheve(e, o)) return '';
+    const l = notes(e, o);
+    let s = ouEnEst(e, o),
+      jour = l[l.length - 1] || '';
+    for (let i = l.length - 1; i >= 0 && s >= o.total; i--) {
+      jour = l[i];
+      s = arrondi(s - note(e, o, l[i]));
+    }
+    return jour;
+  }
+  const projetFini = (e, p) => !!p.fini || (!p.rouvert && p.objs.length > 0 && p.objs.every(o => acheve(e, o)));
+  const projetFiniLe = (e, p) =>
+    p.fini ||
+    p.objs
+      .map(o => finLe(e, o))
+      .sort()
+      .pop() ||
+    '';
+  const casierDe = (e, p) => (p && p.casier && casier(e, p.casier)) || null;
+  /* le rythme des quatorze derniers jours, et le jour où ça mène */
+  function prevision(e, o, auj) {
+    const l = notes(e, o).filter(d => d <= auj),
+      debut = l[0] && (l[0] > plus(auj, -13) ? l[0] : plus(auj, -13)),
+      reste = arrondi(Math.max(0, o.total - ouEnEst(e, o)));
+    if (!debut) return { reste, rythme: 0, fin: '' };
+    const s = somme(
+        e,
+        o,
+        l.filter(d => d >= debut)
+      ),
+      rythme = Math.max(0, s / (ecart(debut, auj) + 1)),
+      dans = rythme ? Math.ceil(reste / rythme) : Infinity;
+    return { reste, rythme, fin: reste && dans <= 1830 ? plus(auj, dans) : '' };
+  }
+  /* ce que cocher ce casier peut faire avancer, le dernier noté d'abord */
+  const proposes = (e, cid) =>
+    lesProjets(e)
+      .filter(p => p.casier === cid && !p.pause && !projetFini(e, p))
+      .flatMap(p => p.objs.filter(o => !acheve(e, o)))
+      .map((o, i) => [notes(e, o).pop() || '', i, o])
+      .sort((a, b) => (a[0] === b[0] ? a[1] - b[1] : a[0] < b[0] ? 1 : -1))
+      .map(x => x[2]);
+  /* « kilomètres » de l'objectif et « km » du casier : la même chose, qui se compte des deux côtés */
+  const MEMES = {
+    pages: 'pages',
+    minutes: 'minutes',
+    heures: 'heures',
+    verres: 'verres',
+    kilomètres: 'km',
+    fois: 'fois'
+  };
+  const memeUnite = (c, o) => !!(c && c.obj && Object.hasOwn(MEMES, o.pl) && MEMES[o.pl] === c.obj.u);
+  /* ajouter des quantités (négatives pour corriger) à un ou plusieurs objectifs, et cocher le casier si on le demande :
+     rend les changements à faire, chacun avec sa valeur entière */
+  function avancer(e, ajouts, d, { cid = null, coche = false, heure = null, a = 0 } = {}) {
+    const ops = [],
+      parCasier = {};
+    for (const [id, n] of Object.entries(ajouts)) {
+      const o = objectif(e, id);
+      if (!o || !n) continue;
+      ops.push({ t: 'av', id, d, n: arrondi(note(e, o, d) + n) });
+      const c = casierDe(e, projetDe(e, id));
+      if (memeUnite(c, o)) parCasier[c.id] = (parCasier[c.id] || 0) + n;
+    }
+    if (coche && cid && !(cid in parCasier)) parCasier[cid] = 0;
+    for (const [id, n] of Object.entries(parCasier)) {
+      const c = casier(e, id);
+      if (!c) continue;
+      const avant = valeur(e, c, d) || {},
+        tout = !!c.obj && c.obj.par === 'j' && c.obj.des === 'tout';
+      let v = n ? { ...avant, n: Math.max(0, arrondi((avant.n || 0) + n)) } : { ...avant };
+      if (coche && id === cid && !v.f) {
+        if (n && tout) v.f = v.n >= c.obj.n ? 1 : 0;
+        else v = cocher(c, v, heure);
+        if (v.f && a) v.a = a;
+      }
+      ops.push({ t: 'jour', id, d, v });
+    }
+    return ops;
+  }
+
   /* ---------- trophées : 24, gagnés une fois pour toutes ---------- */
   const T = (groupe, quoi, l) => l.map(([cible, nom]) => ({ id: quoi + cible, groupe, quoi, cible, nom }));
   const TROPHEES = [
@@ -212,8 +317,8 @@
       [1000, 'Mille cases']
     ]),
     ...T('Vestiaire', 'objectif', [
-      [1, 'Premier objectif'],
-      [50, 'Cinquante objectifs']
+      [1, 'Rythme tenu'],
+      [50, 'Cinquante rythmes']
     ]),
     ...T('Vestiaire', 'ami', [[1, 'Premier ami']]),
     ...T('Vestiaire', 'retour', [[1, 'Le retour']])
@@ -226,10 +331,7 @@
       n > 1 ? 'journées' : 'journée'
     ],
     case: n => [n > 1 ? 'Mille cases cochées' : 'Ta toute première case cochée', n > 1 ? 'cases' : 'case'],
-    objectif: n => [
-      n > 1 ? 'Cinquante objectifs atteints' : 'Un objectif atteint pour la première fois',
-      n > 1 ? 'objectifs' : 'objectif'
-    ],
+    objectif: n => [n > 1 ? 'Cinquante fois ton rythme tenu' : 'Ton rythme tenu pour la première fois', 'fois'],
     ami: () => ['Un premier ami dans ton vestiaire', 'ami'],
     retour: () => ['Recocher une case après quatorze jours d’arrêt', 'retour']
   };
@@ -269,7 +371,9 @@
       .slice(0, n);
   const borne = (x, a, b) => Math.min(b, Math.max(a, x));
   const dixieme = (x, b) => borne(Math.round((+x || 0) * 10) / 10, 0, b);
-  const ID = /^c[a-z0-9]{4,20}$/;
+  const ID = /^c[a-z0-9]{4,20}$/,
+    ID_PROJET = /^p[a-z0-9]{4,20}$/,
+    ID_OBJECTIF = /^o[a-z0-9]{4,20}$/;
   const memeNom = (a, b) => a.toLocaleLowerCase('fr') === b.toLocaleLowerCase('fr');
   class Refus extends Error {}
   function propreCasier(c, avant, auj) {
@@ -310,13 +414,104 @@
     if (v.r & 15) j.r = v.r & 15;
     if (v.s) j.s = court(v.s, 24);
     if (+v.m > 0) j.m = borne(Math.round(+v.m), 0, 1440);
-    if ([1, 2, 3, 4].includes(v.x)) j.x = v.x;
+    const x = ressentis(v);
+    if (x.length) j.x = x.length > 1 ? x : x[0];
     const h = Array.isArray(v.h) ? HUMEURS.filter(k => v.h.includes(k)) : [];
     if (h.length) j.h = h;
     if (+v.a > 0) j.a = Math.round(+v.a);
     return j.f || j.n || j.s || j.m || j.x || j.h ? j : null;
   }
+  const mot = (s, n) => court(s, n).replace(/\s+/g, ' ');
+  const picto = p => (/^[a-z]{2,16}$/.test(p) ? p : 'dossier');
+  const jourOuRien = d => (estJour(d) ? d : null);
+  function propreObjectif(o) {
+    const nom = mot(o.nom, 40),
+      pl = mot(o.pl, 24),
+      cent = pl === '%';
+    if (!nom) throw new Refus('Donne un nom à cet objectif.');
+    if (!pl) throw new Refus('Choisis en quoi tu comptes.');
+    const total = cent ? 100 : dixieme(o.total, GRAND);
+    if (!total) throw new Refus('Donne un total à atteindre.');
+    return {
+      id: o.id,
+      nom,
+      p: picto(o.p),
+      un: cent ? '%' : mot(o.un, 24) || pl,
+      pl,
+      v: o.v ? 1 : 0,
+      total,
+      deja: dixieme(o.deja, cent ? 100 : GRAND),
+      mode: cent || o.mode === 'b' ? 'b' : 'a',
+      fini: jourOuRien(o.fini)
+    };
+  }
   const OPS = {
+    projet(e, o) {
+      const p = o.p || {},
+        nom = mot(p.nom, 40),
+        l = (e.projets = e.projets || []),
+        i = l.findIndex(x => x.id === p.id);
+      if (!ID_PROJET.test(p.id)) throw new Refus('Projet inconnu.');
+      if (!nom) throw new Refus('Donne un nom à ce projet.');
+      const neuf = {
+        id: p.id,
+        nom,
+        p: picto(p.p),
+        casier: ID.test(p.casier) && casier(e, p.casier) ? p.casier : null,
+        vise: jourOuRien(p.vise),
+        pause: !!p.pause,
+        fini: jourOuRien(p.fini),
+        rouvert: !!p.rouvert,
+        objs: i >= 0 ? l[i].objs : []
+      };
+      if (i >= 0) l[i] = neuf;
+      else if (l.length >= MAX_PROJETS)
+        throw new Refus(`Pas plus de ${MAX_PROJETS} projets. Supprime ceux qui ne servent plus.`);
+      else l.push(neuf);
+    },
+    /* créer, régler ou changer de projet */
+    objectif(e, o) {
+      const x = o.o || {},
+        p = projet(e, o.pid);
+      if (!ID_OBJECTIF.test(x.id)) throw new Refus('Objectif inconnu.');
+      if (!p) return; // projet supprimé entre-temps sur un autre appareil
+      const neuf = propreObjectif(x),
+        ancien = projetDe(e, x.id);
+      if (ancien === p) p.objs = p.objs.map(y => (y.id === x.id ? neuf : y));
+      else {
+        if (p.objs.length >= MAX_OBJECTIFS) throw new Refus(`Pas plus de ${MAX_OBJECTIFS} objectifs dans un projet.`);
+        if (ancien) ancien.objs = ancien.objs.filter(y => y.id !== x.id);
+        p.objs = [...p.objs, neuf];
+        p.rouvert = false;
+      }
+    },
+    rangobj(e, o) {
+      const p = projet(e, o.pid),
+        l = Array.isArray(o.ids) ? o.ids : [],
+        place = x => (l.includes(x.id) ? l.indexOf(x.id) : l.length);
+      if (p) p.objs = [...p.objs].sort((a, b) => place(a) - place(b));
+    },
+    av(e, o, auj) {
+      if (!objectif(e, o.id)) return;
+      if (!estJour(o.d) || o.d > auj) throw new Refus('Ce jour n’est pas encore arrivé.');
+      const n = borne(arrondi(+o.n || 0), -GRAND, GRAND),
+        j = (e.jours[o.id] = e.jours[o.id] || {});
+      if (n) j[o.d] = { n };
+      else delete j[o.d];
+    },
+    supprobj(e, o) {
+      const p = projetDe(e, o.id);
+      if (!p) return;
+      p.objs = p.objs.filter(x => x.id !== o.id);
+      delete e.jours[o.id];
+    },
+    /* les cases cochées restent : elles sont au casier */
+    supprprojet(e, o) {
+      const p = projet(e, o.id);
+      if (!p) return;
+      p.objs.forEach(x => delete e.jours[x.id]);
+      e.projets = e.projets.filter(x => x.id !== o.id);
+    },
     casier(e, o, auj) {
       const c = o.c || {};
       if (!ID.test(c.id)) throw new Refus('Casier inconnu.');
@@ -340,6 +535,7 @@
       if (!ID.test(o.id)) return;
       e.casiers = e.casiers.filter(c => c.id !== o.id);
       delete e.jours[o.id];
+      lesProjets(e).forEach(p => p.casier === o.id && (p.casier = null));
     },
     jour(e, o, auj) {
       if (!casier(e, o.id)) return; // supprimé entre-temps sur un autre appareil
@@ -369,7 +565,7 @@
     f(e, op, auj);
     return e;
   }
-  const vide = () => ({ casiers: [], jours: {}, reg: { repos: true }, troph: {}, lu: 0 });
+  const vide = () => ({ casiers: [], jours: {}, reg: { repos: true }, troph: {}, lu: 0, projets: [] });
 
   return {
     COULEURS,
@@ -403,6 +599,24 @@
     atteint,
     cocher,
     noter,
+    ressentis,
+    projet,
+    projetDe,
+    objectif,
+    note,
+    notes,
+    somme,
+    ouEnEst,
+    part,
+    acheve,
+    finLe,
+    projetFini,
+    projetFiniLe,
+    casierDe,
+    prevision,
+    proposes,
+    memeUnite,
+    avancer,
     cochesDe,
     serie,
     serieGenerale,

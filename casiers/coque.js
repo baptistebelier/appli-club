@@ -1,5 +1,5 @@
 /* /Vestiaire — casiers/coque.js : la coque (navigation, en-tête, panneaux) et les briques communes des écrans.
-   Un écran = VE.ECRANS[nom] = { titre(id) → [titre, sous-titre], corps(id), parent : écran d'où l'on vient, pied?(id), outils?(id) }.
+   Un écran = VE.ECRANS[nom] = { titre(id) → [titre, sous-titre], corps(id), parent : écran d'où l'on vient (ou parent(id)), pied?(id), outils?(id) }.
    L'adresse garde l'écran ouvert (#/casier/cxyz). Les gestes passent par data-a="action" (VE.A). */
 (function () {
   const VE = window.VE,
@@ -10,6 +10,7 @@
   const MENU = [
     ['aujourdhui', 'accueil', 'Aujourd’hui'],
     ['calendrier', 'agenda', 'Calendrier'],
+    ['projets', 'dossier', 'Projets'],
     ['bilan', 'statistiques', 'Bilan'],
     ['amis', 'groupe', 'Amis']
   ];
@@ -61,7 +62,11 @@
     lireAdresse();
     VE.dessiner(true);
   });
-  VE.retour = () => (rang > 0 ? history.back() : remplacer((VE.ECRANS[VE.S.vue] || {}).parent || 'aujourdhui'));
+  VE.retour = () => {
+    const p = (VE.ECRANS[VE.S.vue] || {}).parent;
+    if (rang > 0) history.back();
+    else remplacer((typeof p === 'function' ? p(VE.S.id) : p) || 'aujourdhui');
+  };
   addEventListener('hashchange', () => {
     if (history.state && history.state.ve != null) rang = history.state.ve;
     else history.replaceState({ ve: ++rang }, '');

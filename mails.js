@@ -240,6 +240,21 @@
  .date{background:${n.accent} !important}.tx{color:${n.texte} !important}.dx{color:${n.doux} !important}.fl{border-color:${n.filet} !important}
  .lk{color:${n.lien} !important}.bt{background:${n.accent} !important;border-color:${n.relief} !important;box-shadow:4px 4px 0 ${n.relief} !important}`;
 
+  /* Gmail sur téléphone, la nuit, ignore nos couleurs de nuit et inverse lui-même celles du jour (vu par Baptiste le 27/12/2026 :
+     en-tête lavande, bouton vert sombre). Il ne touche ni aux dégradés ni aux modes de fusion : le fond est donc peint en dégradé d'une
+     seule couleur, et le texte posé dessus passe par trois calques qui le rendent blanc (clair) ou noir (fonce), inversé ou non :
+     l'écart entre le texte et son fond (di), le reste de gris effacé (bu, dg), puis la pose sur la couleur (ec, mu).
+     « u + .corps » n'existe que dans Gmail ; ailleurs, ces calques ne font rien. */
+  const GMAIL = {
+    css: `u + .corps .ec{background-image:linear-gradient(#ccc,#ccc);mix-blend-mode:screen}u + .corps .bu{background:#000;mix-blend-mode:color-burn}
+ u + .corps .mu{background-image:linear-gradient(#333,#333);mix-blend-mode:multiply}u + .corps .dg{background:#fff;mix-blend-mode:color-dodge}
+ u + .corps .di{background:#000;mix-blend-mode:difference;color:#fff !important}u + .corps .di *{color:#fff !important}`,
+    peint: v => `background:${v};background-image:linear-gradient(${v},${v})`,
+    clair: h => `<div class="ec"><div class="bu"><div class="di">${h}</div></div></div>`,
+    fonce: h =>
+      `<span class="mu" style="display:block"><span class="dg" style="display:block"><span class="di" style="display:block">${h}</span></span></span>`
+  };
+
   /* o : { titre, sous, d (la date mise en avant), ko, paras [html], recap [[nom, valeur]], etoiles [adresses], cta { url, label },
      liens [{ url, label }], note, precis, pourquoi, exp, images, mode ('jour' ou 'nuit' : aperçu forcé) } */
   function billet(o) {
@@ -268,23 +283,24 @@ ${[
   .map(police)
   .join('\n')}
 ${o.mode === 'jour' ? '' : o.mode === 'nuit' ? reglesNuit(NUIT) : `@media (prefers-color-scheme:dark){${reglesNuit(NUIT)}}`}
+${GMAIL.css}
 @media only screen and (max-width:620px){
  .w{width:100% !important}.pd{padding-left:20px !important;padding-right:20px !important}.h1{font-size:26px !important}.bord{padding:12px 8px !important}
 }
 </style></head>
-<body class="fond" style="margin:0;padding:0;background:${c.fond}">
+<body class="corps fond" style="margin:0;padding:0;background:${c.fond}">
 <div style="display:none;max-height:0;overflow:hidden;opacity:0;font-size:1px;line-height:1px;color:${c.fond}">${esc(o.precis || o.titre)}</div>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="fond" style="background:${c.fond}"><tr><td align="center" class="bord" style="padding:24px 12px">
 <table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" class="w carte" style="width:600px;max-width:600px;background:${c.carte};border-radius:24px">
-<tr><td class="tete pd" bgcolor="${c.tete}" style="background:${c.tete};border-radius:24px;padding:20px 28px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>
-${jn ? `<td width="66" valign="middle" style="width:66px;padding-right:14px"><table role="presentation" width="66" cellpadding="0" cellspacing="0" border="0"><tr><td align="center" class="date" bgcolor="${c.accent}" style="background:${c.accent};border-radius:12px;padding:8px 4px;color:${c.surAccent};font-family:${COURANT};font-size:13px;line-height:1.3;font-weight:600;text-transform:uppercase">${js}<br><span style="font-family:${TITRE};font-size:28px;line-height:1.2;font-weight:400">${jn}</span><br>${jm}</td></tr></table></td>` : ''}
-<td valign="middle"><h1 class="h1 st" style="margin:0;font-family:${TITRE};font-weight:400;font-size:30px;line-height:1.15;text-transform:uppercase;color:${c.surTete}">${esc(o.titre)}</h1>${o.sous ? `<p class="st" style="margin:4px 0 0;font-family:${COURANT};font-size:16px;line-height:1.35;font-weight:600;color:${c.surTete}">${esc(o.sous)}</p>` : ''}</td>
+<tr><td class="tete pd" bgcolor="${c.tete}" style="${GMAIL.peint(c.tete)};border-radius:24px;padding:20px 28px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>
+${jn ? `<td width="66" valign="middle" style="width:66px;padding-right:14px"><table role="presentation" width="66" cellpadding="0" cellspacing="0" border="0"><tr><td align="center" class="date" bgcolor="${c.accent}" style="${GMAIL.peint(c.accent)};border-radius:12px;padding:8px 4px;color:${c.surAccent};font-family:${COURANT};font-size:13px;line-height:1.3;font-weight:600;text-transform:uppercase">${GMAIL.fonce(`${js}<br><span style="font-family:${TITRE};font-size:28px;line-height:1.2;font-weight:400">${jn}</span><br>${jm}`)}</td></tr></table></td>` : ''}
+<td valign="middle">${GMAIL.clair(`<h1 class="h1 st" style="margin:0;font-family:${TITRE};font-weight:400;font-size:30px;line-height:1.15;text-transform:uppercase;color:${c.surTete}">${esc(o.titre)}</h1>${o.sous ? `<p class="st" style="margin:0;padding:4px 0 0;font-family:${COURANT};font-size:16px;line-height:1.35;font-weight:600;color:${c.surTete}">${esc(o.sous)}</p>` : ''}`)}</td>
 <td width="72" align="right" valign="middle" style="width:72px;padding-left:8px"><img src="${images}${o.ko || 'trop-content'}.png" width="72" height="72" alt="" style="display:block;width:72px;height:72px;border:0"></td>
 </tr></table></td></tr>
 <tr><td class="pd" style="padding:24px 28px 28px">${paras.map(p).join('')}
 ${rows.length ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 20px">${rows.map(([l, v], i) => `<tr><td class="dx fl" style="padding:11px 12px 11px 0;${i ? `border-top:1px solid ${c.filet};` : ''}font-family:${COURANT};font-size:14px;line-height:1.4;color:${c.doux}" valign="top">${esc(l)}</td><td class="tx fl" align="right" style="padding:10px 0;${i ? `border-top:1px solid ${c.filet};` : ''}font-family:${COURANT};font-size:16px;line-height:1.4;font-weight:600;color:${c.texte};word-break:break-word" valign="top">${esc(v)}</td></tr>`).join('')}</table>` : ''}
 ${o.etoiles ? `<table role="presentation" cellpadding="0" cellspacing="0" border="0" align="center" style="margin:0 auto 20px"><tr>${o.etoiles.map((u, i) => `<td style="padding:0 4px"><a href="${esc(u)}"><img src="${images}etoile.png" width="48" height="48" alt="${i + 1}/5" style="display:block;width:48px;height:48px;border:0"></a></td>`).join('')}</tr></table>` : ''}
-${cta ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 ${liens.length || o.note ? 20 : 4}px"><tr><td style="padding-right:4px"><a class="bt" href="${esc(cta.url)}" style="display:block;padding:14px 12px;background:${c.accent};border:2px solid ${c.relief};border-radius:14px;box-shadow:4px 4px 0 ${c.relief};font-family:${COURANT};font-weight:600;font-size:16px;line-height:1.3;text-align:center;text-decoration:none;color:${c.surAccent}">${esc(cta.label)}</a></td></tr></table>` : ''}
+${cta ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 ${liens.length || o.note ? 20 : 4}px"><tr><td style="padding-right:4px"><a class="bt" href="${esc(cta.url)}" style="display:block;padding:14px 12px;${GMAIL.peint(c.accent)};border:2px solid ${c.relief};border-radius:14px;box-shadow:4px 4px 0 ${c.relief};font-family:${COURANT};font-weight:600;font-size:16px;line-height:1.3;text-align:center;text-decoration:none;color:${c.surAccent}">${GMAIL.fonce(esc(cta.label))}</a></td></tr></table>` : ''}
 ${liens.map(l => `<p style="margin:0;padding:6px 0;font-family:${COURANT};font-size:15px;line-height:1.5;text-align:center"><a class="lk" href="${esc(l.url)}" style="color:${c.lien};font-weight:600;text-decoration:none">${esc(l.label)}</a></p>`).join('')}
 ${o.note ? `<p class="dx" style="margin:12px 0 0;font-family:${COURANT};font-size:14px;line-height:1.5;color:${c.doux}">${esc(o.note)}</p>` : ''}</td></tr></table>
 <table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" class="w" style="width:600px;max-width:600px"><tr><td class="dx pd" align="center" style="padding:16px 28px 8px;font-family:${COURANT};font-size:12px;line-height:1.5;color:${c.doux}">${esc(pied)}<br>${esc(pourquoi)}</td></tr></table>
@@ -845,5 +861,19 @@ ${o.note ? `<p class="dx" style="margin:12px 0 0;font-family:${COURANT};font-siz
     return F[type]();
   }
 
-  return { TYPES, GROUPES, VARIABLES, IMAGES, reglagesPropres, reglage, remplir, billet, exemple, long, court, ...M };
+  return {
+    GMAIL,
+    TYPES,
+    GROUPES,
+    VARIABLES,
+    IMAGES,
+    reglagesPropres,
+    reglage,
+    remplir,
+    billet,
+    exemple,
+    long,
+    court,
+    ...M
+  };
 });
