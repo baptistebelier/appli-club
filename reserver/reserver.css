@@ -147,6 +147,89 @@ body {
   color: var(--c-on-primary, var(--c-text));
 }
 
+/* l'horaire pris par quelqu'un d'autre : barré, puis le plus proche mis en avant */
+.rs-perdu {
+  margin: 0;
+  color: var(--c-error);
+  font: var(--t-corps-fort);
+}
+.rs-heure[data-perdu] {
+  position: relative;
+  color: var(--c-text-secondary);
+  cursor: default;
+}
+.rs-heure[data-perdu]::after {
+  content: '';
+  position: absolute;
+  inset: calc(50% - 1px) 12% auto;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--c-error);
+  transform-origin: left;
+}
+.rs-heure[data-proche] {
+  border-color: var(--c-text);
+  box-shadow: inset 0 0 0 2px var(--c-text);
+}
+
+/* une image de ce qui s'en va (mouvements.js) : au-dessus de tout, sans rien gêner */
+.rs-fantome {
+  z-index: 5;
+  margin: 0;
+  pointer-events: none;
+}
+.rs-fantome,
+.rs-fantome * {
+  animation: none !important;
+}
+
+/* « Réserver » pendant l'envoi : un rond, sa roue, puis sa coche */
+.bouton.rs-rond {
+  overflow: hidden;
+  gap: 0;
+  border-radius: 1.5rem;
+}
+.rs-rond .bouton__nom {
+  position: absolute;
+  opacity: 0;
+}
+.bouton.rs-rond::before {
+  content: '';
+  flex: none;
+  width: var(--size-icon);
+  height: var(--size-icon);
+  margin: 0;
+  background: currentColor;
+}
+.rs-rond:not([data-etat='reussi'])::before {
+  -webkit-mask: var(--m-chargement) center / contain no-repeat;
+  mask: var(--m-chargement) center / contain no-repeat;
+  animation: socle-tourne 0.8s linear infinite;
+}
+
+/* « Tu seras là ? » : ta place sur le terrain, vide, puis prise */
+.rs-place .co-scene {
+  overflow: hidden;
+  width: 100%;
+  max-width: 24rem;
+  box-sizing: border-box;
+  margin: 0;
+}
+.rs-place__vide {
+  fill: none;
+  stroke: var(--c-structure-accent);
+  stroke-width: 2;
+  stroke-dasharray: 4 3.5;
+}
+.rs-place__toi {
+  opacity: 0;
+  transform: translateX(-80px);
+}
+[data-etat='present'] > .co-terrain > .rs-place__toi {
+  opacity: 1;
+  transform: none;
+}
+
 /* Mes formules : une carte foncée par formule, ses séances poinçonnées */
 .rs-droit {
   display: flex;
@@ -196,9 +279,66 @@ body {
   text-underline-offset: 3px;
   cursor: pointer;
 }
-.rs-code .champ__saisie {
+/* le code : six cases, un seul vrai champ, invisible, posé dessus (le téléphone y colle le code reçu) */
+.rs-code__nom {
+  font: var(--t-petit-fort);
+}
+.rs-cases {
+  position: relative;
+  display: flex;
+  justify-content: center;
+  gap: var(--space-2);
+  max-width: 24rem;
+  height: 3.75rem;
+}
+.rs-cases .champ__saisie {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  height: 100%;
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+  caret-color: transparent;
+  cursor: text;
+}
+.rs-cases .champ__saisie:autofill {
+  opacity: 0;
+}
+.rs-cases .champ__saisie::selection {
+  background: transparent;
+}
+.rs-case {
+  display: grid;
+  flex: 1;
+  place-items: center;
+  border-radius: var(--radius-control);
+  background: var(--c-surface);
+  box-shadow: inset 0 0 0 1px var(--c-border);
   font: var(--t-section);
-  letter-spacing: 0.2em;
+}
+.rs-cases:focus-within .rs-case[data-ici] {
+  box-shadow: inset 0 0 0 2px var(--c-text);
+}
+.rs-code[data-etat='erreur'] .rs-case {
+  box-shadow: inset 0 0 0 2px var(--c-error);
+}
+.rs-cases[data-bon] .rs-case {
+  background: var(--c-primary);
+  color: var(--c-on-primary);
+  box-shadow: none;
+}
+.rs-case--bonne {
+  position: absolute;
+  left: 50%;
+  width: 3.75rem;
+  height: 100%;
+  margin-left: -1.875rem;
+  border-radius: 50%;
+  corner-shape: round;
+}
+.rs-case--bonne .picto {
+  width: 32px;
+  height: 32px;
 }
 /* en haut à droite : se connecter, ou son prénom */
 .rs-compte {
@@ -359,6 +499,13 @@ button.rs-repeter {
   display: grid;
   gap: var(--space-4);
 }
+.rs-cal {
+  position: relative;
+  overflow: clip;
+}
+.rs-cal__grille {
+  touch-action: pan-y pinch-zoom;
+}
 .rs-cal__tete {
   display: flex;
   align-items: center;
@@ -420,6 +567,58 @@ button.rs-repeter {
   corner-shape: round;
   background: var(--c-primary);
   box-shadow: 0 0 0 1.5px var(--c-structure);
+}
+.rs-dates__jour {
+  display: grid;
+  gap: var(--space-4);
+  scroll-margin-top: var(--space-4);
+}
+/* plusieurs séances à poser : le geste suivant, sous le calendrier */
+.rs-invite {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-4);
+  padding: var(--space-4);
+  border-radius: var(--radius-card);
+  background: var(--c-structure);
+  color: var(--c-on-structure);
+}
+.rs-invite > .ligne__textes {
+  flex: 1;
+}
+.rs-invite__rond {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: 50%;
+  corner-shape: round;
+  background: var(--c-primary);
+  color: var(--c-on-primary);
+  font: var(--t-section);
+}
+.rs-invite__titre {
+  font: var(--t-corps-fort);
+}
+.rs-invite__detail {
+  font: var(--t-petit);
+}
+.rs-invite__geste {
+  display: flex;
+  flex: 1 1 100%;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-height: var(--size-tap);
+  padding: var(--space-2) var(--space-4);
+  border: 2px solid currentColor;
+  border-radius: var(--radius-control);
+  background: none;
+  color: inherit;
+  font: var(--t-petit-fort);
+  cursor: pointer;
 }
 .rs-horaires {
   display: flex;
@@ -491,13 +690,15 @@ button.rs-repeter {
 
 /* le billet */
 .rs-billet {
-  border-radius: var(--radius-card);
-  background: var(--c-structure);
   color: var(--c-on-structure);
 }
 .rs-billet__haut,
 .rs-billet__bas {
   padding: var(--space-6) var(--space-4);
+  background: var(--c-structure);
+}
+.rs-billet__haut {
+  border-radius: var(--radius-card) var(--radius-card) 0 0;
 }
 .rs-billet__bas {
   position: relative;
@@ -505,6 +706,7 @@ button.rs-repeter {
   align-items: center;
   gap: var(--space-4);
   padding-block: var(--space-4);
+  border-radius: 0 0 var(--radius-card) var(--radius-card);
   border-top: 2px dashed var(--c-on-structure-secondary);
 }
 .rs-billet__bas::before,
@@ -581,10 +783,50 @@ button.rs-repeter {
 
 @media (prefers-reduced-motion: no-preference) {
   .rs-billet {
-    animation: rs-sort 480ms var(--ease-vif) both;
+    margin-bottom: var(--space-2);
+    animation: rs-sort 480ms var(--ease-vif) backwards;
+  }
+  /* ouvert par le bouton « Réserver » (mouvements.js) */
+  .rs-billet[data-vient] {
+    animation: none;
   }
   .rs-billet__tampon {
     animation: rs-tampon 220ms var(--ease-vif) 480ms both;
+  }
+  /* le talon se détache, comme à l'entrée */
+  .rs-billet__bas {
+    transform-origin: 0 0;
+    animation: rs-talon 360ms var(--ease-vif) 860ms both;
+  }
+  .rs-perdu {
+    animation: socle-fondu 200ms backwards;
+  }
+  .rs-heure[data-perdu]::after {
+    animation: rs-barre 240ms var(--ease-vif) 260ms backwards;
+  }
+  .rs-code[data-secoue] .rs-cases {
+    animation: socle-secoue 360ms var(--ease-vif);
+  }
+  .rs-place__toi {
+    transition:
+      transform 480ms var(--ease-vif),
+      opacity 200ms;
+  }
+}
+/* billet large : le même angle ferait tomber le coin bien plus bas */
+@media (min-width: 768px) {
+  .rs-billet__bas {
+    --penche: 0.6deg;
+  }
+}
+@keyframes rs-talon {
+  to {
+    transform: translateY(8px) rotate(var(--penche, 1.5deg));
+  }
+}
+@keyframes rs-barre {
+  from {
+    transform: scaleX(0);
   }
 }
 @keyframes rs-sort {
@@ -728,6 +970,159 @@ button.rs-repeter {
   }
 }
 
+/* ---------- l'enseignant, en affiche ---------- */
+.rs-prof {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  margin-bottom: var(--space-4);
+  padding: var(--space-4);
+  border-radius: var(--radius-card);
+  background: var(--c-primary);
+  color: var(--c-on-primary);
+}
+.rs-prof[hidden] {
+  display: none;
+}
+.rs-prof__qui {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-1);
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: var(--t-petit);
+  text-align: start;
+}
+/* toute l'affiche se touche, sauf les deux ronds */
+button.rs-prof__qui {
+  cursor: pointer;
+}
+button.rs-prof__qui::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+}
+button.rs-prof__qui:focus-visible {
+  outline: none;
+}
+button.rs-prof__qui:focus-visible::after {
+  border-radius: var(--radius-card);
+  outline: 3px solid var(--c-text);
+  outline-offset: 2px;
+}
+.rs-prof__role {
+  font: var(--t-petit-fort);
+}
+.rs-prof__nom {
+  font: var(--t-ecran);
+  text-transform: uppercase;
+  overflow-wrap: anywhere;
+}
+.rs-prof__avis {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+.rs-prof .av-etoiles {
+  color: inherit;
+}
+.rs-prof__cote {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+}
+.rs-prof .rs-avatar,
+.rs-fiche__qui .rs-avatar {
+  width: 4.5rem;
+  height: 4.5rem;
+  color: var(--c-structure-accent);
+  font: var(--t-ecran);
+}
+.rs-prof__gestes {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  gap: var(--space-2);
+}
+.rs-prof__geste {
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: 50%;
+  corner-shape: round;
+  background: var(--c-structure);
+  color: var(--c-on-structure);
+}
+@media (min-width: 768px) {
+  .rs-prof__cote {
+    flex-direction: row-reverse;
+    gap: var(--space-4);
+  }
+}
+.rs-fiche {
+  display: grid;
+  gap: var(--space-4);
+}
+.rs-fiche__qui {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+}
+.rs-fiche__sports {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: 0;
+}
+.rs-fiche__sports span {
+  padding: var(--space-1) 0.75rem;
+  border-radius: var(--radius-pill);
+  corner-shape: round;
+  background: var(--c-sunken);
+  font: var(--t-petit-fort);
+}
+.rs-fiche__bio {
+  white-space: pre-line;
+}
+.rs-fiche__avis {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  width: 100%;
+  padding: var(--space-4);
+  border: 0;
+  border-radius: var(--radius-card);
+  background: var(--c-structure);
+  color: var(--c-on-structure);
+  font: var(--t-petit);
+  text-align: start;
+  cursor: pointer;
+}
+.rs-fiche__avis > b {
+  color: var(--c-structure-accent);
+  font: var(--t-ecran);
+  font-size: 2.5rem;
+}
+.rs-fiche__avis > .ligne__textes {
+  flex: 1;
+}
+.rs-fiche__avis .av-etoiles {
+  color: var(--c-structure-accent);
+}
+.rs-fiche__geste {
+  font: var(--t-petit-fort);
+}
 /* ---------- le parcours : un trait qui se remplit jusqu'à l'étape en cours ---------- */
 .rs-parcours {
   --rond: 2.5rem;

@@ -183,6 +183,12 @@
     );
   }
   const compte = (e, jours, l = e.casiers) => l.reduce((s, c) => s + jours.filter(d => fait(e, c, d)).length, 0);
+  /* un jour en nuances : ce qui est coché sur ce qui était attendu, de 0 (rien) à 4 (tout), pour colorer sa case */
+  const nuance = (e, d) => {
+    const l = e.casiers.filter(c => attendu(e, c, d)),
+      k = l.filter(c => fait(e, c, d)).length;
+    return { k, n: l.length, part: !k ? 0 : k === l.length ? 4 : Math.min(3, Math.ceil((3 * k) / l.length)) };
+  };
   const pleine = (e, d) => {
     const l = e.casiers.filter(c => attendu(e, c, d));
     return l.length > 1 && l.every(c => fait(e, c, d));
@@ -621,6 +627,7 @@
     serie,
     serieGenerale,
     compte,
+    nuance,
     pleine,
     trophees,
     nouveaux,

@@ -535,13 +535,31 @@ body {
   width: 1.25rem;
   height: 1.25rem;
 }
-.ve-sem__jour[data-genre='fait'] > b {
-  background: var(--c-structure-accent);
-  color: var(--c-structure);
-}
 .ve-sem__jour[data-genre='auj'] > b {
   background: transparent;
   box-shadow: inset 0 0 0 2px var(--c-on-structure);
+}
+/* plus on a coché, plus la case se colore ; pleine et cochée seulement quand tout est fait */
+.ve-sem__jour > b {
+  transition: background-color 0.25s;
+}
+.ve-sem__jour[data-part='1'] > b {
+  background: color-mix(in srgb, var(--c-structure-accent) 24%, #fff);
+}
+.ve-sem__jour[data-part='2'] > b {
+  background: color-mix(in srgb, var(--c-structure-accent) 42%, #fff);
+}
+.ve-sem__jour[data-part='3'] > b {
+  background: color-mix(in srgb, var(--c-structure-accent) 56%, #fff);
+}
+.ve-sem__jour[data-part='4'] > b {
+  background: var(--c-structure-accent);
+  color: var(--c-structure);
+}
+@media (prefers-reduced-motion: reduce) {
+  .ve-sem__jour > b {
+    transition: none;
+  }
 }
 .ve-sem__jour[data-genre='futur'] > b {
   background: transparent;
@@ -1507,6 +1525,21 @@ body {
   font-size: 3.25rem;
   line-height: 1.2;
   text-align: center;
+}
+.ve-grandpas--duree input {
+  font-size: 2.5rem;
+}
+.ve-durees {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: var(--space-1);
+}
+.ve-durees .ve-pas {
+  padding: 0;
+}
+.ve-pas[aria-pressed='true'] {
+  background: var(--c-text);
+  color: var(--c-surface);
 }
 .ve-avant {
   position: relative;

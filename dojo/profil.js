@@ -19,10 +19,13 @@
   DJ.fichePubliee = () => F.publiee(moi().pro);
 
   const CHAMPS = ['dip', 'since', 'sports', 'tel', 'mail', 'web', 'book', 'tarifs', 'bio'];
+  // le téléphone et l'e-mail ne vont sur la page de réservation, ouverte à tous, que s'il le demande
+  const PUBLICS = ['telResa', 'mailResa'];
   const depart = () => {
     const p = moi().pro || {},
       o = { nom: M.nom(D.moi), on: F.publiee(p), age: !!p.age };
     CHAMPS.forEach(k => (o[k] = p[k] == null ? '' : String(p[k])));
+    PUBLICS.forEach(k => (o[k] = p[k] === true));
     return o;
   };
   // les blocs dépliés le restent quand l'écran se redessine
@@ -96,7 +99,7 @@
           : '';
       },
       champs: v =>
-        `${DJ.champ('tel', 'Téléphone', v.tel, { type: 'tel', max: 30 })}${DJ.champ('mail', 'E-mail', v.mail, { type: 'email', max: 120 })}${DJ.champ('web', 'Site internet', v.web, { max: 200 })}${DJ.champ('book', 'Lien de réservation', v.book, { max: 200 })}`
+        `${DJ.champ('tel', 'Téléphone', v.tel, { type: 'tel', max: 30 })}${DJ.champ('mail', 'E-mail', v.mail, { type: 'email', max: 120 })}${DJ.champ('web', 'Site internet', v.web, { max: 200 })}${DJ.champ('book', 'Lien de réservation', v.book, { max: 200 })}<div class="reglages__large"><p class="t-petit t-second">Ta page de réservation est ouverte à tous. Choisis ce qu’elle montre.</p>${DJ.inter('telResa', 'Y montrer mon téléphone', v.telResa)}${DJ.inter('mailResa', 'Y montrer mon e-mail', v.mailResa)}</div>`
     }
   };
 
@@ -107,7 +110,10 @@
       ? '<button class="bouton bouton--discret" type="button" data-a="retirerPhoto">Retirer la photo</button>'
       : '';
   const visible = v =>
-    DJ.inter('on', 'Visible dans /Buvette', v.on, 'oeil').replace('ligne-reglage"', 'ligne-reglage carte"');
+    DJ.inter('on', 'Visible dans /Buvette et sur ma page de réservation', v.on, 'oeil').replace(
+      'ligne-reglage"',
+      'ligne-reglage carte"'
+    );
   const affiche = (v, outil) =>
     F.affiche({
       nom: v.nom || 'Ton nom',
@@ -337,6 +343,7 @@
     if (!nom) throw new Error('Écris ton nom.');
     const o = { on: !!v.on, age: !!v.age };
     CHAMPS.forEach(k => (o[k] = v[k].trim()));
+    PUBLICS.forEach(k => (o[k] = !!v[k]));
     o.since = o.since.replace(/\D/g, '').slice(0, 4);
     ouverts.clear();
     // on complète la fiche : un champ inconnu d'ici reste en place
@@ -346,7 +353,7 @@
     });
     return {
       titre: 'Profil enregistré',
-      detail: o.on ? 'Tes élèves le voient dans /Buvette.' : 'Ta fiche n’est pas publiée.'
+      detail: o.on ? 'Visible dans /Buvette et sur ta page de réservation.' : 'Ta fiche n’est pas publiée.'
     };
   });
   document.addEventListener('change', async ev => {

@@ -867,7 +867,26 @@
     return g;
   }
 
+  /* un achat neuf, encore à encaisser : le même que l'enseignant le note ou que l'élève prenne la formule en ligne.
+     t : 'pack', 'abo' ou 'seance' ; o : l'offre ; d : le jour de l'achat ; du : le premier jour d'un abonnement s'il est différent */
+  function achatNeuf(id, t, o, d, du) {
+    const prix = +o.prix || 0,
+      h = { id, t, ref: o.id, d, nom: o.nom || (t === 'pack' ? `Pack ${o.seances} séances` : 'Abonnement'), prix };
+    if (t === 'pack') h.n = +o.seances || 0;
+    if (t === 'abo') {
+      const q = parMoisDef(o),
+        mois = ({ mois: 1, trimestre: 3, '6 mois': 6, an: 12 }[o.periode] || 12) * (o.duree || 1),
+        [y, m, j] = (du || d).split('-').map(Number);
+      if (q > 0) h.pm = q;
+      if (du && du !== d) h.du = du;
+      h.fin = isoOfAt(new Date(y, m - 1 + mois, j - 1));
+    }
+    h.pay = { ech: [{ s: 0, m: prix, ok: '' }] };
+    return h;
+  }
+
   return {
+    achatNeuf,
     progParAchat,
     achatsDecomptables,
     seanceElevePlan,

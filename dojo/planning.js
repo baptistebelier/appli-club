@@ -195,7 +195,7 @@
                 : x.coach !== DJ.D.moi
                   ? ' dj-bloc--autre'
                   : '';
-            return `<a class="dj-bloc${genre}" draggable="false"${x.annulee || x.club ? '' : ` data-glisse="${esc(x.id)}"`} href="#/seance/${encodeURIComponent(x.id)}" style="${pos.get(x.id)}top:${y(m)};height:calc(${dur / 60} * var(--pas) - 3px)" title="${esc(x.g.name + ' · ' + x.h)}">${nomme(x.g.name)}<span>${esc(x.h)}${x.club ? ' · ' + esc(x.club.name) : ''}${x.annulee ? ' · annulée' : ''}</span></a>`;
+            return `<a class="dj-bloc${genre}" draggable="false"${x.annulee || x.club ? '' : ` data-glisse="${esc(x.id)}"`} href="#/seance/${encodeURIComponent(x.id)}" style="${pos.get(x.id)}top:${y(m)};height:calc(${dur / 60} * var(--pas) - 3px)" title="${esc([x.g.name, x.h, DJ.quiVient(x)].filter(Boolean).join(' · '))}">${nomme(x.g.name)}<span>${esc(x.h)}${x.club ? ' · ' + esc(x.club.name) : ''}${x.annulee ? ' · annulée' : ''}</span>${DJ.quiVient(x) ? `<span>${esc(DJ.quiVient(x))}</span>` : ''}</a>`;
           })
           .join('');
         const bloques = DJ.creneauxDu(d)
@@ -295,7 +295,14 @@
           .filter(x => x.d === d)
           .map(x => ({
             m: DJ.minutes(x.h),
-            html: `<a class="dj-cours${x.annulee ? ' dj-ligne-annulee' : ''}" href="#/seance/${encodeURIComponent(x.id)}"><b>${esc(B.heure(x.h))}</b><span class="ligne__titre">${esc(x.g.name || 'Cours')}</span>${x.annulee ? '<small>Annulée</small>' : x.club ? `<small>${esc(x.club.name)}</small>` : ''}</a>`
+            html: `<a class="dj-cours${x.annulee ? ' dj-ligne-annulee' : ''}" href="#/seance/${encodeURIComponent(x.id)}"><b>${esc(B.heure(x.h))}</b><span class="ligne__titre">${esc(x.g.name || 'Cours')}</span>${
+              x.annulee
+                ? '<small>Annulée</small>'
+                : [DJ.quiVient(x), x.club && x.club.name]
+                    .filter(Boolean)
+                    .map(t => `<small>${esc(t)}</small>`)
+                    .join('')
+            }</a>`
           }))
           .concat(
             DJ.creneauxDu(d).map(b => ({

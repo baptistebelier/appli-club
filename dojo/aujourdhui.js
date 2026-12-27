@@ -13,7 +13,32 @@
   /* ---------- briques partagées avec Planning et Séance ---------- */
   /* séance d'un autre de mes clubs : le geste ouvre d'abord ce club (coque.js) */
   const ailleurs = x => (x.dans ? ` data-club="${esc(x.dans)}"` : '');
-  /* l'appel d'une séance : une ligne par élève, Présent ou Absent */
+  /* ce que l'élève a écrit en réservant. Le serveur y ajoute des précisions après « · » (niveau, pack…) : elles passent dessous.
+     Les textes posés d'office quand l'élève n'a rien écrit ne sont pas un objectif. */
+  DJ.objectif = x => {
+    const [mot, ...suite] = x.g.nv ? [''] : String(x.g.goal || '').split(' · ');
+    return !mot.trim() || /^(Réservé dans |Suite de ma formule)/.test(mot) ? null : { mot, suite: suite.join(', ') };
+  };
+  DJ.blocObjectif = x => {
+    const o = DJ.objectif(x);
+    return o
+      ? `<div class="dj-voulu"><span>${M.eleves(x.g).length > 1 ? 'Objectif' : 'Son objectif'}</span><p>${esc(o.mot)}</p>${o.suite ? `<small>${esc(DJ.maj(o.suite))}</small>` : ''}</div>`
+      : '';
+  };
+  /* un ou deux élèves : leurs noms entiers, sauf si le cours porte déjà ce nom ; au-delà, rien */
+  DJ.quiVient = x => {
+    const lire = () => {
+      const l = M.eleves(x.g);
+      return l.length > 2
+        ? ''
+        : l
+            .map(k => M.nom(k))
+            .filter(n => n !== x.g.name)
+            .join(' et ');
+    };
+    return x.club ? D.dans(x.club.id, lire) : lire();
+  };
+  /* l'appel d'une séance : une ligne par élève, Présent ou Absent ; le nom ouvre sa fiche */
   DJ.appel = x => {
     const pres = M.presences(x),
       eleves = M.eleves(x.g);
@@ -22,8 +47,8 @@
       .map(k => {
         const v = pres[k],
           etat = v === 'P' ? 'present' : v === 'A' ? 'absent' : '',
-          nom = DJ.nomCourt(M.nom(k));
-        return `<div class="dj-appel__ligne"><span class="dj-appel__nom">${esc(nom)}</span><div class="segments presence"${etat ? ` data-etat="${etat}"` : ''} role="radiogroup" aria-label="${esc(nom)}" data-choix="presence" data-id="${esc(x.id)}"${ailleurs(x)} data-k="${esc(k)}"><button class="segment" type="button" role="radio" aria-checked="${v === 'P'}" data-valeur="present">${P('cocher')}Présent</button><button class="segment" type="button" role="radio" aria-checked="${v === 'A'}" data-valeur="absent">${P('fermer')}Absent</button></div></div>`;
+          nom = M.nom(k);
+        return `<div class="dj-appel__ligne"><a class="dj-appel__nom" href="#/eleve/${encodeURIComponent(D.ref(x, k))}"><span>${esc(nom)}</span></a><div class="segments presence"${etat ? ` data-etat="${etat}"` : ''} role="radiogroup" aria-label="${esc(nom)}" data-choix="presence" data-id="${esc(x.id)}"${ailleurs(x)} data-k="${esc(k)}"><button class="segment" type="button" role="radio" aria-checked="${v === 'P'}" data-valeur="present">${P('cocher')}Présent</button><button class="segment" type="button" role="radio" aria-checked="${v === 'A'}" data-valeur="absent">${P('fermer')}Absent</button></div></div>`;
       })
       .join('')}</div>`;
   };
@@ -41,6 +66,7 @@
         <span class="dj-seance__pointes">${x.annulee ? 'Annulée' : M.eleves(x.g).length ? esc(DJ.pointes(x)) : ''}</span>
         <h2 class="dj-seance__titre">${titreLien ? `<a href="#/seance/${encodeURIComponent(D.ref(x, x.id))}">${titre}</a>` : titre}</h2>
         ${detail ? `<p class="dj-seance__detail">${esc(detail)}</p>` : ''}
+        ${DJ.blocObjectif(x)}
       </div>
       ${x.annulee ? '' : DJ.appel(x)}
       <div class="dj-seance__actions">
@@ -108,7 +134,7 @@
     return `<a class="ligne${x.annulee ? ' dj-ligne-annulee' : ''}" href="#/seance/${encodeURIComponent(x.id)}"><span class="dj-heure">${esc(x.h.replace(/\s*h\s*00$/, ' h'))}</span><span class="ligne__textes"><span class="ligne__titre">${esc(x.g.name || 'Cours')}</span><span class="ligne__detail">${esc(
       [
         avecJour ? DJ.quand(x.d) : '',
-        x.annulee ? 'Annulée' : DJ.pluriel(M.eleves(x.g).length, 'élève'),
+        x.annulee ? 'Annulée' : DJ.quiVient(x) || DJ.pluriel(M.eleves(x.g).length, 'élève'),
         x.lieu,
         x.club && x.club.name
       ]
@@ -210,7 +236,7 @@
   /* le prochain cours, en grand */
   const grand = x => {
     const l = M.eleves(x.g);
-    return `<section class="dj-fonce dj-grand" aria-label="Prochain cours"><p class="dj-grand__sur">Prochain cours, ${esc(B.quand(x.d))}</p><h2 class="dj-grand__quand">${esc(B.jourHeure(x))}</h2><div class="dj-grand__qui">${DJ.avatar(l.length === 1 ? M.nom(l[0]) : x.g.name || 'Cours')}<span><b>${esc(x.g.name || 'Cours')}</b><span>${esc([l.length === 1 ? x.g.sport : DJ.pluriel(l.length, 'élève'), x.dur, x.lieu, x.club && x.club.name, M.rang(x)].filter(Boolean).join(', '))}</span></span></div>${B.principalLien('crayon', 'Préparer la séance', '#/seance/' + encodeURIComponent(x.id))}</section>`;
+    return `<section class="dj-fonce dj-grand" aria-label="Prochain cours"><p class="dj-grand__sur">Prochain cours, ${esc(B.quand(x.d))}</p><h2 class="dj-grand__quand">${esc(B.jourHeure(x))}</h2><div class="dj-grand__qui">${DJ.avatar(l.length === 1 ? M.nom(l[0]) : x.g.name || 'Cours')}<span><b>${esc(x.g.name || 'Cours')}</b><span>${esc([DJ.quiVient(x) || (l.length === 1 ? x.g.sport : DJ.pluriel(l.length, 'élève')), x.dur, x.lieu, x.club && x.club.name, M.rang(x)].filter(Boolean).join(', '))}</span></span></div>${DJ.blocObjectif(x)}${B.principalLien('crayon', 'Préparer la séance', '#/seance/' + encodeURIComponent(x.id))}</section>`;
   };
   const chiffres = () => {
     const d = DJ.date(DJ.auj()),

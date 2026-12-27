@@ -126,6 +126,8 @@
     fait: null,
     mois: '', // le mois affiché, « 2027-01 »
     filtre: {}, // les filtres des formules : { joueurs, duree, … }
+    perdu: null, // l'horaire pris par quelqu'un d'autre pendant qu'on remplissait : { d, t, barre }
+    pertes: new Set(), // « jour|minutes » refusés par le serveur : plus jamais proposés
     objectifs: new Set()
   };
   const mode = q.has('annuler')
@@ -138,9 +140,11 @@
           ? 'collectif'
           : 'resa';
 
+  const M = window.Mouvements;
+
   /* ---------- briques ---------- */
   const entete = (titre, sous, retour, compte) => {
-    $('#rs-parcours').hidden = true; // les écrans du parcours le remontrent
+    $('#rs-parcours').hidden = $('#rs-prof').hidden = true; // les écrans du parcours les remontrent
     $('#rs-entete').innerHTML =
       `${retour ? `<button class="bouton-picto" type="button" data-aller="${esc(retour)}" aria-label="Retour">${P('gauche')}</button>` : ''}<div class="entete__titres"><h1 class="entete__titre">${esc(
         titre
@@ -161,7 +165,8 @@
   let trajet = { cle: '', i: 0 };
   function parcours(cle, l, i) {
     const n = $('#rs-parcours'),
-      neuf = trajet.cle !== cle || !n.firstChild;
+      neuf = trajet.cle !== cle || !n.firstChild,
+      de = trajet.i;
     trajet = { cle, i, sens: neuf ? 0 : i - trajet.i };
     n.hidden = false;
     n.style.setProperty('--n', l.length);
@@ -175,6 +180,7 @@
       .join('');
     S.accorder(n.querySelector('ol'), `<ol>${etapes}</ol>`);
     n.style.setProperty('--i', i);
+    if (!neuf) M.etapes(n, de, i);
   }
   const dateDite = () => {
     const l = triees();
@@ -278,6 +284,14 @@
       coach: 'Marc Lemoine',
       club: 'Tennis Club des Pins',
       photo: false,
+      prof: {
+        dip: 'Diplôme d’État',
+        since: '2019',
+        sports: 'Padel, Tennis',
+        bio: 'Des séances qui bougent, une chose à la fois, du débutant au compétiteur.',
+        tel: '06 00 00 00 00',
+        mail: 'marc@exemple.invalid'
+      },
       formules: [
         { id: 'f1', nom: 'Cours individuel 1 h', joueurs: 1, duree: 60, prix: 35, par: 'seance' },
         { id: 'f2', nom: 'Cours individuel 1 h 30', joueurs: 1, duree: 90, prix: 50, par: 'seance' },
@@ -454,7 +468,7 @@
   const duJour = d => E.o.jours.find(j => j.d === d);
   const libresLe = (d, x) => {
     const j = duJour(d);
-    return j && permis(d) ? creneaux(j, x.duree) : [];
+    return j && permis(d) ? creneaux(j, x.duree).filter(t => !E.pertes.has(d + '|' + t)) : [];
   };
   const parSemaine = () => (E.droit ? E.droit.t === 'abo' : E.choix.type === 'a');
   /* ce que le droit de l'élève autorise déjà : sa date de fin, une séance par semaine */
@@ -473,7 +487,8 @@
     formule() {
       const o = E.o,
         l = offres();
-      entete('Réserver un cours', `Avec ${prenomDe(o.coach)}`, '', true);
+      entete('Réserver un cours', '', '', true);
+      afficheProf();
       if (!l.length)
         return page(
           vide('cours', 'Aucune formule en ligne', `${prenomDe(o.coach)} n’a pas encore mis de formule en ligne.`)
@@ -509,7 +524,7 @@
                 ? C.packs(tri.l, o.formules, x.id, attr)
                 : C.abos(tri.l, x.id, attr, o.formules)
           }${lesAvis()}`,
-          `${E.demo ? bandeauDemo() : ''}${carteCoach()}${carteClient()}`,
+          `${E.demo ? bandeauDemo() : ''}${carteClient()}`,
           `<div class="rs-grand">${resume(x)}</div>${action(
             bouton(
               `${x.type === 'f' ? 'Choisir ma date' : x.type === 'p' ? 'Poser mes dates' : 'Choisir mon jour'}, ${x.prix}`,
@@ -527,7 +542,7 @@
         multi = !!E.droit || max > 1,
         n = E.pris.length;
       const ouverts = o.jours.filter(j => libresLe(j.d, x).length);
-      if (E.jour && !libresLe(E.jour, x).length) E.jour = '';
+      if (E.jour && !libresLe(E.jour, x).length && !(E.perdu && E.perdu.barre)) E.jour = '';
       if (!E.mois) E.mois = (E.jour || (ouverts[0] || {}).d || iso(new Date())).slice(0, 7);
       completer();
       entete(
@@ -550,20 +565,16 @@
       const premier = E.pris[0],
         total = E.droit ? E.droit.total || 0 : max,
         faits = E.droit ? Math.max(0, total - E.droit.reste) : 0,
-        dernierPris = triees()[n - 1];
+        encart = multi ? invite(x, max, faits) : '';
       const frappes = n > (E.frappes || 0);
       E.frappes = n;
       page(
         grille(
-          `<div class="rs-dates">${calendrier(x)}${heuresDuJour(x, ouverts)}</div>`,
+          `<div class="rs-dates"><div class="rs-dates__jour">${calendrier(x)}${encart}</div>${heuresDuJour(x, ouverts)}</div>`,
           multi
             ? `<div class="rs-resume rs-resume--pack"><span class="rs-resume__titre">${esc(x.nom)}</span><span class="rs-resume__detail" aria-live="polite">${total ? `${faits + n} sur ${total}` : `${n} ${n > 1 ? 'dates choisies' : 'date choisie'}`}</span>${total ? C.ronds(total, faits, n) : ''}${E.droit ? '' : '<button class="rs-resume__lien" type="button" data-aller="formule">Changer de formule</button>'}</div>`
             : resume(x, '', 'formule'),
           `${
-            multi && n && n < max && !(E.droit ? E.droit.t === 'stage' : x.stage)
-              ? `<button class="ligne rs-repeter" type="button" data-a="repeter">${P('agenda')}<span class="ligne__textes"><span class="ligne__titre">Répéter chaque ${JOURS[dt(dernierPris.d).getDay()]}</span><span class="ligne__detail">${max - n > 1 ? `Pose les ${max - n} dates restantes d’un coup, à ${hTxt(dernierPris.t)}` : `Pose la dernière date, à ${hTxt(dernierPris.t)}`}</span></span></button>`
-              : ''
-          }${
             multi && n
               ? `<h2 class="rs-section">Tes dates</h2><div class="liste">${triees()
                   .map(
@@ -752,24 +763,72 @@
     ['Après-midi', t => t >= 840 && t < 1080],
     ['Soir', t => t >= 1080]
   ];
-  const heure = (d, t) =>
-    `<button class="rs-heure" type="button" data-heure="${t}" data-d="${d}" aria-pressed="${E.pris.some(p => p.d === d && p.t === t)}">${hTxt(t)}</button>`;
+  /* l'horaire libre le plus proche de celui qu'on vient de perdre */
+  const proches = (l, t) => l.reduce((a, b) => (a == null || Math.abs(b - t) <= Math.abs(a - t) ? b : a), null);
+  const heure = (d, t, plus) =>
+    `<button class="rs-heure" type="button" data-heure="${t}" data-d="${d}" aria-pressed="${E.pris.some(p => p.d === d && p.t === t)}"${plus || ''}>${hTxt(t)}</button>`;
   function heuresDuJour(x, ouverts) {
     if (!E.jour) {
       const j = ouverts.find(y => y.d.slice(0, 7) === E.mois),
         p = j || ouverts.find(y => y.d.slice(0, 7) > E.mois);
       return `<section class="rs-horaires"><h2 class="rs-section">Choisis un jour</h2><p class="rs-texte">${j ? 'Les jours en évidence ont des horaires libres.' : 'Rien de libre ce mois-ci.'}</p>${p ? `<button class="ligne rs-repeter" type="button" data-jour="${p.d}">${P('agenda')}<span class="ligne__textes"><span class="ligne__titre">${esc(jourLong(p.d))}</span><span class="ligne__detail">${j ? 'Premier jour libre du mois' : 'Prochain jour libre'}</span></span>${P('droite', 'ligne__chevron')}</button>` : ''}</section>`;
     }
-    const hs = libresLe(E.jour, x);
-    return `<section class="rs-horaires" id="rs-horaires"><h2 class="rs-section">${esc(jourLong(E.jour))}</h2>${MOMENTS.map(
-      ([nom, ok]) => {
-        const l = hs.filter(ok);
-        return l.length
-          ? `<div class="rs-moment"><h3 class="rs-moment__nom">${nom}</h3><div class="rs-heures">${l.map(t => heure(E.jour, t)).join('')}</div></div>`
-          : '';
-      }
-    ).join('')}</section>`;
+    const libres = libresLe(E.jour, x),
+      p = E.perdu && E.perdu.d === E.jour ? E.perdu : null,
+      proche = p && proches(libres, p.t),
+      hs = p && p.barre ? [...libres, p.t].sort((a, b) => a - b) : libres;
+    return `<section class="rs-horaires" id="rs-horaires"><h2 class="rs-section">${esc(jourLong(E.jour))}</h2>${
+      p
+        ? `<p class="rs-perdu" role="status">${hTxt(p.t)} vient d’être pris.${proche == null ? '' : ` ${hTxt(proche)} est libre.`}</p>`
+        : ''
+    }${MOMENTS.map(([nom, ok]) => {
+      const l = hs.filter(ok);
+      return l.length
+        ? `<div class="rs-moment"><h3 class="rs-moment__nom">${nom}</h3><div class="rs-heures">${l.map(t => heure(E.jour, t, p && (p.barre && t === p.t ? ' data-perdu disabled' : !p.barre && t === proche ? ' data-proche' : ''))).join('')}</div></div>`
+        : '';
+    }).join('')}</section>`;
   }
+  /* plusieurs séances à poser : sous le calendrier, ce qui est fait et le geste suivant */
+  function invite(x, max, faits) {
+    const n = E.pris.length,
+      reste = max - n,
+      p = triees()[n - 1],
+      stage = E.droit ? E.droit.t === 'stage' : x.stage,
+      rang = faits + n + 1,
+      la = `la ${rang === 1 ? '1re' : rang + 'e'} séance`,
+      choisir = E.jour && !E.pris.some(y => y.d === E.jour), // un jour est ouvert, il manque son heure
+      autre = parSemaine() && n ? 'un jour d’une autre semaine' : n ? 'un autre jour' : 'un jour';
+    const titre = !reste
+        ? max > 1
+          ? `Tes ${max} séances sont posées`
+          : 'Ta séance est posée'
+        : choisir
+          ? `Choisis l’heure de ${la}`
+          : n
+            ? `${n} ${n > 1 ? 'séances posées' : 'séance posée'}, encore ${reste}`
+            : max > 1
+              ? `${max} séances à poser`
+              : 'Une séance à poser',
+      detail = !reste
+        ? 'Tu peux encore en retirer une, ou continuer.'
+        : choisir
+          ? jourLong(E.jour)
+          : `Touche ${autre} dans le calendrier pour poser ${la}.`;
+    return `<div class="rs-invite" role="status"${reste ? '' : ' data-fini'}><span class="rs-invite__rond">${reste ? rang : P('cocher')}</span><span class="ligne__textes"><span class="rs-invite__titre">${esc(titre)}</span><span class="rs-invite__detail">${esc(detail)}</span></span>${
+      n && reste && !stage
+        ? `<button class="rs-invite__geste" type="button" data-a="repeter">${P('recharger')}<span>${esc(`${reste > 1 ? `Poser les ${reste} autres` : 'Poser la dernière'} chaque ${JOURS[dt(p.d).getDay()]} à ${hTxt(p.t)}`)}</span></button>`
+        : ''
+    }</div>`;
+  }
+  /* une séance posée, il en reste : le calendrier revient à l'écran, avec l'invitation dessous */
+  const montrerCalendrier = () => {
+    const c = $('.rs-dates__jour');
+    if (c && c.getBoundingClientRect().top < 0)
+      c.scrollIntoView({
+        block: 'start',
+        behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'
+      });
+  };
   /* au téléphone, les heures sont sous le calendrier : elles viennent à l'écran dès que le jour est choisi */
   const montrerHeures = () => {
     const h = $('#rs-horaires');
@@ -779,6 +838,69 @@
         behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'
       });
   };
+  /* ---------- l'enseignant, en affiche tout en haut (Figma 254:2, B) ; la toucher ouvre sa fiche ---------- */
+  const avisDonnes = () => (E.avis && E.avis.n ? E.avis : null);
+  const nbAvis = d => `${d.n} avis`;
+  const joindre = p =>
+    [
+      p.tel && ['telephone', p.tel, 'tel:' + p.tel.replace(/[^\d+]/g, ''), 'Appeler'],
+      p.mail && ['message', p.mail, 'mailto:' + encodeURIComponent(p.mail).replace('%40', '@'), 'Écrire']
+    ].filter(Boolean);
+  function afficheProf() {
+    const n = $('#rs-prof'),
+      o = E.o,
+      p = o.prof || {},
+      d = avisDonnes(),
+      plus = d || p.dip || p.since || p.sports || p.bio || p.tel || p.mail,
+      dit = `<span class="rs-prof__role">Ton enseignant</span><span class="rs-prof__nom">${esc(o.coach)}</span><span class="rs-prof__club">${esc(o.club)}</span>${d ? `<span class="rs-prof__avis">${window.AvisEleves.etoiles(d.moyenne)}<b>${nbAvis(d)}</b></span>` : ''}`;
+    S.accorder(
+      n,
+      `<section class="rs-prof" id="rs-prof" aria-label="Ton enseignant">${plus ? `<button class="rs-prof__qui" type="button" data-a="ficheProf" aria-haspopup="dialog">${dit}</button>` : `<div class="rs-prof__qui">${dit}</div>`}<div class="rs-prof__cote">${photo()}${
+        joindre(p).length
+          ? `<span class="rs-prof__gestes">${joindre(p)
+              .map(
+                ([picto, x, lien, nom]) =>
+                  `<a class="rs-prof__geste" href="${esc(lien)}" aria-label="${nom} : ${esc(x)}">${P(picto)}</a>`
+              )
+              .join('')}</span>`
+          : ''
+      }</div></section>`
+    );
+  }
+  function ficheProf() {
+    const o = E.o,
+      p = o.prof || {},
+      d = avisDonnes(),
+      phrase = [p.dip, /^\d{4}$/.test(p.since || '') ? `${p.dip ? 'enseigne' : 'Enseigne'} depuis ${p.since}` : '']
+        .filter(Boolean)
+        .join(', '),
+      sports = String(p.sports || '')
+        .split(/[,;/]/)
+        .map(x => x.trim())
+        .filter(Boolean)
+        .slice(0, 6);
+    panneau(
+      o.coach,
+      `<div class="rs-fiche"><div class="rs-fiche__qui">${photo()}<span class="ligne__textes"><span class="ligne__titre">${esc(o.club)}</span>${phrase ? `<span class="ligne__detail">${esc(phrase)}</span>` : ''}</span></div>${
+        sports.length
+          ? `<p class="rs-fiche__sports">${sports.map(x => `<span>${esc(maj(x))}</span>`).join('')}</p>`
+          : ''
+      }${p.bio ? `<p class="rs-texte rs-fiche__bio">${esc(p.bio)}</p>` : ''}${
+        d
+          ? `<button class="rs-fiche__avis" type="button" data-a="lireAvis"><b>${d.moyenne.toLocaleString('fr-FR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}</b><span class="ligne__textes">${window.AvisEleves.etoiles(d.moyenne)}<span>Lire les ${nbAvis(d)}</span></span>${P('droite')}</button>`
+          : ''
+      }${
+        joindre(p).length
+          ? `<div class="liste">${joindre(p)
+              .map(
+                ([picto, x, lien, nom]) =>
+                  `<a class="ligne" href="${esc(lien)}">${P(picto)}<span class="ligne__textes"><span class="ligne__titre">${esc(x)}</span></span><span class="rs-fiche__geste">${nom}</span></a>`
+              )
+              .join('')}</div>`
+          : ''
+      }</div>`
+    );
+  }
   const carteCoach = () =>
     `<div class="rs-carte rs-coach">${photo()}<span class="ligne__textes"><span class="ligne__titre">${esc(E.o.coach)}</span><span class="ligne__detail">${esc(E.o.club)}</span></span></div>`;
   /* déjà client : se connecter ; connecté : ce qu'il reste à poser, en un toucher */
@@ -889,6 +1011,10 @@
     return l;
   }
 
+  /* ce qui bouge quand on change de formule ou de filtre */
+  const CARTES = '.co-carte, .co-ensemble, .rs-avis',
+    nomCarte = el =>
+      el.className.split(' ')[0] + '|' + (el.querySelector('.co-nom') || (el.childElementCount ? {} : el)).textContent;
   let etape = 'formule';
   function aller(e) {
     etape = e;
@@ -927,8 +1053,10 @@
       ...(f.fiche ? { fiche: f.fiche.value } : {})
     };
     const btn = f.querySelector('[type=submit]');
+    let forme = null,
+      depart = null;
     try {
-      await S.occupe(btn, async () => {
+      const envoi = S.occupe(btn, async () => {
         const x = E.choix;
         if (E.demo) E.fait = { mail: corps.email, cours: E.pris.slice() };
         else if (x.type === 'f') {
@@ -940,20 +1068,49 @@
           E.fait = { mail: r.mail, cours: r.cours, dur: r.dur };
         }
       });
+      forme = M.resserre(btn);
+      f.inert = true;
+      await envoi;
+      depart = await forme.reussi();
     } catch (e) {
+      f.inert = false;
+      if (forme) forme.rate();
       return refus(e);
     }
     E.pris = [];
     aller('reserve');
+    M.billet(depart);
   }
   /* un créneau pris entre-temps : retiré des choix, les autres sont gardés */
   function refus(e) {
-    if (e.pris) {
-      E.pris = E.pris.filter(p => !e.pris.some(x => x.d === p.d && x.t === p.t));
-      S.message({ etat: 'erreur', titre: e.message });
-      return aller('dates');
-    }
-    S.message({ etat: 'erreur', titre: e.message });
+    if (!e.pris || !e.pris.length) return S.message({ etat: 'erreur', titre: e.message });
+    const p = { d: e.pris[0].d, t: e.pris[0].t, barre: true };
+    e.pris.forEach(x => E.pertes.add(x.d + '|' + x.t));
+    E.pris = E.pris.filter(y => !E.pertes.has(y.d + '|' + y.t));
+    E.perdu = p;
+    E.jour = p.d;
+    E.mois = p.d.slice(0, 7);
+    if (e.pris.length > 1) S.message({ etat: 'erreur', titre: e.message });
+    const lu = relireJours([...new Set(e.pris.map(x => x.d))]);
+    aller('dates');
+    montrerHeures();
+    // l'horaire se barre sous les yeux, puis laisse sa place
+    Promise.all([lu, M.pause(900)]).then(() => {
+      p.barre = false;
+      if (etape !== 'dates') return;
+      M.ranger('.rs-heure, .rs-moment__nom', el => el.dataset.heure || el.textContent, dessiner);
+    });
+  }
+  /* ces jours-là, tels que le serveur les voit maintenant */
+  async function relireJours(l) {
+    if (E.demo) return;
+    await Promise.all(
+      l.map(async d => {
+        const r = await appel(`creneaux?c=${encodeURIComponent(E.c)}&k=${encodeURIComponent(E.k)}&de=${d}&n=1`);
+        const neuf = (r.jours || []).find(j => j.d === d);
+        if (neuf) E.o.jours = E.o.jours.map(j => (j.d === d ? neuf : j));
+      })
+    ).catch(() => {}); // hors ligne : l'horaire perdu est déjà retiré
   }
 
   /* ---------- fichier d'agenda (.ics), fait sur l'appareil ---------- */
@@ -1091,7 +1248,7 @@
             : aConfirmer()
               ? `Un code à six chiffres vient de partir à ${esc(E.adresse)}. Il est valable dix minutes.`
               : `Si ${esc(E.adresse)} est connue de ${esc(prenomDe(E.o.coach))}, un code à six chiffres vient d’arriver. Il est valable dix minutes.`
-        }</p><div class="rs-code">${champ('code', 'Code à six chiffres', { auto: 'one-time-code', mode: 'numeric' })}</div><div class="rs-puces">${bouton('Renvoyer le code', '', { classe: 'bouton--discret', a: 'renvoyer' })}${bouton('Changer d’adresse', '', { classe: 'bouton--discret', a: 'autreAdresse' })}</div>`,
+        }</p><label class="champ rs-code" data-nom="code"><span class="rs-code__nom">Code à six chiffres</span><span class="rs-cases"><input class="champ__saisie" name="code" type="text" autocomplete="one-time-code" inputmode="numeric">${'<span class="rs-case" aria-hidden="true"></span>'.repeat(6)}</span><span class="champ__aide"></span></label><div class="rs-puces">${bouton('Renvoyer le code', '', { classe: 'bouton--discret', a: 'renvoyer' })}${bouton('Changer d’adresse', '', { classe: 'bouton--discret', a: 'autreAdresse' })}</div>`,
         '',
         action(bouton('Me connecter', '', { classe: 'bouton--principal', type: 'submit' })),
         'form id="f" novalidate'
@@ -1099,6 +1256,30 @@
     );
     const f = $('#f');
     f.code.maxLength = 9; // « 123 456 » collé depuis l'e-mail
+    // un seul vrai champ (le téléphone y colle le code reçu), six cases qui le montrent
+    const boite = f.querySelector('.rs-cases'),
+      cases = [...boite.querySelectorAll('.rs-case')];
+    let lu = '';
+    const montrer = () => {
+      const v = f.code.value.replace(/\D/g, '').slice(0, 6);
+      if (f.code.value !== v) f.code.value = v;
+      cases.forEach((c, i) => {
+        c.textContent = v[i] || '';
+        c.toggleAttribute('data-ici', i === Math.min(v.length, 5));
+        if (v[i] && !lu[i]) M.chiffre(c, i - lu.length);
+      });
+      lu = v;
+    };
+    f.code.addEventListener('input', () => {
+      // on retape : l'erreur d'avant n'a plus de sens
+      const c = boite.closest('.champ');
+      delete c.dataset.etat;
+      c.querySelector('.champ__aide').textContent = '';
+      f.code.removeAttribute('aria-invalid');
+      montrer();
+    });
+    f.code.addEventListener('click', () => f.code.setSelectionRange(6, 6));
+    montrer();
     f.code.focus();
     f.addEventListener('submit', async ev => {
       ev.preventDefault();
@@ -1113,8 +1294,18 @@
           }
         });
       } catch (e) {
-        return erreurChamp(f, 'code', e.message);
+        erreurChamp(f, 'code', e.message);
+        // un mauvais code s'efface ; une coupure d'internet le garde
+        if (e.statut)
+          M.pause(360).then(() => {
+            if (f.code.value.replace(/\D/g, '') !== code) return;
+            f.code.value = '';
+            montrer();
+          });
+        return;
       }
+      f.inert = true;
+      await M.codeBon(boite);
       apresConnexion();
     });
   }
@@ -1447,6 +1638,9 @@
     E.lien = d;
     ({ presence: ecranPresence, compte: ecranCompte, avis: ecranAvis, stop: ecranStop })[quoi](d);
   }
+  /* le terrain vu du dessus : l'enseignant y est, ta place t'attend */
+  const place = (etat, titre, texte) =>
+    `<div class="rs-vide rs-place"><div class="co-scene" data-etat="${etat}"><svg class="co-terrain" viewBox="0 0 200 100" aria-hidden="true"><path class="co-lignes" d="M4 4h192v92H4zM36 4v92M164 4v92M36 50h128"/><path class="co-filet" d="M100 0v100"/><circle class="co-prof" cx="142" cy="50" r="7"/><circle class="rs-place__vide" cx="58" cy="50" r="11"/><circle class="co-joueur rs-place__toi" cx="58" cy="50" r="9"/></svg></div><h2 class="rs-titre">${esc(titre)}</h2><p class="rs-texte">${esc(texte)}</p></div>`;
   function ecranPresence(d) {
     const quand = `${jourLong(d.d)} à ${d.h}`,
       non = q.get('r') === 'non';
@@ -1454,7 +1648,7 @@
     if (d.annule) return page(vide('interdit', 'Cours annulé ou déplacé', 'Regarde le dernier e-mail reçu.'));
     if (d.passe) return page(vide('agenda', 'Cours déjà passé', quand));
     page(
-      `${vide('agenda', non ? 'Un empêchement ?' : 'Tu seras là ?', `${quand}. ${d.coach} voit ta réponse tout de suite.`)}${action(
+      `${place(non ? 'present' : 'attente', non ? 'Un empêchement ?' : 'Tu seras là ?', `${quand}. ${d.coach} voit ta réponse tout de suite.`)}${action(
         non
           ? bouton('Je ne serai pas là', 'fermer', { classe: 'bouton--principal', a: 'presence', v: 'non' }) +
               bouton('En fait, je viens', 'cocher', { classe: 'bouton--discret', a: 'presence', v: 'oui' })
@@ -1468,8 +1662,18 @@
       d = E.lien;
     try {
       await S.occupe(a, () => appel('presence', { t: jeton(), oui }));
+      const etat = oui ? 'present' : 'absent',
+        titre = oui ? 'C’est noté' : 'Absence notée',
+        texte = oui ? `${jourLong(d.d)}, ${d.h}.` : `${d.coach} est au courant.`;
+      // tu entres sur le terrain, ou tu en sors ; puis les boutons, devenus inutiles, s'en vont
+      const p = $('.rs-place');
+      p.nextElementSibling.inert = true;
+      p.firstElementChild.dataset.etat = etat;
+      p.querySelector('.rs-titre').textContent = titre;
+      p.querySelector('.rs-texte').textContent = texte;
+      await M.pause(700);
       page(
-        fait(oui ? 'C’est noté' : 'Absence notée', oui ? `${jourLong(d.d)}, ${d.h}.` : `${d.coach} est au courant.`) +
+        place(etat, titre, texte) +
           (!oui && d.annuler
             ? `<p class="rs-texte">Il reste plus de 24 h : tu peux aussi annuler le cours et libérer le créneau.</p>${action(
                 `<a class="bouton bouton--surface" href="${esc(d.annuler)}">${P('interdit')}<span class="bouton__nom">Annuler le cours</span></a>`
@@ -1737,23 +1941,26 @@
     const fo = t.closest('[data-formule]');
     if (fo) {
       const [ty, id] = fo.dataset.formule.split(':');
+      const offre = E.choix && E.choix.type;
       E.choix = offres().find(x => x.type === ty && x.id === id);
       E.pris = [];
       E.jour = E.mois = '';
-      return dessiner();
+      E.perdu = null;
+      return offre === ty ? M.ranger(CARTES, nomCarte, dessiner) : dessiner();
     }
     const fi = t.closest('[data-filtre]');
     if (fi) {
       const { filtre: k, v } = fi.dataset;
       if (k === 'tout') E.filtre = { plus: E.filtre.plus };
       else E.filtre = { ...E.filtre, [k]: v };
-      return dessiner();
+      return M.ranger(CARTES, nomCarte, dessiner);
     }
     const j = t.closest('[data-jour]');
     if (j) {
       E.jour = j.dataset.jour;
       E.mois = E.jour.slice(0, 7);
-      dessiner();
+      E.perdu = null;
+      M.jour(j, dessiner);
       return montrerHeures();
     }
     const h = t.closest('[data-heure]');
@@ -1762,6 +1969,7 @@
       const x = E.droit || E.choix,
         tm = +h.dataset.heure,
         i = E.pris.findIndex(p => p.d === E.jour && p.t === tm);
+      E.perdu = null;
       if (i >= 0) E.pris.splice(i, 1);
       else if (parSemaine() && E.pris.some(p => lundi(p.d) === lundi(E.jour)))
         E.pris = E.pris.filter(p => lundi(p.d) !== lundi(E.jour)).concat({ d: E.jour, t: tm }); // une séance par semaine
@@ -1773,7 +1981,13 @@
           titre: 'Toutes les dates sont choisies',
           detail: 'Retire-en une pour en choisir une autre.'
         });
-      return dessiner();
+      const posee = i < 0 && E.pris.some(p => p.d === E.jour && p.t === tm);
+      M.heure(h, () => {
+        dessiner();
+        return posee;
+      });
+      if (posee && E.pris.length < maxDates()) montrerCalendrier();
+      return;
     }
     const rt = t.closest('[data-retirer]');
     if (rt) {
@@ -1820,7 +2034,7 @@
     if (quoi === 'formulaire') return ((E.formulaire = true), dessiner());
     if (quoi === 'mois') {
       E.mois = moisPlus(E.mois, +a.dataset.v);
-      return dessiner();
+      return M.mois(+a.dataset.v, dessiner);
     }
     if (quoi === 'repeter')
       try {
@@ -1871,6 +2085,7 @@
     if (quoi === 'annulerOui') return annulerSeance(a);
     if (quoi === 'presence') return repondrePresence(a);
     if (quoi === 'lireAvis') return lireAvis(a);
+    if (quoi === 'ficheProf') return ficheProf();
     if (quoi === 'donnerAvis') return donnerAvis(a);
     if (quoi === 'stopMail')
       try {
@@ -1906,6 +2121,31 @@
         S.message({ etat: 'erreur', titre: e.message });
       }
   });
+
+  /* le doigt balaie le calendrier : le mois d'après ou d'avant, comme les flèches */
+  let doigt = null;
+  $('#rs-page').addEventListener(
+    'touchstart',
+    e => {
+      const t = e.touches[0];
+      doigt = e.touches.length === 1 && e.target.closest('.rs-cal') ? { x: t.clientX, y: t.clientY } : null;
+    },
+    { passive: true }
+  );
+  $('#rs-page').addEventListener(
+    'touchend',
+    e => {
+      if (!doigt) return;
+      const t = e.changedTouches[0],
+        dx = t.clientX - doigt.x,
+        dy = t.clientY - doigt.y;
+      doigt = null;
+      if (Math.abs(dx) < 48 || Math.abs(dx) < 2 * Math.abs(dy)) return;
+      const f = $(`.rs-cal__tete [data-v="${dx < 0 ? 1 : -1}"]`);
+      if (f && !f.disabled) f.click();
+    },
+    { passive: true }
+  );
 
   if (q.get('v') && (mode === 'resa' || mode === 'collectif')) lienConfirmation();
   else if (mode === 'lien') lienMail();

@@ -101,8 +101,11 @@ button.co-carte, .co-abo__haut, .co-variante, .co-onglet { cursor: pointer; -web
   .co-abo, .co-pack { transition: outline-color 160ms; }
   .co-carte--ouverte[data-neuve] .co-joueur { animation: co-tombe 320ms var(--ease-doux) calc(80ms + var(--i) * 60ms) both; }
   .co-carte--ouverte[data-neuve] .co-roule { display: inline-block; animation: co-roule 200ms var(--ease-vif) both; }
+  .co-carte--ouverte[data-neuve] .co-lignes { animation: co-trace 420ms var(--ease-vif) both; }
   .co-rond[data-frappe] { animation: co-frappe 260ms var(--ease-vif) calc(var(--i) * 40ms) both; }
 }
+/* les lignes du terrain se tracent (pathLength=1), puis redeviennent un trait ordinaire */
+@keyframes co-trace { from { stroke-dasharray: 1; stroke-dashoffset: 1; } to { stroke-dasharray: 1; stroke-dashoffset: 0; } }
 @keyframes co-tombe { from { transform: translateY(-40px); opacity: 0; } }
 @keyframes co-roule { from { transform: translateY(100%); opacity: 0; } }
 @keyframes co-frappe { from { transform: scale(1.8) rotate(-12deg); opacity: 0; } }

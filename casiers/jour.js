@@ -47,11 +47,15 @@
       auj
     )
       .map((d, i) => {
-        const k = V.compte(e, [d]),
+        const { k, n: sur, part } = V.nuance(e, d),
           futur = d > auj,
-          genre = d === auj ? 'auj' : futur ? 'futur' : k ? 'fait' : 'vide',
-          dit = futur ? 'à venir' : k ? VE.pluriel(k, 'casier coché', 'casiers cochés') : 'rien de coché';
-        return `<button class="ve-sem__jour" type="button" data-a="jour" data-d="${d}" data-genre="${genre}"${futur ? ' disabled' : ''} aria-label="${esc(VE.date.long(d))}, ${dit}"><span>${VE.JOURS[i]}</span><b>${d === auj || futur || d < debut ? +d.slice(8) : P(k ? 'cocher' : 'pause')}</b></button>`;
+          genre = d === auj ? 'auj' : futur ? 'futur' : 'passe',
+          dit = futur
+            ? 'à venir'
+            : k
+              ? `${k} ${k > 1 ? 'casiers cochés' : 'casier coché'} sur ${sur}`
+              : 'rien de coché';
+        return `<button class="ve-sem__jour" type="button" data-a="jour" data-d="${d}" data-genre="${genre}" data-part="${part}"${futur ? ' disabled' : ''} aria-label="${esc(VE.date.long(d))}, ${dit}"><span>${VE.JOURS[i]}</span><b>${part === 4 ? P('cocher') : k || d === auj || futur || d < debut ? +d.slice(8) : P('pause')}</b></button>`;
       })
       .join('')}</div></section>`;
   }
@@ -239,7 +243,8 @@
 
   /* ---------- noter : repas, quantité ou détail ---------- */
   const SPORTS = ['Padel', 'Tennis', 'Course', 'Vélo', 'Muscu', 'Autre'],
-    DUREES = [30, 60, 90, 120];
+    DUREES = [10, 30, 60, 90, 120],
+    GLISSE = 180; // le curseur va jusqu'à 3 h ; au-delà, les boutons ou le clavier
   let N = null; // ce qu'on est en train de noter : { id, d, v, autre }
   VE.noter = (id, d) => {
     const c = V.casier(D.etat, id);
@@ -250,6 +255,28 @@
   };
   A.noter = d => VE.noter(d.id, d.d);
   const bloc = (titre, corps) => `<div class="ve-pile ve-pile--serree"><p class="t-fort">${titre}</p>${corps}</div>`;
+  /* la durée : à la minute avec les boutons, de cinq en cinq au curseur, ou tapée (« 45 », « 1h10 ») */
+  const partGlisse = m => `${Math.min(100, (m / GLISSE) * 100)}%`;
+  const choixDuree = (c, m) =>
+    `<div class="ve-pile ve-pile--serree" ${VE.fond(c.c)}><div class="ve-grandpas ve-grandpas--duree"><button class="bouton-picto" type="button" data-a="pasDuree" data-n="-1" aria-label="Une minute de moins">${P('moins')}</button><label><input id="ve-duree" inputmode="numeric" autocomplete="off" maxlength="8" value="${VE.duree(m)}" data-i="saisirDuree" aria-label="Durée, en minutes"></label><button class="bouton-picto" type="button" data-a="pasDuree" data-n="1" aria-label="Une minute de plus">${P('plus')}</button></div><input class="ve-curseur" id="ve-duree-glisse" type="range" min="0" max="${GLISSE}" step="5" value="${m}" style="--v:${partGlisse(m)}" data-i="glisserDuree" aria-label="Durée" aria-valuetext="${VE.duree(m)}"><div class="ve-durees" role="group" aria-label="Durées courantes">${DUREES.map(x => `<button class="ve-pas" type="button" aria-pressed="${x === m}" data-a="duree" data-v="${x}">${VE.duree(x)}</button>`).join('')}</div></div>`;
+  /* on ne redessine que la durée : le clavier et le doigt restent en place */
+  function poserDuree(n, sauf) {
+    const m = Math.min(1440, Math.max(0, Math.round(n) || 0)),
+      glisse = document.getElementById('ve-duree-glisse');
+    N.v.m = m;
+    if (sauf !== 'champ') document.getElementById('ve-duree').value = VE.duree(m);
+    if (sauf !== 'curseur') glisse.value = m;
+    glisse.style.setProperty('--v', partGlisse(m));
+    glisse.setAttribute('aria-valuetext', VE.duree(m));
+    document
+      .querySelectorAll('[data-a="duree"]')
+      .forEach(b => b.setAttribute('aria-pressed', String(+b.dataset.v === m)));
+  }
+  /* « 45 », « 45 min », « 1h », « 1 h 10 », « 1:10 » */
+  const lireDuree = texte => {
+    const [, h, m] = /^\s*(\d+)\s*[h:]\s*(\d*)/i.exec(texte) || [];
+    return h ? +h * 60 + (+m || 0) : parseInt(texte, 10) || 0;
+  };
   function peindre() {
     const c = V.casier(D.etat, N.id),
       { v } = N,
@@ -283,7 +310,6 @@
       );
     }
     if (!c.obj || sport) {
-      const durees = DUREES.map(m => [String(m), VE.duree(m)]);
       cartes.push(
         `<div class="carte ve-pile">${
           sport
@@ -300,7 +326,7 @@
                     : '')
               )
             : ''
-        }${c.obj && c.obj.u !== 'fois' ? '' : bloc('Combien de temps ?', VE.segments('Durée', durees, String(v.m || ''), 'duree'))}${bloc(
+        }${c.obj && c.obj.u !== 'fois' ? '' : bloc('Combien de temps ?', choixDuree(c, v.m || 0))}${bloc(
           'C’était comment ?',
           `<div class="ve-ressentis" role="group" aria-label="C’était comment ? Une ou plusieurs réponses">${VE.RESSENTIS.map((t, i) => `<button type="button" role="checkbox" aria-checked="${V.ressentis(v).includes(i + 1)}" data-a="ressenti" data-v="${i + 1}">${t}</button>`).join('')}</div>`
         )}</div>`
@@ -367,11 +393,16 @@
     peindre();
     if (N.autre) document.getElementById('ve-autre').focus();
   };
-  A.duree = d => {
-    avantPeindre();
-    N.v.m = N.v.m === +d.v ? 0 : +d.v;
-    peindre();
-  };
+  A.duree = d => poserDuree(N.v.m === +d.v ? 0 : +d.v);
+  A.pasDuree = d => poserDuree((N.v.m || 0) + +d.n);
+  A.glisserDuree = d => poserDuree(+d.valeur, 'curseur');
+  A.saisirDuree = d => poserDuree(lireDuree(d.valeur), 'champ');
+  // en touchant la durée, on la remplace ; en la quittant, elle se remet en forme
+  document.addEventListener('focusin', e => e.target.id === 've-duree' && e.target.select());
+  document.addEventListener(
+    'focusout',
+    e => N && e.target.id === 've-duree' && (e.target.value = VE.duree(N.v.m || 0))
+  );
   A.ressenti = d => {
     avantPeindre();
     const l = V.ressentis(N.v);

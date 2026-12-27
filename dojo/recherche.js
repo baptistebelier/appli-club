@@ -361,27 +361,8 @@
         O = D.offres || {},
         o = (t === 'pack' ? O.packs : t === 'abo' ? O.abos : O.formules).find(x => x.id === ref);
       if (!o || !v.eleve) return;
-      const prix = +o.prix || 0,
-        h = {
-          id: DJ.nouvelId('h'),
-          t,
-          ref,
-          d: v.date,
-          nom: t === 'pack' ? o.nom || `Pack ${o.seances} séances` : o.nom,
-          prix
-        };
-      if (t === 'pack') h.n = +o.seances || 0;
-      if (t === 'abo') {
-        const q = R.parMoisDef(o);
-        if (q > 0) h.pm = q;
-        const mois = ({ mois: 1, trimestre: 3, '6 mois': 6, an: 12 }[o.periode] || 12) * (o.duree || 1),
-          [y, m, j] = v.date.split('-').map(Number);
-        h.fin = DJ.iso(new Date(y, m - 1 + mois, j - 1));
-      }
-      h.pay =
-        v.regle === 'oui'
-          ? { ech: [{ s: 0, m: prix, ok: v.date }], moyen: v.moyen || 'Carte' }
-          : { ech: [{ s: 0, m: prix, ok: '' }] };
+      const h = R.achatNeuf(DJ.nouvelId('h'), t, o, v.date);
+      if (v.regle === 'oui') h.pay = { ech: [{ s: 0, m: h.prix, ok: v.date }], moyen: v.moyen || 'Carte' };
       const plusieurs = v.regle === 'plusieurs' && t !== 'seance';
       if (plusieurs) M.planDefaut(h, o);
       D.modifier('eleve', v.eleve, e => {

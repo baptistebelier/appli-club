@@ -105,8 +105,10 @@
       .join('')}</div>`;
   /* la formule en cours : le compte, un tiret par séance, l'argent */
   function formule(k) {
-    const f = DJ.formuleDe(k),
+    const attente = DJ.formulesEnAttente(k),
+      f = DJ.formuleDe(k),
       boutons = `<div class="dj-grand__actions">${B.surFonce('message', 'Écrire', `data-a="eleveEcrire" ${id(k)}`)}${B.surFonce('argent', 'Paiement', `data-a="notePaiement" ${id(k)}`)}${f ? B.surFoncePicto('plusdoptions', 'Actions sur cet achat', `data-a="achatMenu" ${id(k)} data-achat="${esc(f.a.id)}"`) : ''}</div>`;
+    if (!f && attente) return attente;
     if (!f) {
       const n = M.historique(k).length;
       return `<section class="dj-fonce dj-grand dj-formule"><p class="dj-grand__sur">Pas de formule en cours</p><p class="dj-grand__compte"><b>${n}</b> ${n > 1 ? 'séances faites' : 'séance faite'}</p>${boutons}${B.principal('plus', 'Nouvel achat', `data-a="nouvelAchat" ${id(k)}`)}</section>`;
@@ -118,7 +120,7 @@
     ]
       .filter(Boolean)
       .join(', ');
-    return `<section class="dj-fonce dj-grand dj-formule" aria-label="${esc(f.nom)}"><p class="dj-grand__sur">${esc(f.abo ? `${f.nom}, en ${DJ.MOIS[DJ.date(DJ.auj()).getMonth()]}` : f.nom)}</p><p class="dj-grand__compte"><b>${f.faites}${f.n ? `<i>/${f.n}</i>` : ''}</b> ${f.faites > 1 ? 'séances faites' : 'séance faite'}</p>${B.tirets(f.n, f.faites, f.posees.length)}<p class="dj-grand__detail">${esc(DJ.maj(detail))}</p>${boutons}${
+    return `${attente}<section class="dj-fonce dj-grand dj-formule" aria-label="${esc(f.nom)}"><p class="dj-grand__sur">${esc(f.abo ? `${f.nom}, en ${DJ.MOIS[DJ.date(DJ.auj()).getMonth()]}` : f.nom)}</p><p class="dj-grand__compte"><b>${f.faites}${f.n ? `<i>/${f.n}</i>` : ''}</b> ${f.faites > 1 ? 'séances faites' : 'séance faite'}</p>${B.tirets(f.n, f.faites, f.posees.length)}<p class="dj-grand__detail">${esc(DJ.maj(detail))}</p>${boutons}${
       f.reste
         ? B.principal(
             'agenda',
@@ -132,14 +134,16 @@
     `<button class="bouton bouton--surface bouton--plein" type="button" data-a="eleveOnglet" data-id="seances" data-k="${esc(k)}">${P('horloge')}<span class="bouton__nom">Voir les ${n} séances</span></button>`;
 
   function eleveA(k) {
-    const avenir = seancesAVenir(deLui(k)),
+    const avenir = M.posees(k),
       passees = M.historique(k),
       vide =
         avenir.length || passees.length
           ? ''
           : `<div class="carte">${DJ.etat('agenda', 'Pas encore de séance', 'Pose une séance ou ajoute cet élève à un groupe.', `<button class="bouton" type="button" data-a="nouvelleSeance" ${id(k)}>${P('plus')}<span class="bouton__nom">Nouvelle séance</span></button>`)}</div>`;
     return colonnes(
-      formule(k) + bloc('À venir', '', avenir, x => ligneSeance(x, k)) + vide,
+      formule(k) +
+        bloc('À venir', avenir.length > 4 ? String(avenir.length) : '', avenir, x => ligneSeance(x, k)) +
+        vide,
       bloc('Passées', String(passees.length), passees.slice(0, 5), x => ligneSeance(x, k)) +
         (passees.length > 5 ? toutVoir(k, passees.length) : '') +
         dossier(k)
@@ -220,7 +224,7 @@
   function evenements(k) {
     const l = [],
       jour = /^\d{4}-\d{2}-\d{2}$/;
-    seancesAVenir(deLui(k), 4)
+    M.posees(k)
       .concat(M.historique(k))
       .forEach(x => {
         const recap = x.d <= DJ.auj() && x.s && x.s.recap;

@@ -28,7 +28,7 @@
   function terrain(n) {
     const l = n === 1 ? [[58, 50]] : PLACES.slice(0, Math.min(n, 8)),
       prof = n > 2 ? [100, 50] : [142, 50];
-    return `<svg class="co-terrain" viewBox="0 0 200 100" aria-hidden="true"><path class="co-lignes" d="M4 4h192v92H4zM36 4v92M164 4v92M36 50h128"/><path class="co-filet" d="M100 0v100"/>${n > 6 ? '' : `<circle class="co-prof" cx="${prof[0]}" cy="${prof[1]}" r="7"/>`}${l
+    return `<svg class="co-terrain" viewBox="0 0 200 100" aria-hidden="true"><path class="co-lignes" pathLength="1" d="M4 4h192v92H4zM36 4v92M164 4v92M36 50h128"/><path class="co-filet" d="M100 0v100"/>${n > 6 ? '' : `<circle class="co-prof" cx="${prof[0]}" cy="${prof[1]}" r="7"/>`}${l
       .map(([x, y], i) => `<circle class="co-joueur" style="--i:${i}" cx="${x}" cy="${y}" r="9"/>`)
       .join('')}</svg>`;
   }

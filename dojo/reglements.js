@@ -17,18 +17,23 @@
   const etiquette = (genre, picto, txt) => `<span class="etiquette etiquette--${genre}">${P(picto)}${esc(txt)}</span>`;
 
   /* ---------- le calcul ---------- */
-  /* les séances à venir (pas encore pointées) de chaque élève, sur quatre mois */
+  /* les séances à venir (pas encore pointées) de chaque élève, sur six mois : un cycle de dix séances dure plus de deux mois */
   const aVenir = k =>
     D.uneFois('a venir par eleve', () => {
       const m = new Map(),
         auj = DJ.auj();
-      M.seances(auj, DJ.plus(auj, 120), 'tous').forEach(x => {
+      M.seances(auj, DJ.plus(auj, 190), 'tous').forEach(x => {
         if (x.annulee) return;
         const p = M.presences(x);
         M.eleves(x.g).forEach(e => p[e] || (m.has(e) ? m.get(e).push(x) : m.set(e, [x])));
       });
       return m;
     }).get(k) || [];
+  /* sur sa fiche : toutes les séances posées à une date précise ; d'un cours de chaque semaine, seulement les quatre prochaines */
+  M.posees = k => {
+    let n = 0;
+    return aVenir(k).filter(x => x.g.once || ++n <= 4);
+  };
   /* ce que les achats d'un élève couvrent : séances faites, puis séances déjà posées */
   M.reglements = k =>
     D.uneFois('reglements ' + k, () => {
@@ -210,6 +215,65 @@
             ? `${DJ.euros(a.reste)} à venir`
             : 'tout est payé'
     });
+  };
+  /* ---------- une formule prise en ligne avant que l'achat se crée tout seul (27/12/2026) ----------
+     Ses séances sont posées (cours.lot, et l'offre dans cours.lotRef), mais rien n'était noté sur la fiche. */
+  const enAttente = k => {
+    const lots = new Map();
+    D.liste('cours').forEach(c => {
+      if (!c.lot || c.achat || !M.eleves(c).includes(k) || (c.cancel || []).includes(c.once)) return;
+      const l = lots.get(c.lot) || { id: c.lot, l: [], ref: '' };
+      l.l.push(c);
+      if (c.lotRef) l.ref = c.lotRef;
+      lots.set(c.lot, l);
+    });
+    return [...lots.values()].flatMap(x => {
+      const t = { p: 'pack', a: 'abo' }[x.ref[0]],
+        O = D.offres || {},
+        o = t && ((t === 'pack' ? O.packs : O.abos) || []).find(y => y.id === x.ref.slice(2));
+      if (!o) return [];
+      const jours = x.l.map(c => c.once).sort(),
+        pris =
+          x.l
+            .map(c => c.at && DJ.iso(new Date(c.at)))
+            .filter(Boolean)
+            .sort()[0] || jours[0];
+      // l'enseignant l'a peut-être déjà notée à la main : on y relie les séances au lieu de la compter deux fois
+      const deja = ((D.get('eleve', k) || {}).achats || []).find(
+        a => a.t === t && a.ref === o.id && !a.clos && a.d >= DJ.plus(pris, -30)
+      );
+      if (deja && x.l.every(c => (M.reglements(k).parSeance.get(M.idSeance(c, c.once)) || {}).a)) return [];
+      return [
+        { ...x, t, o, jours, pris, deja, nom: o.nom || (t === 'pack' ? `Pack ${o.seances} séances` : 'Abonnement') }
+      ];
+    });
+  };
+  DJ.formulesEnAttente = k =>
+    enAttente(k)
+      .map(
+        x =>
+          `<section class="dj-fonce dj-grand dj-formule" aria-label="${esc(x.nom)}"><p class="dj-grand__sur">Formule prise en ligne</p><p class="dj-grand__nom">${esc(x.nom)}</p><p class="dj-grand__detail">${esc(`${DJ.pluriel(x.l.length, 'séance posée', 'séances posées')}. ${x.deja ? 'L’achat est noté, il reste à y relier les séances.' : 'Pas encore dans ses achats.'}`)}</p>${DJ.B.principal('plus', x.deja ? 'Relier les séances' : 'Ajouter à ses achats', `data-a="noterFormule" data-id="${esc(k)}" data-lot="${esc(x.id)}"`)}</section>`
+      )
+      .join('');
+  DJ.A.noterFormule = d => {
+    const x = enAttente(d.id).find(y => y.id === d.lot);
+    if (!x) return;
+    const h = x.deja || R.achatNeuf(DJ.nouvelId('h'), x.t, x.o, x.pris, x.jours[0]);
+    if (!x.deja)
+      D.modifier('eleve', d.id, e => {
+        if (!e.n) e.n = M.nom(d.id);
+        e.achats = (e.achats || []).concat(h);
+      });
+    x.l.forEach(c =>
+      D.modifier('cours', c.id, g => {
+        if (M.eleves(g).length > 1) g.achatPar = Object.assign({}, g.achatPar, { [d.id]: h.id });
+        else {
+          g.achat = h.id;
+          g.couvert = h.t;
+        }
+      })
+    );
+    dire(x.deja ? 'Séances reliées' : 'Achat ajouté', x.deja ? x.nom : `${x.nom}, ${DJ.euros(h.prix)} à encaisser`);
   };
   const etatPaiement = a =>
     a.aPayer > 0

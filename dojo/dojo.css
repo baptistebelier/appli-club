@@ -52,6 +52,11 @@ body { background: var(--c-background); }
 .dj-seance__titre { grid-column: 1 / -1; font: var(--t-ecran); text-transform: uppercase; color: var(--c-on-structure); }
 .dj-seance__titre a { color: inherit; text-decoration: none; }
 .dj-seance__detail { grid-column: 1 / -1; font: var(--t-petit); color: var(--c-on-structure-secondary); }
+/* ce que l'élève a écrit en réservant */
+.dj-voulu { grid-column: 1 / -1; display: grid; gap: 0.125rem; margin-top: var(--space-2); overflow-wrap: anywhere; }
+.dj-voulu span { font: var(--t-petit-fort); color: var(--c-structure-accent); }
+.dj-voulu p { margin: 0; font: var(--t-corps); color: var(--c-on-structure); }
+.dj-voulu small { font: var(--t-petit); color: var(--c-on-structure-secondary); }
 .dj-appel {
   display: flex; flex-direction: column; gap: var(--space-1);
   padding: var(--space-1);
@@ -60,7 +65,9 @@ body { background: var(--c-background); }
   color: var(--c-text);
 }
 .dj-appel__ligne { display: flex; align-items: center; gap: var(--space-2); padding: 0.125rem 0 0.125rem var(--space-2); min-height: 3rem; }
-.dj-appel__nom { flex: 1; min-width: 0; font: var(--t-corps-fort); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dj-appel__nom { flex: 1; min-width: 0; display: flex; align-items: center; min-height: 2.75rem; font: var(--t-corps-fort); color: inherit; text-decoration: none; }
+.dj-appel__nom span { min-width: 0; overflow-wrap: break-word; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 0.2em; }
+.dj-appel__nom:hover span { text-decoration-thickness: 2px; }
 .dj-appel .presence { flex: 0 0 auto; width: min(12rem, 58%); }
 .dj-appel__vide { padding: var(--space-4); font: var(--t-petit); color: var(--c-text-secondary); }
 .dj-seance__actions { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-2); margin-top: var(--space-2); }

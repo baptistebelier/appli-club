@@ -234,7 +234,8 @@
         ext: [],
         tarif: { mode: 'seance', prix: 0 },
         achat: 'a4',
-        couvert: 'pack'
+        couvert: 'pack',
+        goal: 'Améliorer ma descente de vitre et ma bandeja. J’ai un tournoi dans trois semaines (niveau : intermédiaire) · séance 4 sur 4 réservées ensemble'
       });
       if (n < 0)
         add('seance', 'paul' + i + '.' + d, { g: 'paul' + i, d, pres: { paul: 'P' }, theme: 'Descente de vitre' });
