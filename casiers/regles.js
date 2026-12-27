@@ -1,8 +1,8 @@
 /* /Vestiaire — regles.js : tous les calculs (jours prévus, séries, objectifs, trophées) et les changements permis.
    Le même fichier sert au serveur (lib/vestiaire.js) et à l'appli : ce qui est coché sans réseau donne le même résultat partout.
    etat = { casiers: [casier], jours: { casier: { 'AAAA-MM-JJ': v } }, reg: { repos }, troph: { id: jour gagné }, lu }
-   casier = { id, nom, c: couleur, p: picto, obj: null | { u, n, par: 'j' | 's', des: 'un' | 'tout' }, jours: [0…6], pauses: [[du, au]], cree, partage }
-   v = { f: 1 si la case est cochée, n: quantité, r: repas (un bit chacun), s: sport, m: minutes, x: ressenti 1 à 4, a: heure du geste }
+   casier = { id, nom, c: couleur, p: picto, obj: null | { u, n, par: 'j' | 's', des: 'un' | 'tout' }, jours: [0…6], pauses: [[du, au]], cree, partage, hum: demander l'humeur }
+   v = { f: 1 si la case est cochée, n: quantité, r: repas (un bit chacun), s: sport, m: minutes, x: ressenti 1 à 4, h: [humeurs], a: heure du geste }
    La case cochée (f) est rangée dans le jour : changer ou retirer un objectif ne décoche jamais un jour passé. */
 (function (racine, fabrique) {
   if (typeof module === 'object' && module.exports) module.exports = fabrique();
@@ -32,6 +32,21 @@
     [2, 'Déjeuner'],
     [4, 'Goûter'],
     [8, 'Dîner']
+  ];
+  /* de la moins à la plus agréable ; rangées dans cet ordre, jamais envoyées aux amis */
+  const HUMEURS = [
+    'triste',
+    'colere',
+    'decu',
+    'stresse',
+    'fatigue',
+    'bof',
+    'surpris',
+    'calme',
+    'content',
+    'motive',
+    'fier',
+    'heureux'
   ];
   const MAX_CASIERS = 30;
 
@@ -94,7 +109,7 @@
     if ('r' in change) v.n = bits(v.r);
     if (c.obj && ('n' in change || 'r' in change))
       v.f = v.n >= (c.obj.par === 'j' && c.obj.des === 'tout' ? c.obj.n : 0.1) ? 1 : 0;
-    return v.f || v.n || v.s || v.m || v.x ? v : null;
+    return v.f || v.n || v.s || v.m || v.x || (v.h || []).length ? v : null;
   }
 
   /* ---------- séries ---------- */
@@ -284,7 +299,8 @@
       jours: jours.length ? jours : [0, 1, 2, 3, 4, 5, 6],
       pauses,
       cree: (avant && avant.cree) || (estJour(c.cree) && c.cree <= auj ? c.cree : auj),
-      partage: !!c.partage
+      partage: !!c.partage,
+      hum: !!c.hum
     };
   }
   function propreJour(v) {
@@ -295,8 +311,10 @@
     if (v.s) j.s = court(v.s, 24);
     if (+v.m > 0) j.m = borne(Math.round(+v.m), 0, 1440);
     if ([1, 2, 3, 4].includes(v.x)) j.x = v.x;
+    const h = Array.isArray(v.h) ? HUMEURS.filter(k => v.h.includes(k)) : [];
+    if (h.length) j.h = h;
     if (+v.a > 0) j.a = Math.round(+v.a);
-    return j.f || j.n || j.s || j.m || j.x ? j : null;
+    return j.f || j.n || j.s || j.m || j.x || j.h ? j : null;
   }
   const OPS = {
     casier(e, o, auj) {
@@ -358,6 +376,7 @@
     PICTOS,
     UNITES,
     REPAS,
+    HUMEURS,
     TROPHEES,
     MAX_CASIERS,
     Refus,

@@ -5,7 +5,7 @@
 (function () {
   const PI = window.PI,
     { D, M, P, esc } = PI;
-  const AV = window.Avis.creer('pista');
+  const AV = window.Avis.creer('pista', () => PI.redessiner());
   const SUJETS = [
     [/^(.+?) s'inscrit : (.+)$/, 'joueur', m => ['Nouvelle inscription', `${m[1]}, ${m[2]}`]],
     [/^(.+?) se retire : (.+)$/, 'joueur', m => ['Paire retirée', `${m[1]}, ${m[2]}`]],

@@ -1,10 +1,9 @@
 /* /Vestiaire — casiers/moments.js : le premier lancement, et ce qu'on fête quand une série ou un trophée tombe.
-   Kō ne vient qu'à ces deux moments : au premier lancement, et pour les grandes séries. */
+   Kō y est en grand. Ailleurs : son mot sur l'accueil (jour.js, ko-mots.js) et les écrans encore vides (VE.vide). */
 (function () {
   const VE = window.VE,
     { D, A, V, esc } = VE;
-  const ko = (nom, t) =>
-    `<img class="ve-ko" src="buvette/ko/${nom}.webp" width="${t}" height="${t}" alt="" decoding="async">`;
+  const { ko } = VE;
 
   /* ---------- premier lancement ---------- */
   let choix = ['Sport', 'Nourriture', 'Lecture'],

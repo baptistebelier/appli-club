@@ -3,7 +3,7 @@
   const BV = window.BV,
     D = BV.D,
     M = BV.M,
-    A = window.Avis.creer('buvette');
+    A = window.Avis.creer('buvette', () => BV.redessiner());
   let recus = [];
   BV.lireAvis = () => {
     if (D.mode !== 'live') return;

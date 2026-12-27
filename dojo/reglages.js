@@ -20,6 +20,7 @@
     }
     if (m === 'jour' || m === 'nuit') document.documentElement.dataset.mode = m;
     else delete document.documentElement.dataset.mode;
+    window.Apparence.change();
   };
   DJ.appliquerMode();
   R.brancher({ redessiner: () => DJ.redessiner(), appliquerMode: DJ.appliquerMode });

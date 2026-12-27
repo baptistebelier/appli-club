@@ -274,6 +274,7 @@
         return synchroniser(true);
       }
       Object.assign(D, { moi: r.me.key, role: r.me.role, valide: !!r.me.valid });
+      window.Apparence.suivre(D.moi);
     }
     let change = false;
     Object.keys(CALCULS).forEach(k => {

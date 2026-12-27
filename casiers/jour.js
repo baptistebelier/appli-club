@@ -14,6 +14,7 @@
     if (v.s) l.push(v.s);
     if (v.m) l.push(VE.duree(v.m));
     if (v.x) l.push(VE.RESSENTIS[v.x - 1]);
+    (v.h || []).forEach(k => l.push(VE.HUMEURS[k][0]));
     return l.join(', ');
   };
   function etatDuJour(c, d) {
@@ -104,15 +105,54 @@
     }
   };
 
+  /* ---------- le mot de Kō : ce qu'il dit suit ce qui est coché ; le toucher donne une astuce ---------- */
+  let astuce = -1,
+    dit = '';
+  function motDeKo(auj) {
+    const t = new Date(),
+      prenom = D.mode === 'live' ? D.moi.nom.trim().split(/\s+/)[0] : '',
+      m = window.VKo.dire(D.etat, auj, t.getHours(), prenom);
+    // une case vient de changer : il répond, l'astuce s'efface
+    if (dit !== m.titre + m.texte) astuce = -1;
+    dit = m.titre + m.texte;
+    if (astuce >= 0)
+      Object.assign(m, { ko: 'emoji-clin-doeil', titre: 'Le savais-tu ?', texte: window.VKo.ASTUCES[astuce] });
+    return `<button class="ve-mot" type="button" data-a="astuce" data-cle="ko" aria-label="${esc(`Kō : ${m.titre} ${m.texte} Toucher pour une astuce.`)}">${VE.ko(m.ko, 80)}<span class="ve-mot__bulle"><span class="t-fort">${esc(m.titre)}</span><span class="t-petit t-second">${esc(m.texte)}</span></span></button>`;
+  }
+  A.astuce = () => {
+    astuce = (astuce + 1) % window.VKo.ASTUCES.length;
+    VE.redessiner();
+  };
+  /* il saute quand son humeur change, pas à chaque affichage */
+  let vu = '';
+  VE.animerKo = () => {
+    const i = document.querySelector('.ve-mot .ve-ko');
+    if (!i) return;
+    i.style.visibility = '';
+    const cle = i.getAttribute('src') + astuce;
+    if (vu && vu !== cle && !matchMedia('(prefers-reduced-motion: reduce)').matches)
+      i.animate(
+        [
+          { transform: 'none' },
+          { transform: 'translateY(-10px) rotate(-6deg)', offset: 0.35 },
+          { transform: 'scale(1.06, 0.94)', offset: 0.7 },
+          { transform: 'none' }
+        ],
+        { duration: 420, easing: 'ease-out' }
+      );
+    vu = cle;
+  };
+
   VE.ECRANS.aujourdhui = {
     titre: () => ['Aujourd’hui', VE.date.long(D.auj())],
     corps() {
       const auj = D.auj(),
         l = V.servis(D.etat);
       if (!D.etat.casiers.length)
-        return `<div class="carte ve-pile"><h2 class="t-section">Ton vestiaire est vide</h2><p class="t-petit t-second">Crée un casier pour chaque habitude à suivre, puis coche-le quand c’est fait.</p>${VE.bouton('Créer un casier', 'nouveau', { genre: 'principal', picto: 'plus' })}</div>${VE.section('Ou pars d’une idée', VE.ideesListe())}`;
+        return `${VE.vide('je-me-prepare', 'Ton vestiaire est vide', 'Crée un casier pour chaque habitude à suivre, puis coche-le quand c’est fait.', VE.bouton('Créer un casier', 'nouveau', { genre: 'principal', picto: 'plus' }))}${VE.section('Ou pars d’une idée', VE.ideesListe())}`;
       return (
         semaine(auj) +
+        (l.length ? motDeKo(auj) : '') +
         VE.section(
           'Mes casiers',
           l.length
@@ -134,7 +174,7 @@
                   })
                 )
               )
-            : `<div class="carte"><p class="t-petit t-second">Tous tes casiers sont en pause.</p></div>`,
+            : VE.vide('dodo', 'Tout est en pause', 'Rouvre un casier quand tu veux reprendre.'),
           '<a class="ve-lien" href="#/casiers">Ranger</a>'
         ) +
         VE.bouton('Ajouter un casier', 'nouveau', { picto: 'plus' })
@@ -164,7 +204,10 @@
     VE.redessiner();
     if (v && v.f) VE.feter();
   };
-  A.cocher = d => VE.changerCase(d.id, d.d, d.d !== D.auj());
+  A.cocher = d => {
+    VE.changerCase(d.id, d.d, d.d !== D.auj());
+    VE.demanderHumeur(d.id, d.d);
+  };
 
   /* ---------- un jour entier : tous les casiers, dans un panneau ---------- */
   VE.ouvrirJour = d => {
@@ -193,6 +236,7 @@
   A.cocherJour = d => {
     VE.changerCase(d.id, d.d);
     VE.ouvrirJour(d.d);
+    VE.demanderHumeur(d.id, d.d);
   };
 
   /* ---------- noter : repas, quantité ou détail ---------- */
@@ -269,6 +313,8 @@
         )}</div>`
       );
     }
+    if (c.hum || (v.h || []).length)
+      cartes.push(`<div class="carte ve-pile">${bloc('Ton humeur', VE.choixHumeurs(v.h, 'humeurNote'))}</div>`);
     const sous = `${VE.date.long(N.d)}${c.obj ? ', ' + VE.objectif(c).toLowerCase() : v.f ? ', c’est coché' : ''}`;
     VE.panneau(
       c.nom,
@@ -328,6 +374,14 @@
   A.ressenti = d => {
     avantPeindre();
     N.v.x = N.v.x === +d.v ? 0 : +d.v;
+    peindre();
+  };
+  A.humeurNote = d => {
+    avantPeindre();
+    N.v.h = VE.basculer(N.v.h, d.v);
+    // sans bouton Enregistrer (les repas), chaque geste se garde aussitôt
+    const c = V.casier(D.etat, N.id);
+    if (V.parRepas(c) && c.p !== 'sport') garder({});
     peindre();
   };
   A.garderNote = () => {

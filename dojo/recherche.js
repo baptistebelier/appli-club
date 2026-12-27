@@ -71,7 +71,7 @@
   /* ---------- Notifications, jour par jour (socle/avis.js) ----------
      Les messages des 14 derniers jours sont lus dans le club ; réservations, absences, paiements et alertes sont gardés 30 jours
      par le serveur. */
-  const AV = window.Avis.creer('dojo');
+  const AV = window.Avis.creer('dojo', () => DJ.redessiner());
   const cite = t => (t ? `« ${t.length > 120 ? t.slice(0, 119).trimEnd() + '…' : t} »` : '');
   M.notifications = () => {
     const depuis = Date.now() - 14 * 864e5,

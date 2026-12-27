@@ -18,7 +18,8 @@
 .av-ticket, .av-carte { display: flex; flex-direction: column; gap: var(--space-4); min-width: 0; padding: var(--space-4); border-radius: var(--radius-card); background: var(--c-surface); color: var(--c-text); }
 .av-ticket header, .av-citation footer { display: flex; align-items: center; gap: var(--space-2); }
 .av-ticket header .av-qui { flex: 1; }
-.av-visage { display: grid; place-items: center; flex: none; width: 2.5rem; height: 2.5rem; border-radius: 50%; corner-shape: round; background: var(--c-structure); color: var(--c-structure-accent); font: var(--t-petit-fort); }
+.av-visage img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.av-visage { position: relative; overflow: hidden; display: grid; place-items: center; flex: none; width: 2.5rem; height: 2.5rem; border-radius: 50%; corner-shape: round; background: var(--c-structure); color: var(--c-structure-accent); font: var(--t-petit-fort); }
 .av-qui { display: flex; flex-direction: column; min-width: 0; font: var(--t-petit); }
 .av-qui b { font: var(--t-corps-fort); overflow-wrap: anywhere; }
 .av-ticket .av-qui span, .av-quand, .av-tete .av-resume__textes > span:last-child { color: var(--c-text-secondary); }
@@ -65,8 +66,8 @@ button.av-ligne { cursor: pointer; }
 .av-rangee:first-child { padding-top: 0; }
 .av-rangee:last-child { padding-bottom: 0; }
 .av-rangee + .av-rangee { border-top: 1px solid var(--c-border); }
-.av-rangee header { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-2); font: var(--t-corps-fort); }
-.av-rangee header b { font: inherit; min-width: 0; overflow-wrap: anywhere; }
+.av-rangee header { display: flex; align-items: center; gap: var(--space-2); font: var(--t-corps-fort); }
+.av-rangee header b { flex: 1; font: inherit; min-width: 0; overflow-wrap: anywhere; }
 .av-quand { font: var(--t-petit); }
 
 .av-badge { display: inline-flex; align-items: center; gap: var(--space-2); padding: var(--space-2) var(--space-4); border-radius: var(--radius-pill); corner-shape: round; background: var(--c-structure); color: var(--c-on-structure); font: var(--t-petit-fort); }

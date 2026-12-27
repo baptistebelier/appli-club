@@ -8,7 +8,7 @@
     C = window.Cours,
     // ce qui est affiché : enseignant, offre (y : f séance, p pack, a abonnement, d formule en cours ; f : son id), jour, créneau,
     // dates posées d'un coup, réponses déjà lues
-    E = { k: '', y: '', f: '', pris: [], d: '', t: null, pour: '', lus: {}, mes: null, page: 0 };
+    E = { k: '', y: '', f: '', pris: [], d: '', t: null, pour: '', lus: {}, mes: null, ouverts: null, page: 0 };
   BV.FORMULES_DEMO = [
     { id: 'i', nom: 'Cours individuel', sport: 'Padel', joueurs: 1, duree: 60, prix: 40, par: 'seance' },
     { id: 'd', nom: 'Cours à deux', sport: 'Padel', joueurs: 2, duree: 90, prix: 30, par: 'personne' }
@@ -100,7 +100,9 @@
     if (D.mode !== 'live') return (E.lus[k] = demo());
     E.lus[k] = { attente: true };
     const club = D.club;
-    D.api(`/api/reservation/creneaux?c=${encodeURIComponent(club)}&k=${encodeURIComponent(k)}&n=28`).then(
+    D.api(
+      `/api/reservation/creneaux?c=${encodeURIComponent(club)}&k=${encodeURIComponent(k)}&de=${BV.auj()}&n=28`
+    ).then(
       r => {
         if (club === D.club) E.lus[k] = r;
         BV.redessiner();
@@ -128,10 +130,29 @@
   const oublier = () => {
     E.lus = {};
     E.mes = null;
+    E.ouverts = null;
     E.t = null;
     E.pris = [];
   };
-  const profs = () => M.enseignants().filter(m => m.id !== D.moi);
+  /* ceux qui ont ouvert leurs créneaux (le serveur le sait), moi en dernier ; null : pas encore lu */
+  const profs = () => {
+    if (D.mode !== 'live') return M.enseignants().filter(m => m.id !== D.moi);
+    if (!E.ouverts || E.ouverts.club !== D.club) {
+      const o = (E.ouverts = { club: D.club, l: null });
+      D.api('/api/reservation/ouverts?c=' + encodeURIComponent(D.club)).then(
+        r => {
+          o.l = r.ouverts || [];
+          BV.redessiner();
+        },
+        e => {
+          o.erreur = e.message;
+          BV.redessiner();
+        }
+      );
+    }
+    const l = E.ouverts.l;
+    return l && l.map(id => ({ id })).sort((a, b) => (a.id === D.moi) - (b.id === D.moi));
+  };
   const toutes = o =>
     o.offres ? o.offres.formules : (o.formules || []).map(f => ({ ...f, joueurs: 1 })).concat(o.demandes || []);
   /* tout ce qui se choisit : mes formules en cours, puis les offres de l'enseignant */
@@ -178,7 +199,7 @@
         ? C.formules(f, x.y === 'f' ? x.id : '', attr, neuve)
         : sorte === 'p'
           ? C.packs(v.packs, o.tarifs || f, x.id, attr)
-          : C.abos(v.abos, x.id, attr)
+          : C.abos(v.abos, x.id, attr, o.tarifs || f)
     }`;
   };
   const creneaux = (j, duree) => {
@@ -196,7 +217,6 @@
     outilsTel: true,
     outils: () => BV.boutonAffichage('reserver'),
     corps: id => {
-      const l = profs();
       if (id && id !== E.vu) {
         // depuis la page publique : enseignant~sorte:offre~jour@heure…, le choix est déjà fait
         const [k, offre = '', ...dates] = id.split('~'),
@@ -210,6 +230,19 @@
         E.d = pris.length ? pris[0].d : '';
         E.t = pris.length ? pris[0].t : null;
       }
+      const l = profs();
+      if (!l)
+        return E.ouverts.erreur
+          ? BV.etat(
+              'horsligne',
+              'Les créneaux ne s’affichent pas',
+              E.ouverts.erreur,
+              BV.bouton('Réessayer', 'resaRelire'),
+              'erreur'
+            )
+          : window.Socle.squelette('choix');
+      // un lien vers un enseignant qui n'a pas ouvert ses créneaux : l'écran le dit, au lieu d'en montrer un autre
+      if (E.k && !l.some(m => m.id === E.k) && M.enseignants().some(m => m.id === E.k)) l.push({ id: E.k });
       if (!l.length)
         return BV.etat('cours', 'Pas encore de réservation', 'Aucun enseignant du club n’a ouvert ses créneaux.');
       if (!l.some(m => m.id === E.k))
@@ -441,6 +474,12 @@
     BV.aller('cours');
   });
   BV.A.resaSuite = () => {
+    if (E.k === D.moi)
+      return BV.dire(
+        'C’est ton planning',
+        'Tes élèves voient ces heures. Pour ajouter un cours, passe par /Dojo.',
+        'info'
+      );
     if (E.fo.y !== 'f') return confirmerDates();
     const fo = E.fo,
       plusieurs = fo.joueurs > 1,

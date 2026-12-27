@@ -1,5 +1,5 @@
 /* Choisir un cours (25/12/2026, Figma 188:95) : la même brique sur la page publique de /Dojo et dans /Buvette.
-   Un terrain par nombre de joueurs, les variantes dans la carte, une carte à poinçonner par pack, un mois type par abonnement.
+   Un terrain par nombre de joueurs, les variantes dans la carte, une carte à poinçonner par pack, une carte par abonnement.
    Ici, seulement de l'affichage : celui qui l'utilise donne « attr(type, id) », les attributs du bouton touché. */
 (function () {
   const esc = s =>
@@ -8,7 +8,10 @@
       c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]
     );
   const P = n => window.Socle.picto(n, 'picto');
-  const euros = n => (Math.round(+n * 100) / 100).toLocaleString('fr-FR') + ' €';
+  const euros = n => {
+    const v = Math.round(+n * 100) / 100;
+    return v.toLocaleString('fr-FR', { minimumFractionDigits: v % 1 ? 2 : 0 }) + ' €';
+  };
   const duree = m => (m % 60 ? (m >= 60 ? `${Math.floor(m / 60)} h ${m % 60}` : `${m} min`) : `${m / 60} h`);
 
   /* le terrain vu du dessus : les élèves pleins, l'enseignant en cercle */
@@ -136,41 +139,106 @@
   /* ---------- les abonnements : un ensemble par carte, ses durées dedans ---------- */
   const PERIODE = { mois: 'par mois', trimestre: 'par trimestre', '6 mois': 'tous les 6 mois', an: 'par an' };
   const parPeriode = a => PERIODE[a.periode] || 'par mois';
+  /* « Abonnement du club · Individuel 1 h · 6 mois » : l'ensemble, l'abonnement, la durée d'engagement */
+  const ENGAGEMENT = /^\d+\s*(mois|ans?|semaines?|trimestres?)$/i;
   const nomAbo = a => {
-    const i = String(a.nom).indexOf(' · ');
-    return i > 0 ? [a.nom.slice(0, i), a.nom.slice(i + 3)] : [a.nom, ''];
+    const l = String(a.nom)
+        .split(' · ')
+        .map(x => x.trim())
+        .filter(Boolean),
+      option = l.length > 1 && ENGAGEMENT.test(l[l.length - 1]) ? l.pop() : '',
+      ens = l.length > 1 ? l.shift() : '';
+    return { ens, nom: l.join(' · '), option };
   };
-  function mois(n) {
-    return `<span class="co-mois" aria-hidden="true">${[0, 1, 2, 3]
-      .map(i => {
-        const k = Math.floor((n * (i + 1)) / 4) - Math.floor((n * i) / 4);
-        return `<span class="co-semaine"><span class="co-balles">${'<i></i>'.repeat(Math.min(k, 4))}</span><small>S${i + 1}</small></span>`;
-      })
-      .join('')}</span>`;
-  }
   const engagement = a =>
     a.engagement > 1
       ? `Engagement ${a.periode === 'mois' ? a.engagement + ' mois' : a.periode === 'an' ? a.engagement + ' ans' : `${a.engagement} fois ${a.periode === 'trimestre' ? '3 mois' : '6 mois'}`}`
       : 'Sans engagement';
-  function abos(l, choisi, attr) {
-    const ens = [];
+  const joueursDe = (x, toutes) => +x.joueurs || +((toutes || []).find(f => f.id === x.formule) || {}).joueurs || 0;
+  const aCombien = n => (n > 2 ? 'à ' + n : n === 2 ? 'à deux' : n === 1 ? 'seul avec ton enseignant' : '');
+  /* une carte par abonnement ; dedans, seulement ce qui reste à choisir : la durée d'engagement */
+  function abos(l, choisi, attr, toutes) {
+    const cartes = [];
     l.forEach(a => {
-      const [nom] = nomAbo(a),
-        e = nomAbo(a)[1] && ens.find(x => x.nom === nom);
-      if (e) e.l.push(a);
-      else ens.push({ nom, l: [a] });
+      const n = nomAbo(a),
+        c = n.option && cartes.find(x => x.ens === n.ens && x.nom === n.nom && x.l[0].option);
+      if (c) c.l.push({ a, option: n.option });
+      else cartes.push({ ...n, l: [{ a, option: n.option }] });
     });
-    return `<div class="co-cartes">${ens
-      .map(e => {
-        const a = e.l.find(x => x.id === choisi) || e.l[0],
-          n = Math.max(1, +a.parMois || 4);
-        return `<section class="co-carte co-abo" data-choisi="${a.id === choisi}"><button class="co-abo__haut" type="button" aria-pressed="${a.id === choisi}" ${attr('a', a.id)}><span class="co-tete"><span class="co-textes"><span class="co-nom">${esc(e.nom)}</span><span class="co-detail">${n} ${n > 1 ? 'séances' : 'séance'} par mois, ${esc(duree(a.duree))}</span></span><span class="co-prix">${esc(euros(a.prix))}<small>${parPeriode(a)}</small></span></span>${mois(n)}</button>${
-          e.l.length > 1
-            ? `<div class="co-variantes" role="radiogroup" aria-label="Durée de l’abonnement">${e.l.map(x => `<button class="co-variante" type="button" role="radio" aria-checked="${x.id === choisi}" ${attr('a', x.id)}><span>${esc(nomAbo(x)[1])}</span><small>${esc(euros(x.prix))}</small></button>`).join('')}</div>`
-            : `<p class="co-detail">${esc(engagement(a))}</p>`
-        }</section>`;
-      })
-      .join('')}</div>`;
+    const carte = c => {
+      const x = c.l.find(y => y.a.id === choisi),
+        moins = c.l.reduce((p, y) => (y.a.prix < p.a.prix ? y : p)),
+        plus = Math.max(...c.l.map(y => +y.a.prix)),
+        a = (x || c.l[0]).a,
+        n = Math.max(1, +a.parMois || 4),
+        j = joueursDe(a, toutes);
+      return `<section class="co-carte co-abo" data-choisi="${!!x}"><button class="co-abo__haut" type="button" aria-pressed="${!!x}" ${attr('a', a.id)}><span class="co-vignette">${terrain(j || 1)}</span><span class="co-textes"><span class="co-nom">${esc(c.nom)}</span><span class="co-detail">${esc([duree(a.duree), aCombien(j)].filter(Boolean).join(', '))}</span></span><span class="co-prix">${!x && c.l.length > 1 ? '<small class="co-des">dès</small>' : ''}${esc(euros((x || moins).a.prix))}<small>${parPeriode(a)}</small></span></button><p class="co-rythme">${P('agenda')}<span>${+a.parSemaine === 1 || n === 4 ? '1 séance par semaine' : `${n} ${n > 1 ? 'séances' : 'séance'} par mois`}</span></p>${
+        c.l.length > 1
+          ? `<div class="co-variantes" role="radiogroup" aria-label="Durée de l’abonnement">${c.l
+              .map(
+                y =>
+                  `<button class="co-variante" type="button" role="radio" aria-checked="${y === x}" ${attr('a', y.a.id)}><span>${esc(y.option)}</span><small>${esc(euros(y.a.prix))}${plus - y.a.prix >= 1 && y.a.periode === 'mois' ? esc(`, ${euros(plus - y.a.prix)} de moins par mois`) : ''}</small></button>`
+              )
+              .join('')}</div>`
+          : `<p class="co-detail">${esc(engagement(a))}</p>`
+      }</section>`;
+    };
+    return [...new Set(cartes.map(c => c.ens))]
+      .map(
+        ens =>
+          `${ens ? `<h2 class="co-ensemble">${esc(ens)}</h2>` : ''}<div class="co-cartes">${cartes
+            .filter(c => c.ens === ens)
+            .map(carte)
+            .join('')}</div>`
+      )
+      .join('');
+  }
+
+  /* ---------- les filtres : seulement ceux qui séparent vraiment les offres montrées ---------- */
+  const FILTRES = [
+    ['joueurs', 'Joueurs', (x, t) => joueursDe(x, t), v => (v === 1 ? 'Seul' : v === 2 ? 'À deux' : 'À ' + v)],
+    ['duree', 'Durée d’une séance', x => +x.duree || 0, v => duree(v)],
+    ['seances', 'Nombre de séances', x => +x.seances || 0, v => v + ' séances'],
+    ['stage', 'Rythme', x => (x.seances ? (x.stage ? 2 : 1) : 0), v => (v === 2 ? 'Stage' : 'Toute l’année')],
+    ['engagement', 'Engagement', x => (x.periode ? +x.engagement || 1 : 0), v => (v > 1 ? v + ' mois' : 'Sans')],
+    ['sport', 'Sport', x => x.sport || 0, v => v]
+  ];
+  const passe = (x, choix, toutes, sauf) =>
+    FILTRES.every(([k, , lire]) => k === sauf || !choix[k] || String(lire(x, toutes)) === String(choix[k]));
+  /* l : les offres d'une sorte ; choix : { joueurs: '2', duree: '60'… } → { l: celles qui restent, html, n: filtres posés } */
+  function filtrer(l, toutes, choix, attr, ouvert) {
+    const groupes = FILTRES.map(([k, nom, lire, dire]) => ({
+      k,
+      nom,
+      dire,
+      v: [...new Set(l.map(x => lire(x, toutes)).filter(Boolean))].sort((a, b) => (a > b ? 1 : -1))
+    })).filter(g => g.v.length > 1);
+    // un filtre qui ne veut rien dire ici (autre sorte d'offre) est oublié ; plus rien à montrer : on repart de tout
+    let c = Object.fromEntries(
+      groupes.filter(g => g.v.some(v => String(v) === String(choix[g.k]))).map(g => [g.k, choix[g.k]])
+    );
+    if (!l.some(x => passe(x, c, toutes))) c = {};
+    const reste = l.filter(x => passe(x, c, toutes)),
+      n = Object.keys(c).length;
+    if (l.length < 4 || !groupes.length) return { l: reste, html: '', n };
+    return {
+      l: reste,
+      n,
+      html: `<section class="co-filtres" aria-label="Filtrer les formules"${ouvert ? ' data-ouvert' : ''}>${groupes
+        .map(
+          g =>
+            `<div class="co-filtre" role="group" aria-label="${g.nom}"><span class="co-filtre__nom">${g.nom}</span><span class="co-filtre__choix">${g.v
+              .map(v => {
+                const oui = String(c[g.k]) === String(v),
+                  rien = !oui && !l.some(x => passe(x, { ...c, [g.k]: v }, toutes));
+                return `<button class="co-puce" type="button" aria-pressed="${oui}"${rien ? ' disabled' : ''} ${attr(g.k, oui ? '' : v)}>${esc(g.dire(v))}</button>`;
+              })
+              .join('')}</span></div>`
+        )
+        .join(
+          ''
+        )}<div class="co-filtres__pied"><span role="status">${reste.length} ${reste.length > 1 ? 'formules' : 'formule'}</span>${groupes.length > 1 ? `<button class="co-lien co-lien--plus" type="button" aria-expanded="${!!ouvert}" ${attr('plus', ouvert ? '' : '1')}>${P('filtre')}<span>${ouvert ? 'Moins de filtres' : 'Plus de filtres'}</span></button>` : ''}${n ? `<button class="co-lien" type="button" ${attr('tout', '')}>Tout montrer</button>` : ''}</div></section>`
+    };
   }
 
   /* les trois sortes d'offre, seulement celles qui existent */
@@ -194,8 +262,9 @@
     ronds,
     packs,
     abos,
-    mois,
+    nomAbo,
     onglets,
+    filtrer,
     euros,
     duree,
     prix,

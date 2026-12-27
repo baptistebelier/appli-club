@@ -64,7 +64,14 @@
   const virgule = n => (Math.round(n * 10) / 10).toLocaleString('fr-FR', { minimumFractionDigits: 1 });
   const etoiles = n =>
     `<span class="av-etoiles" role="img" aria-label="${virgule(n).replace(/,0$/, '')} sur 5">${[1, 2, 3, 4, 5].map(i => `<i${i <= Math.round(n) ? ' data-pleine' : ''}>${P('etoile')}</i>`).join('')}</span>`;
-  const visage = p => `<span class="av-visage" aria-hidden="true">${esc((p || '?').charAt(0).toUpperCase())}</span>`;
+  /* l'initiale reste dessous : une photo retirée entre-temps lui laisse la place */
+  const visage = a =>
+    `<span class="av-visage" aria-hidden="true">${esc((a.p || '?').charAt(0).toUpperCase())}${a.ph ? `<img src="${esc(a.ph)}" alt="" decoding="async">` : ''}</span>`;
+  document.addEventListener(
+    'error',
+    ev => ev.target.matches && ev.target.matches('.av-visage img') && ev.target.remove(),
+    true
+  );
   const seances = (a, prenom) => (a.s ? pluriel(a.s, 'séance', 'séances') + (prenom ? ` avec ${prenom}` : '') : '');
   const texte = (a, cls = 'av-texte') =>
     a.motif
@@ -78,13 +85,13 @@
       : '';
   const puces = l => (l.length ? `<p class="av-puces">${l.map(x => `<span>${esc(x)}</span>`).join('')}</p>` : '');
   const regle = () =>
-    `<details class="av-regle"><summary>Seuls les élèves qui ont pris un cours peuvent noter. <u>Comment les avis sont contrôlés</u></summary><p>Un avis par élève, relié à ses vrais cours : le nombre de séances vient du planning. Les avis vont du plus récent au plus ancien, bons ou mauvais, après ceux mis en avant. Personne n’est payé pour noter. L’enseignant peut répondre, ou masquer un texte insultant en disant pourquoi ; il ne peut ni supprimer un avis, ni changer une note. L’élève peut modifier ou retirer le sien quand il veut.</p></details>`;
+    `<details class="av-regle"><summary>Seuls les élèves qui ont pris un cours peuvent noter. <u>Comment les avis sont contrôlés</u></summary><p>Un avis par élève, relié à ses vrais cours : le nombre de séances vient du planning. La photo s’affiche seulement si l’élève l’a voulu. Les avis vont du plus récent au plus ancien, bons ou mauvais, après ceux mis en avant. Personne n’est payé pour noter. L’enseignant peut répondre, ou masquer un texte insultant en disant pourquoi ; il ne peut ni supprimer un avis, ni changer une note. L’élève peut modifier ou retirer le sien quand il veut.</p></details>`;
 
   /* ---------- A : les tickets ---------- */
   const resume = d =>
     `<div class="av-resume"><b class="av-note">${virgule(d.moyenne)}</b><span class="av-resume__textes">${etoiles(d.moyenne)}<strong>${pluriel(d.n, 'avis d’élève', 'avis d’élèves')}</strong></span></div>`;
   const ticket = (a, prenom, pied = '') =>
-    `<article class="av-ticket"><header>${visage(a.p)}<span class="av-qui"><b>${esc(a.p || 'Un élève')}</b><span>${esc(mois(a.mois).replace(/^./, c => c.toUpperCase()))}</span></span>${etoiles(a.n)}</header>${a.av ? `<p class="av-avant">${P('etoile')}Mis en avant</p>` : ''}${texte(a)}${puces([seances(a, prenom), a.s ? depuis(a.de) : ''].filter(Boolean))}${reponse(a, prenom)}${pied}</article>`;
+    `<article class="av-ticket"><header>${visage(a)}<span class="av-qui"><b>${esc(a.p || 'Un élève')}</b><span>${esc(mois(a.mois).replace(/^./, c => c.toUpperCase()))}</span></span>${etoiles(a.n)}</header>${a.av ? `<p class="av-avant">${P('etoile')}Mis en avant</p>` : ''}${texte(a)}${puces([seances(a, prenom), a.s ? depuis(a.de) : ''].filter(Boolean))}${reponse(a, prenom)}${pied}</article>`;
   const tickets = (d, { max = 3, lire = '' } = {}) =>
     `<div class="av-pile">${resume(d)}<div class="av-tickets">${d.l
       .slice(0, max)
@@ -103,7 +110,7 @@
     return `<div class="av-pile"><div class="av-glisse" data-av-glisse tabindex="0" role="group" aria-label="Des avis d’élèves, à faire glisser">${l
       .map(a => {
         const [gros, reste] = affiche(a.txt);
-        return `<article class="av-citation">${etoiles(a.n)}${gros ? `<p class="av-gros">« ${esc(gros)} »</p>` : ''}${reste ? `<p class="av-texte">${esc(reste).replace(/\n/g, '<br>')}</p>` : ''}<footer>${visage(a.p)}<span class="av-qui"><b>${esc([a.p || 'Un élève', a.s ? depuis(a.de).toLowerCase() : ''].filter(Boolean).join(', '))}</b><span>${esc(seances(a, d.prenom) || mois(a.mois))}</span></span></footer></article>`;
+        return `<article class="av-citation">${etoiles(a.n)}${gros ? `<p class="av-gros">« ${esc(gros)} »</p>` : ''}${reste ? `<p class="av-texte">${esc(reste).replace(/\n/g, '<br>')}</p>` : ''}<footer>${visage(a)}<span class="av-qui"><b>${esc([a.p || 'Un élève', a.s ? depuis(a.de).toLowerCase() : ''].filter(Boolean).join(', '))}</b><span>${esc(seances(a, d.prenom) || mois(a.mois))}</span></span></footer></article>`;
       })
       .join('')}</div>${
       l.length > 1
@@ -144,7 +151,7 @@
         : ''
     }</div>`;
   const rangee = (a, prenom, pied = '') =>
-    `<article class="av-rangee"><header><b>${esc([a.p || 'Un élève', seances(a, prenom)].filter(Boolean).join(', '))}</b>${etoiles(a.n)}</header>${texte(a)}<p class="av-quand">${esc([a.av ? 'Mis en avant' : '', mois(a.mois), ...(a.q || []).map(k => NOMS[k])].filter(Boolean).join(' · ')).replace(/^./, c => c.toUpperCase())}</p>${reponse(a, prenom)}${pied}</article>`;
+    `<article class="av-rangee"><header>${visage(a)}<b>${esc([a.p || 'Un élève', seances(a, prenom)].filter(Boolean).join(', '))}</b>${etoiles(a.n)}</header>${texte(a)}<p class="av-quand">${esc([a.av ? 'Mis en avant' : '', mois(a.mois), ...(a.q || []).map(k => NOMS[k])].filter(Boolean).join(' · ')).replace(/^./, c => c.toUpperCase())}</p>${reponse(a, prenom)}${pied}</article>`;
   const chiffres = d =>
     `<div class="av-pile">${bilan(d)}<div class="av-carte av-liste">${d.l.map(a => rangee(a, d.prenom)).join('')}</div>${regle()}</div>`;
 
@@ -166,7 +173,13 @@
   function donner(boite, o) {
     const i = o.info,
       prenom = String(i.coach || '').split(' ')[0],
-      E = { note: o.note || i.note || 0, q: new Set(i.q || []), txt: i.texte || '', montrer: i.montrer !== false };
+      E = {
+        note: o.note || i.note || 0,
+        q: new Set(i.q || []),
+        txt: i.texte || '',
+        montrer: i.montrer !== false,
+        photo: !!(i.photo && i.montrerPhoto)
+      };
     const titre = o.titre || (() => {});
     const qualites = () => {
       if (!E.note) return '';
@@ -183,11 +196,14 @@
       n: E.note,
       txt: E.txt,
       mois: new Date().toISOString().slice(0, 7),
+      ...(E.photo ? { ph: i.photo } : {}),
       ...(E.montrer ? { s: i.seances, de: i.depuis } : {})
     });
+    const inter = (k, nom) =>
+      `<label class="av-montrer"><span>${nom}</span><span class="interrupteur"><input type="checkbox" role="switch" data-av-montrer="${k}"${E[k] ? ' checked' : ''}><span class="interrupteur__piste"><span class="interrupteur__bouton"></span></span></span></label>`;
     const etapeVoir = () => {
       titre('Ce qui sera affiché', 'Tu peux le modifier ou le retirer quand tu veux');
-      boite.innerHTML = `<div class="av-form">${ticket(rendu(), prenom)}<label class="av-montrer"><span>Montrer mes séances</span><span class="interrupteur"><input type="checkbox" role="switch" data-av-montrer${E.montrer ? ' checked' : ''}><span class="interrupteur__piste"><span class="interrupteur__bouton"></span></span></span></label><button class="bouton bouton--principal bouton--plein" type="button" data-av="envoyer">${P('envoyer')}<span class="bouton__nom">Envoyer mon avis</span></button><button class="bouton bouton--discret bouton--plein" type="button" data-av="note"><span class="bouton__nom">Modifier</span></button></div>`;
+      boite.innerHTML = `<div class="av-form">${ticket(rendu(), prenom)}${i.photo ? inter('photo', 'Montrer ma photo') : ''}${inter('montrer', 'Montrer mes séances')}<button class="bouton bouton--principal bouton--plein" type="button" data-av="envoyer">${P('envoyer')}<span class="bouton__nom">Envoyer mon avis</span></button><button class="bouton bouton--discret bouton--plein" type="button" data-av="note"><span class="bouton__nom">Modifier</span></button></div>`;
     };
     const etapeMerci = google => {
       titre('Avis envoyé', '');
@@ -218,7 +234,9 @@
         if (E.txt && navigator.clipboard) navigator.clipboard.writeText(E.txt).catch(() => {});
       } else if (b.dataset.av === 'envoyer')
         try {
-          const r = await S.occupe(b, () => o.envoyer({ note: E.note, texte: E.txt, q: [...E.q], montrer: E.montrer }));
+          const r = await S.occupe(b, () =>
+            o.envoyer({ note: E.note, texte: E.txt, q: [...E.q], montrer: E.montrer, photo: E.photo })
+          );
           etapeMerci(r && r.google);
         } catch (e) {
           rate(e);
@@ -248,7 +266,7 @@
     };
     boite.onchange = ev => {
       if (!ev.target.matches('[data-av-montrer]')) return;
-      E.montrer = ev.target.checked;
+      E[ev.target.dataset.avMontrer] = ev.target.checked;
       boite.querySelector('.av-ticket').outerHTML = ticket(rendu(), prenom);
     };
     etapeNote();

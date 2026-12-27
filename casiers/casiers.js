@@ -181,6 +181,7 @@
           : '') +
         (c.obj ? barres(c, auj) : '') +
         `<section class="carte ve-pile">${VE.nav(VE.date.mois(m), 'moisCasier', { apres: V.finMois(m) < auj })}${VE.mois(c, m, auj)}<p class="t-petit t-second">Touche un jour pour le cocher. Appui long pour noter le détail.</p></section>` +
+        VE.mesHumeurs(c, m) +
         (derniers.length
           ? VE.section(
               'Derniers jours',
@@ -295,6 +296,16 @@
           (B.pastilles ? pastilles() : '')) +
       objectif() +
       jours() +
+      VE.section(
+        'Humeur',
+        VE.liste([
+          VE.ligne({
+            titre: 'Demander mon humeur',
+            detail: 'Chaque fois que je coche ce casier. Toi seul la vois.',
+            fin: VE.interrupteur('Demander mon humeur', !!B.hum, 'avecHumeur')
+          })
+        ])
+      ) +
       (B.neuf
         ? ''
         : VE.section(
@@ -385,6 +396,7 @@
       ? B.ancien || { u: sport ? 'fois' : u, n: V.UNITES[sport ? 'fois' : u].n, par: sport ? 's' : 'j', des: 'un' }
       : null;
   });
+  A.avecHumeur = change(d => (B.hum = d.on));
   A.nombreObjectif = change(d => {
     B.obj.n = Math.max(1, VE.lireNombre('ve-objectif') + +d.n);
     VE.poserNombre('ve-objectif', B.obj.n);

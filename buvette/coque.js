@@ -154,6 +154,7 @@
     }
     if (m === 'jour' || m === 'nuit') document.documentElement.dataset.mode = m;
     else delete document.documentElement.dataset.mode;
+    window.Apparence.change();
   };
   BV.appliquerMode();
   window.Reglages.brancher({ redessiner: () => BV.redessiner(), appliquerMode: BV.appliquerMode });

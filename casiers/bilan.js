@@ -120,7 +120,12 @@
     titre: () => ['Bilan', vue === 'semaine' ? 'Semaine du ' + VE.date.court(V.lundi(D.auj())) : VE.date.mois(D.auj())],
     corps() {
       if (!D.etat.casiers.length)
-        return `<div class="carte ve-pile"><h2 class="t-section">Pas encore de bilan</h2><p class="t-petit t-second">Il se fait tout seul dès tes premières cases cochées.</p>${VE.bouton('Créer un casier', 'nouveau', { genre: 'principal', picto: 'plus' })}</div>`;
+        return VE.vide(
+          'je-regarde',
+          'Pas encore de bilan',
+          'Il se fait tout seul dès tes premières cases cochées.',
+          VE.bouton('Créer un casier', 'nouveau', { genre: 'principal', picto: 'plus' })
+        );
       return (
         VE.segments(
           'Période',

@@ -55,17 +55,36 @@ button.co-carte, .co-abo__haut, .co-variante, .co-onglet { cursor: pointer; -web
 .co-pied { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2); font: var(--t-petit-fort); }
 .co-gain { padding: var(--space-1) var(--space-2); border-radius: var(--radius-pill); background: var(--c-structure-accent); color: var(--c-on-primary); }
 
-/* abonnement : un mois type */
+/* abonnement */
+.co-ensemble { margin: var(--space-2) 0 0; font: var(--t-section); text-transform: uppercase; }
 .co-abo { outline: 3px solid transparent; outline-offset: -3px; }
 .co-abo[data-choisi='true'] { outline-color: var(--c-structure); }
 :root[data-mode='nuit'] .co-abo[data-choisi='true'] { outline-color: var(--c-structure-accent); }
-.co-abo__haut { display: flex; flex-direction: column; gap: var(--space-4); padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; }
-.co-mois { display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--space-2); }
-.co-semaine { display: flex; flex-direction: column; align-items: center; gap: var(--space-1); padding: var(--space-2) 0; border-radius: var(--radius-inner); background: var(--c-sunken); color: var(--c-text-secondary); }
-.co-semaine small { font: var(--t-petit); }
-.co-balles { display: flex; gap: 3px; min-height: 1.25rem; align-items: center; }
-.co-balles i { width: 1.25rem; height: 1.25rem; border-radius: 50%; corner-shape: round; background: radial-gradient(circle at -25% 50%, transparent 54%, var(--c-structure) 55% 62%, transparent 63%), radial-gradient(circle at 125% 50%, transparent 54%, var(--c-structure) 55% 62%, transparent 63%), var(--c-structure-accent); box-shadow: 0 0 0 1.5px var(--c-structure); }
-.co-balles i:nth-child(n + 2) { width: 0.9rem; height: 0.9rem; }
+.co-abo__haut { display: flex; align-items: center; gap: var(--space-4); padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; }
+.co-prix .co-des { margin: 0; }
+.co-rythme { display: flex; align-items: center; gap: var(--space-2); margin: 0; font: var(--t-petit-fort); }
+.co-rythme .picto { flex: none; width: 20px; height: 20px; }
+
+/* les filtres */
+.co-filtres { display: flex; flex-direction: column; gap: var(--space-2); }
+.co-filtre { display: flex; flex-direction: column; gap: var(--space-1); min-width: 0; }
+.co-filtre__nom { color: var(--c-text-secondary); font: var(--t-petit); }
+.co-filtre__choix { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.co-puce { min-height: var(--size-tap); padding: 0 var(--space-4); border: 0; border-radius: var(--radius-pill); corner-shape: round; background: var(--c-sunken); color: var(--c-text); font: var(--t-petit-fort); cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+:root[data-mode='nuit'] .co-puce { background: var(--c-surface-elevated); }
+:is(:root, :root[data-mode='nuit']) .co-puce[aria-pressed='true'] { background: var(--c-structure); color: var(--c-on-structure); }
+.co-puce:disabled { color: var(--c-text-secondary); opacity: 0.55; cursor: default; }
+.co-filtres__pied { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--space-4); min-height: var(--size-tap); color: var(--c-text-secondary); font: var(--t-petit); }
+.co-lien { display: inline-flex; align-items: center; gap: var(--space-1); min-height: var(--size-tap); padding: 0; border: 0; background: none; color: var(--c-text); font: var(--t-petit-fort); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.co-lien .picto { width: 18px; height: 18px; }
+.co-puce:focus-visible, .co-lien:focus-visible { outline: 3px solid var(--c-text); outline-offset: 2px; }
+@media (hover: hover) { .co-puce:not(:disabled, [aria-pressed='true']):hover { background: var(--c-surface-elevated); box-shadow: var(--elevation-2); } }
+@media (max-width: 767px) { .co-filtres:not([data-ouvert]) .co-filtre:nth-child(n + 2) { display: none; } }
+@media (min-width: 768px) {
+  .co-filtres { flex-direction: row; flex-wrap: wrap; gap: var(--space-2) var(--space-6); }
+  .co-filtres__pied { width: 100%; }
+  .co-lien--plus { display: none; }
+}
 
 /* les trois sortes */
 .co-onglets { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: var(--space-1); padding: var(--space-1); border-radius: var(--radius-control); background: var(--c-sunken); }
@@ -77,12 +96,13 @@ button.co-carte, .co-abo__haut, .co-variante, .co-onglet { cursor: pointer; -web
 
 /* mouvements : rien ne retarde un toucher ; tout s'affiche d'un coup si le téléphone demande moins d'animations */
 @media (prefers-reduced-motion: no-preference) {
-  .co-carte--ouverte[data-neuve] .co-scene { animation: co-ouvre 320ms var(--ease-vif) both; }
+  /* le choix change de couleur en douceur, sur place : rien n'est redessiné */
+  .co-variante, .co-puce, .co-onglet { transition: background-color 160ms, color 160ms; }
+  .co-abo, .co-pack { transition: outline-color 160ms; }
   .co-carte--ouverte[data-neuve] .co-joueur { animation: co-tombe 320ms var(--ease-doux) calc(80ms + var(--i) * 60ms) both; }
   .co-carte--ouverte[data-neuve] .co-roule { display: inline-block; animation: co-roule 200ms var(--ease-vif) both; }
   .co-rond[data-frappe] { animation: co-frappe 260ms var(--ease-vif) calc(var(--i) * 40ms) both; }
 }
-@keyframes co-ouvre { from { transform: scaleY(0.4); opacity: 0.4; } }
 @keyframes co-tombe { from { transform: translateY(-40px); opacity: 0; } }
 @keyframes co-roule { from { transform: translateY(100%); opacity: 0; } }
 @keyframes co-frappe { from { transform: scale(1.8) rotate(-12deg); opacity: 0; } }

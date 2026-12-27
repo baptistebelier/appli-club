@@ -17,7 +17,7 @@
   const partages = () => D.etat.casiers.filter(c => c.partage);
 
   VE.ECRANS.amis = {
-    titre: () => ['Amis', 'Seules tes séries se voient'],
+    titre: () => ['Amis', 'Photo et séries partagées'],
     ouvrir: () => D.lireAmis(),
     corps() {
       const inviter = VE.bouton('Inviter un ami', 'inviter', { genre: 'principal', picto: 'plus' });
@@ -39,14 +39,21 @@
             ])
           );
       if (!D.amis.length)
-        return `<div class="carte ve-pile"><h2 class="t-section">Ton vestiaire est à toi seul</h2><p class="t-petit t-second">Invite un ami : il verra les séries que tu choisis, et vous pourrez vous encourager.</p>${inviter}</div>${vu}`;
+        return (
+          VE.vide(
+            'high-five',
+            'Ton vestiaire est à toi seul',
+            'Invite un ami : il verra les séries que tu choisis, et vous pourrez vous encourager.',
+            inviter
+          ) + vu
+        );
       return (
         VE.section(
           'Aujourd’hui',
           VE.liste(
             D.amis.map((a, i) =>
               VE.ligne({
-                avant: VE.visage(a.nom, COULEURS[i % COULEURS.length]),
+                avant: VE.visage(a.nom, COULEURS[i % COULEURS.length], a.photo),
                 titre: a.nom,
                 detail: detail(a),
                 a: 'ami',
@@ -158,7 +165,7 @@
       }
       VE.panneau(
         `${i.nom} t’invite`,
-        `<p>Vous verrez vos séries, seulement celles que chacun choisit de montrer. Rien d’autre.</p>${VE.bouton('Devenir amis', 'accepterAmi', { genre: 'principal' })}<button class="bouton bouton--surface bouton--plein" type="button" data-a="refuserAmi">Non merci</button>`
+        `<p>Vous verrez vos noms, vos photos de profil et les séries que chacun choisit de montrer. Rien d’autre.</p>${VE.bouton('Devenir amis', 'accepterAmi', { genre: 'principal' })}<button class="bouton bouton--surface bouton--plein" type="button" data-a="refuserAmi">Non merci</button>`
       );
     } catch (x) {
       oublier();
@@ -206,7 +213,7 @@
             )
           )
         : '<div class="carte"><p class="t-petit t-second">Crée d’abord un casier.</p></div>',
-      { sous: 'Le nom du casier et sa série, jamais tes jours ni tes notes' }
+      { sous: 'Ta photo, le nom du casier et sa série, jamais tes jours ni tes notes' }
     );
   A.partager = d => {
     VE.tenter({ t: 'casier', c: { ...V.casier(D.etat, d.id), partage: d.on } });

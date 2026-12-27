@@ -32,7 +32,7 @@
         pauses = e.casiers.length - n,
         theme = THEMES.find(t => t[0] === VE.theme()) || THEMES[0];
       return (
-        `<section class="ve-fonce"><div class="ve-rang">${VE.visage(D.moi.nom)}<div class="ligne__textes"><p class="ve-grand">${esc(D.moi.nom)}</p>${e.depuis ? `<p class="t-petit t-second">Depuis le ${esc(VE.date.court(e.depuis))} ${e.depuis.slice(0, 4)}</p>` : ''}</div></div>${VE.chiffres(
+        `<section class="ve-fonce"><div class="ve-rang">${VE.monVisage()}<div class="ligne__textes"><p class="ve-grand">${esc(D.moi.nom)}</p>${e.depuis ? `<p class="t-petit t-second">Depuis le ${esc(VE.date.court(e.depuis))} ${e.depuis.slice(0, 4)}</p>` : ''}</div></div>${VE.chiffres(
           [
             [s, s > 1 ? 'jours de suite' : 'jour de suite'],
             [n, n > 1 ? 'casiers' : 'casier'],
@@ -94,7 +94,7 @@
     const t = trophees().find(x => x.id === d.v);
     VE.panneau(
       t.nom,
-      `<div class="carte ve-pile"><p>${esc(t.phrase)}.</p>${t.gagne ? `<p class="t-petit t-second">Gagné le ${esc(VE.date.court(t.gagne))} ${t.gagne.slice(0, 4)}. Il est à toi pour toujours.</p>` : `${VE.jauge(t.v / t.cible)}<p class="t-petit t-second">${VE.nombre(t.v)} sur ${VE.nombre(t.cible)}</p>`}</div>`
+      `<div class="carte ve-pile ve-vide">${VE.ko(t.gagne ? 'champion' : 'emoji-je-croise-les-doigts', 128)}<p>${esc(t.phrase)}.</p>${t.gagne ? `<p class="t-petit t-second">Gagné le ${esc(VE.date.court(t.gagne))} ${t.gagne.slice(0, 4)}. Il est à toi pour toujours.</p>` : `${VE.jauge(t.v / t.cible)}<p class="t-petit t-second">${VE.nombre(t.v)} sur ${VE.nombre(t.cible)}</p>`}</div>`
     );
   };
 
@@ -139,7 +139,7 @@
         // jamais une formule dans le tableur
         return `"${(/^[=+@\t-]/.test(t) ? "'" + t : t).replace(/"/g, '""')}"`;
       },
-      l = [['Jour', 'Casier', 'Coché', 'Quantité', 'Unité', 'Sport', 'Minutes', 'Ressenti']];
+      l = [['Jour', 'Casier', 'Coché', 'Quantité', 'Unité', 'Sport', 'Minutes', 'Ressenti', 'Humeur']];
     D.etat.casiers.forEach(c =>
       Object.entries(D.etat.jours[c.id] || {})
         .sort()
@@ -152,7 +152,8 @@
             v.n && c.obj ? c.obj.u : '',
             v.s,
             v.m,
-            v.x ? VE.RESSENTIS[v.x - 1] : ''
+            v.x ? VE.RESSENTIS[v.x - 1] : '',
+            (v.h || []).map(k => VE.HUMEURS[k][0]).join(', ')
           ])
         )
     );
@@ -202,7 +203,7 @@
     const n = D.file.length;
     VE.panneau(
       'Mon compte',
-      `<div class="carte ve-pile"><p class="t-fort">${esc(D.moi.nom)}</p><p class="t-petit t-second">C’est le même compte que dans tes autres applis. Ton nom et ton mot de passe s’y changent.</p></div>${n ? `<p class="t-petit t-second">${VE.pluriel(n, 'changement attend', 'changements attendent')} encore le réseau. Si tu te déconnectes maintenant, ${n > 1 ? 'ils seront perdus' : 'il sera perdu'}.</p>` : ''}${VE.bouton(n ? 'Se déconnecter quand même' : 'Se déconnecter', 'deconnexion', { genre: 'surface' })}`
+      `<div class="carte ve-pile"><div class="ve-rang">${VE.monVisage()}<p class="t-fort">${esc(D.moi.nom)}</p></div><p class="t-petit t-second">C’est le même compte que dans tes autres applis. Ton nom, ta photo et ton mot de passe s’y changent.</p></div>${n ? `<p class="t-petit t-second">${VE.pluriel(n, 'changement attend', 'changements attendent')} encore le réseau. Si tu te déconnectes maintenant, ${n > 1 ? 'ils seront perdus' : 'il sera perdu'}.</p>` : ''}${VE.bouton(n ? 'Se déconnecter quand même' : 'Se déconnecter', 'deconnexion', { genre: 'surface' })}`
     );
   };
   A.deconnexion = async (d, b) => {

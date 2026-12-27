@@ -1,6 +1,7 @@
 /* Socle /RAM — socle/avis.js : le panneau des notifications, jour par jour (version A, choisie par Baptiste le 24/12/2026).
    Une notification : { at (ms ; absent = vrai en ce moment), cle, picto, titre, detail, a (action au toucher), d (ses données), reste (le panneau reste ouvert) }.
    Usage : const A = Avis.creer('dojo'); A.nouvelles(liste) ; A.panneau(liste) → { sous, outil, corps } ; A.lue(cle) ; A.toutLu(liste).
+   Refermer le panneau vaut « tout lu » : creer('dojo', () => …) prévient l'appli, qui redessine sa cloche.
    Ce qui est lu est gardé sur l'appareil. */
 (function () {
   const esc = s =>
@@ -35,7 +36,7 @@
     return m ? { titre: m[1], detail: m[2][0].toUpperCase() + m[2].slice(1) } : { titre: txt || '', detail: '' };
   }
 
-  function creer(appli) {
+  function creer(appli, vues) {
     const VU = appli + '-notif-vu',
       LUS = appli + '-notif-lus';
     const lire = () => {
@@ -78,21 +79,41 @@
       },
       true
     );
+    const toutLu = (l, at = Date.now()) => {
+      garder(VU, String(at));
+      garder(LUS, JSON.stringify(l.filter(x => !x.at || x.at > at).map(cleDe)));
+    };
+    /* panneau refermé (croix, fond, retour, glissement) : ce qu'il montrait est vu. Ce qui arrive pendant qu'il est ouvert reste neuf. */
+    const suivis = new WeakSet();
+    let montre = null;
+    const suivre = (l, at) => {
+      montre = { l, at };
+      queueMicrotask(() => {
+        const d = document.querySelector(`dialog [data-avis-de="${appli}"]`)?.closest('dialog');
+        if (!d || suivis.has(d)) return;
+        suivis.add(d);
+        d.addEventListener('close', () => {
+          const m = montre;
+          montre = null;
+          if (!m || !m.l.some(x => (!x.at || x.at <= m.at) && neuve(x, lire()))) return;
+          toutLu(m.l, m.at);
+          if (vues) vues();
+        });
+      });
+    };
     return {
       nouvelles: l => {
         const e = lire();
         return l.filter(x => neuve(x, e)).length;
       },
       lue,
-      toutLu: l => {
-        garder(VU, String(Date.now()));
-        garder(LUS, JSON.stringify(l.filter(x => !x.at).map(cleDe)));
-      },
+      toutLu: l => toutLu(l),
       panneau: l => {
         const e = lire(),
           now = Date.now(),
           jours = [];
         let n = 0;
+        suivre(l, now);
         l.slice()
           .sort((a, b) => (b.at || Infinity) - (a.at || Infinity) || 0)
           .forEach(x => {

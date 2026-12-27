@@ -25,6 +25,8 @@ a { color: inherit; }
 /* Coins continus (squircle) partout où le navigateur sait les dessiner ; Safari garde l'arrondi rond */
 @supports (corner-shape: squircle) {
   :where(*, *::before, *::after) { corner-shape: squircle; }
+  /* une photo de profil est un cercle parfait, avec ou sans cadre : son contour comme l'image */
+  :where(.etat__signe, .avatar *, .prof-affiche__photo, .prof-affiche__photo img, .rs-avatar, .rs-avatar *, .ve-moi) { corner-shape: round; }
   :where(.rond, .dj-regler__rang, .dj-pack__libre, .dj-regler__jauge, .dj-regler__jauge span, .avatar, .nombre, .etape__num, .dj-pastille, .interrupteur__bouton, .pilule, .interrupteur__piste, .laterale[data-repliee] .jour-nuit, .laterale[data-repliee] .jour-nuit__curseur, .recherche, .filtre, .etiquette, .os, .pi-place, .bv-rang, .bv-geste, .discussion__neufs, .progression__piste, .dj-jauge, .dj-cycle__barre span, .etapes-tel__barres span) { corner-shape: round; }
 }
 

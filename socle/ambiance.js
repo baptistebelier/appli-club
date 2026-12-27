@@ -6,6 +6,7 @@
 (function () {
   const doc = document,
     cle = (doc.documentElement.dataset.app || 'ram') + '-ambiance',
+    duCompte = doc.documentElement.dataset.apparence === 'compte', // page publique : l'arrière-plan de la personne connectée
     P = nom => window.Socle.picto(nom);
 
   /* ---------- les motifs : une tuile SVG qui se répète, en noir (elle sert de masque) ---------- */
@@ -75,10 +76,13 @@
   function lire() {
     let v = {};
     try {
-      v = JSON.parse(localStorage.getItem(cle) || '{}') || {};
+      if (!duCompte) v = JSON.parse(localStorage.getItem(cle) || '{}') || {};
     } catch (e) {
       /* stockage interdit ou abîmé : fond uni */
     }
+    return propre(v);
+  }
+  function propre(v) {
     const f = v.fond || {},
       e = v.effets || {};
     return {
@@ -90,11 +94,13 @@
   }
   const S = lire();
   function garder() {
+    if (duCompte) return;
     try {
       localStorage.setItem(cle, JSON.stringify(S));
     } catch (e) {
       /* le choix vaut pour cette visite */
     }
+    doc.dispatchEvent(new Event('apparence')); // rangé aussi avec le compte (apparence.js)
   }
 
   /* ---------- les couches, derrière la page ---------- */
@@ -172,7 +178,7 @@
           `<div class="ambiance-effet">${inter(id, nom, S.effets[id].on)}${suite(id, S.effets[id].on, reglette(id, nom, S.effets[id].force))}</div>`
       )
       .join('')}</section>
-    <p class="t-petit t-second">Ces choix restent sur cet appareil.</p>
+    <p class="t-petit t-second">Ta page de réservation reprend ces choix quand tu y es connecté.</p>
   </div>`;
 
   const cible = id => (id === 'fond' ? S.fond : S.effets[id]);
@@ -209,5 +215,10 @@
 
   if (doc.readyState === 'loading') doc.addEventListener('DOMContentLoaded', appliquer);
   else appliquer();
-  window.Ambiance = { reglages, etat: S, appliquer };
+  /* l'arrière-plan d'un compte, sans rien garder sur l'appareil */
+  const poser = v => {
+    Object.assign(S, propre(v || {}));
+    appliquer();
+  };
+  window.Ambiance = { reglages, etat: S, appliquer, poser };
 })();

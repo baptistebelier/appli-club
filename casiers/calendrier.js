@@ -108,7 +108,12 @@
     titre: () => ['Calendrier', F.vue === 'mois' && !F.casier ? 'Touche un jour pour le corriger' : SOUS[F.vue]],
     corps() {
       if (!D.etat.casiers.length)
-        return `<div class="carte ve-pile"><h2 class="t-section">Rien à cocher</h2><p class="t-petit t-second">Ton calendrier se remplit dès ton premier casier.</p>${VE.bouton('Créer un casier', 'nouveau', { genre: 'principal', picto: 'plus' })}</div>`;
+        return VE.vide(
+          'je-regarde',
+          'Rien à cocher',
+          'Ton calendrier se remplit dès ton premier casier.',
+          VE.bouton('Créer un casier', 'nouveau', { genre: 'principal', picto: 'plus' })
+        );
       return (
         VE.segments(
           'Période',
@@ -147,7 +152,10 @@
     F.jour = VE.decaler(ici(), F.vue, +d.n);
     VE.redessiner();
   };
-  A.cocherCalendrier = d => VE.changerCase(d.id, d.d, true);
+  A.cocherCalendrier = d => {
+    VE.changerCase(d.id, d.d, true);
+    VE.demanderHumeur(d.id, d.d);
+  };
 
   /* ---------- appui long (ou clic droit) : noter une quantité ce jour-là ---------- */
   let appui = null;

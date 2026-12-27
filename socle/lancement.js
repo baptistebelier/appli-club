@@ -26,7 +26,7 @@
     pista: ['#4a1625', '#f3e6e9', '#e07b92'],
     dojo: ['#332a4a', '#bedb75'],
     buvette: ['#1c3357', '#86a4d5'],
-    vestiaire: ['#593728', '#f3e9e5']
+    vestiaire: ['#54373d', '#ffcfb6']
   };
   const JOUR = {
     pista: ['#74102a', '#f6dde3', '#ff3d6b'],

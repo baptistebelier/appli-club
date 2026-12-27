@@ -77,7 +77,10 @@
   const jourLong = s => `${maj(JOURS[dt(s).getDay()])} ${dt(s).getDate()} ${MOIS[dt(s).getMonth()]}`;
   const hTxt = m => `${Math.floor(m / 60)} h${m % 60 ? ' ' + String(m % 60).padStart(2, '0') : ''}`;
   const durTxt = m => (m % 60 ? (m >= 60 ? `${Math.floor(m / 60)} h ${m % 60}` : `${m} min`) : `${m / 60} h`);
-  const euros = n => (Math.round(+n * 100) / 100).toLocaleString('fr-FR') + ' €';
+  const euros = n => {
+    const v = Math.round(+n * 100) / 100;
+    return v.toLocaleString('fr-FR', { minimumFractionDigits: v % 1 ? 2 : 0 }) + ' €';
+  };
   const initiales = n =>
     String(n || '?')
       .split(/\s+/)
@@ -121,7 +124,8 @@
     pris: [], // [{ d, t }]
     moi: null,
     fait: null,
-    sem: '', // le lundi de la semaine affichée
+    mois: '', // le mois affiché, « 2027-01 »
+    filtre: {}, // les filtres des formules : { joueurs, duree, … }
     objectifs: new Set()
   };
   const mode = q.has('annuler')
@@ -145,42 +149,32 @@
   /* en haut à droite : se connecter, ou ses formules si c'est déjà fait */
   const boutonCompte = () => {
     const m = E.moi,
-      nom = m && m.verifie ? prenomDe(m.nom || (m.fiches[0] || {}).nom) || 'Mes formules' : 'Se connecter';
-    return `<button class="rs-compte" type="button" data-a="mesFormules" aria-label="${m && m.verifie ? 'Mes formules' : 'Se connecter'}">${P('joueur')}<span>${esc(nom)}</span></button>`;
+      la = m && (m.verifie || m.connecte),
+      nom = la ? prenomDe(m.nom || ((m.fiches || [])[0] || {}).nom) || 'Mon compte' : 'Se connecter';
+    return `<button class="rs-compte" type="button" data-a="${la ? 'compte' : 'mesFormules'}" aria-label="${la ? 'Mon compte' : 'Se connecter'}">${P('joueur')}<span>${esc(nom)}</span></button>`;
   };
   /* deux colonnes sur iPad et ordinateur ; au téléphone, « haut » passe au-dessus et « bas » en dessous du contenu */
   const grille = (corps, haut, bas, balise = 'div') =>
     `<${balise} class="rs-grille"><div class="rs-corps">${corps}</div><div class="rs-cote">${haut ? `<div class="rs-haut">${haut}</div>` : ''}${bas || ''}</div></${balise.split(' ')[0]}>`;
-  /* ---------- le parcours : une balle va d'étape en étape ; sous chacune, ce qui est déjà choisi ----------
-     Les étapes passées se touchent pour y revenir. Il reste dans la page d'un écran à l'autre : la balle voyage. */
-  let trajet = { cle: '', i: 0 },
-    vol = 0;
+  /* ---------- le parcours : le trait se remplit jusqu'à l'étape en cours ; sous chacune, ce qui est déjà choisi ----------
+     Les étapes passées se touchent pour y revenir. Il reste dans la page d'un écran à l'autre. */
+  let trajet = { cle: '', i: 0 };
   function parcours(cle, l, i) {
     const n = $('#rs-parcours'),
-      neuf = trajet.cle !== cle || !n.firstChild,
-      avant = neuf ? i : trajet.i;
-    trajet = { cle, i, sens: i - avant };
+      neuf = trajet.cle !== cle || !n.firstChild;
+    trajet = { cle, i, sens: neuf ? 0 : i - trajet.i };
     n.hidden = false;
     n.style.setProperty('--n', l.length);
-    if (neuf) n.innerHTML = '<span class="rs-trait"><i></i></span><ol></ol><span class="rs-balle"><i></i></span>';
-    n.querySelector('ol').innerHTML = l
+    if (neuf) n.innerHTML = '<span class="rs-trait"><i></i></span><ol></ol>';
+    const etapes = l
       .map(([picto, nom, choix, vers], j) => {
         const fait = j < i,
           dedans = `<span class="rs-stop__rond">${P(fait ? 'cocher' : picto)}</span><span class="rs-stop__nom">${esc(nom)}</span><span class="rs-stop__choix">${esc(fait || j === i ? choix || '' : '')}</span>`;
         return `<li class="rs-stop"${fait ? ' data-fait' : ''}${j === i ? ' aria-current="step"' : ''}>${fait && vers ? `<button type="button" data-aller="${vers}" aria-label="Revenir : ${esc(nom)}${choix ? ', ' + esc(choix) : ''}">${dedans}</button>` : `<span>${dedans}</span>`}</li>`;
       })
       .join('');
-    const poser = () => n.style.setProperty('--i', i);
-    if (neuf) return void poser();
-    n.getBoundingClientRect(); // la balle part d'où elle était
-    poser();
-    if (avant === i) return;
-    const b = n.querySelector('.rs-balle');
-    b.classList.remove('rs-balle--vole');
-    b.getBoundingClientRect();
-    b.classList.add('rs-balle--vole');
-    clearTimeout(vol);
-    vol = setTimeout(() => b.classList.remove('rs-balle--vole'), 800);
+    S.accorder(n.querySelector('ol'), `<ol>${etapes}</ol>`);
+    n.style.setProperty('--i', i);
   }
   const dateDite = () => {
     const l = triees();
@@ -193,7 +187,7 @@
     parcours(
       'resa',
       [
-        ['joueur', 'Formule', x && x.nom, i < 3 && 'formule'],
+        ['joueur', 'Formule', x && (x.type === 'a' ? C.nomAbo(x).nom : x.nom), i < 3 && 'formule'],
         ['agenda', pack ? 'Dates' : 'Date', dateDite(), i < 3 && 'dates'],
         ['message', 'Toi', '', ''],
         ['balle', 'Réservé', '', '']
@@ -221,7 +215,6 @@
       ],
       i
     );
-  const LARGE = matchMedia('(min-width: 768px)');
   const champ = (nom, libelle, o = {}) =>
     `<label class="champ" data-nom="${nom}"><span class="champ__boite"><span class="champ__contenu">${
       o.long
@@ -239,7 +232,7 @@
     `<div class="rs-fait"><span class="rs-fait__rond">${P('cocher')}</span><h2 class="rs-titre">${esc(titre)}</h2><p class="rs-texte">${esc(texte)}</p></div>`;
   /* le même écran redessiné (un horaire touché) garde sa place et le bouton touché ; un nouvel écran part du haut */
   let dernierEcran = '';
-  const CLES = ['jour', 'heure', 'formule', 'a', 'retirer', 'nvdate', 'nvtier'];
+  const CLES = ['jour', 'heure', 'formule', 'filtre', 'a', 'retirer', 'nvdate', 'nvtier'];
   const page = html => {
     const p = $('#rs-page'),
       ecran = ($('.entete__titre') || {}).textContent || '',
@@ -253,7 +246,10 @@
       p.getBoundingClientRect();
       p.classList.add('rs-page--entre');
     }
-    p.innerHTML = html;
+    // le même écran : seul ce qui change est touché, rien ne clignote (un formulaire est refait : ses écouteurs aussi)
+    if (garde && !/<form/.test(html + p.innerHTML))
+      S.accorder(p, `<main class="rs-page" id="rs-page" tabindex="-1">${html}</main>`);
+    else p.innerHTML = html;
     S.init(p);
     if (garde) {
       const vise =
@@ -467,11 +463,6 @@
     ((!E.droit.fin || d <= E.droit.fin) &&
       (E.droit.t !== 'abo' ||
         (d >= E.droit.semaines.du && d <= E.droit.semaines.au && !(E.droit.semaines.prises || []).includes(lundi(d)))));
-  const intervalle = a => {
-    const b = plus(a, 6),
-      m = d => MOIS[dt(d).getMonth()];
-    return `${dt(a).getDate()}${m(a) === m(b) ? '' : ' ' + m(a)} au ${dt(b).getDate()} ${m(b)}`;
-  };
   const dernier = () => (E.o.jours.length ? E.o.jours[E.o.jours.length - 1].d : iso(new Date()));
   const maxDates = () => (E.droit ? E.droit.reste : E.choix.max || 1);
   const triees = () => E.pris.slice().sort((a, b) => a.d.localeCompare(b.d) || a.t - b.t);
@@ -488,6 +479,17 @@
           vide('cours', 'Aucune formule en ligne', `${prenomDe(o.coach)} n’a pas encore mis de formule en ligne.`)
         );
       if (!E.choix) E.choix = l[0];
+      const sorte = E.choix.type,
+        listes = { f: o.formules, p: o.packs, a: o.abos },
+        tri = C.filtrer(
+          listes[sorte],
+          o.formules,
+          E.filtre,
+          (k, v) => `data-filtre="${k}" data-v="${esc(v)}"`,
+          E.filtre.plus
+        );
+      // le choix suit les filtres : jamais une formule retenue qu'on ne voit plus
+      if (!tri.l.some(y => y.id === E.choix.id)) E.choix = l.find(y => y.type === sorte && y.id === tri.l[0].id);
       parcoursResa(0, E.choix);
       const x = E.choix,
         attr = (type, id) => `data-formule="${type}:${esc(id)}"`,
@@ -500,12 +502,12 @@
             ['f', 'p', 'a'].filter(t => l.some(y => y.type === t)),
             x.type,
             t => `data-formule="${t}:${esc(l.find(y => y.type === t).id)}"`
-          )}${
+          )}${tri.html}${
             x.type === 'f'
-              ? C.formules(o.formules, x.id, attr, neuve)
+              ? C.formules(tri.l, x.id, attr, neuve)
               : x.type === 'p'
-                ? C.packs(o.packs, o.formules, x.id, attr)
-                : C.abos(o.abos, x.id, attr)
+                ? C.packs(tri.l, o.formules, x.id, attr)
+                : C.abos(tri.l, x.id, attr, o.formules)
           }${lesAvis()}`,
           `${E.demo ? bandeauDemo() : ''}${carteCoach()}${carteClient()}`,
           `<div class="rs-grand">${resume(x)}</div>${action(
@@ -525,9 +527,9 @@
         multi = !!E.droit || max > 1,
         n = E.pris.length;
       const ouverts = o.jours.filter(j => libresLe(j.d, x).length);
-      if (!E.jour || !libresLe(E.jour, x).length)
-        E.jour = (ouverts.find(j => lundi(j.d) === E.sem) || (E.sem ? null : ouverts[0]) || {}).d || '';
-      if (!E.sem) E.sem = lundi(E.jour || iso(new Date()));
+      if (E.jour && !libresLe(E.jour, x).length) E.jour = '';
+      if (!E.mois) E.mois = (E.jour || (ouverts[0] || {}).d || iso(new Date())).slice(0, 7);
+      completer();
       entete(
         multi ? 'Mes dates' : 'Ma date',
         E.droit ? E.droit.nom : `Avec ${prenomDe(o.coach)}`,
@@ -545,46 +547,15 @@
             boutonSuite()
           )}`
         );
-      const sept = Array.from({ length: 7 }, (_, i) => {
-          const d = plus(E.sem, i);
-          return { d, n: libresLe(d, x).length };
-        }),
-        haut = Math.max(1, ...sept.map(s => s.n)),
-        hs = E.jour ? libresLe(E.jour, x) : [],
-        glisse = E.semaineDessinee !== E.sem;
-      E.semaineDessinee = E.sem;
-      const moments = [
-        ['Matin', t => t < 720],
-        ['Après-midi', t => t >= 720 && t < 1080],
-        ['Soir', t => t >= 1080]
-      ];
       const premier = E.pris[0],
         total = E.droit ? E.droit.total || 0 : max,
         faits = E.droit ? Math.max(0, total - E.droit.reste) : 0,
         dernierPris = triees()[n - 1];
       const frappes = n > (E.frappes || 0);
       E.frappes = n;
-      const large = LARGE.matches;
       page(
         grille(
-          `<div class="rs-carte rs-semaine"><div class="rs-semaine__tete">${fleche(-7)}<h2 class="rs-semaine__titre" aria-live="polite">${esc(intervalle(E.sem))}</h2>${fleche(7)}</div>
-        ${large ? semaineLarge(sept, x) : semaineTel(sept, haut, glisse)}</div>
-        ${
-          large
-            ? sept.some(s => s.n)
-              ? ''
-              : '<p class="rs-texte">Rien de libre cette semaine. Regarde la suivante.</p>'
-            : E.jour
-              ? `<h2 class="rs-section">${esc(jourLong(E.jour))}</h2>${moments
-                  .map(([nom, ok]) => {
-                    const l = hs.filter(ok);
-                    return l.length
-                      ? `<div class="rs-moment"><h3 class="rs-moment__nom">${nom}</h3><div class="rs-heures">${l.map(t => heure(E.jour, t)).join('')}</div></div>`
-                      : '';
-                  })
-                  .join('')}`
-              : `<p class="rs-texte">Rien de libre cette semaine. Regarde la suivante.</p>`
-        }`,
+          `<div class="rs-dates">${calendrier(x)}${heuresDuJour(x, ouverts)}</div>`,
           multi
             ? `<div class="rs-resume rs-resume--pack"><span class="rs-resume__titre">${esc(x.nom)}</span><span class="rs-resume__detail" aria-live="polite">${total ? `${faits + n} sur ${total}` : `${n} ${n > 1 ? 'dates choisies' : 'date choisie'}`}</span>${total ? C.ronds(total, faits, n) : ''}${E.droit ? '' : '<button class="rs-resume__lien" type="button" data-aller="formule">Changer de formule</button>'}</div>`
             : resume(x, '', 'formule'),
@@ -732,33 +703,82 @@
       );
     }
   };
-  /* ---------- la semaine : une ligne de jours au téléphone, tous les horaires d'un coup sur grand écran ---------- */
+  /* ---------- le calendrier : un mois à la fois, le jour d'abord, puis ses heures par moment de la journée ---------- */
+  const moisPlus = (m, n) => {
+    const [a, b] = m.split('-').map(Number);
+    return iso(new Date(a, b - 1 + n, 1, 12)).slice(0, 7);
+  };
+  const finMois = m => plus(moisPlus(m, 1) + '-01', -1);
+  /* le mois affiché n'est pas encore tout lu : la suite arrive d'elle-même, le mois se complète sous les yeux */
+  let lecture = false;
+  async function completer() {
+    if (lecture || !encore() || E.fin > finMois(E.mois)) return;
+    lecture = true;
+    try {
+      await suite();
+    } catch (e) {
+      return S.message({ etat: 'erreur', titre: e.message });
+    } finally {
+      lecture = false;
+    }
+    if (etape === 'dates') dessiner();
+  }
   const fleche = n =>
-    `<button class="bouton-picto bouton-picto--plat" type="button" data-a="semaine" data-v="${n}" aria-label="Semaine d’${n < 0 ? 'avant' : 'après'}"${
-      (n < 0 ? E.sem > lundi(iso(new Date())) : plus(E.sem, 7) <= dernier() || encore()) ? '' : ' disabled'
+    `<button class="bouton-picto bouton-picto--plat" type="button" data-a="mois" data-v="${n}" aria-label="Mois ${n < 0 ? 'd’avant' : 'd’après'}"${
+      (n < 0 ? E.mois > iso(new Date()).slice(0, 7) : finMois(E.mois) < dernier() || encore()) ? '' : ' disabled'
     }>${P(n < 0 ? 'gauche' : 'droite')}</button>`;
+  function calendrier(x) {
+    const un = E.mois + '-01',
+      [a, m] = E.mois.split('-').map(Number),
+      auj = iso(new Date()),
+      nb = +finMois(E.mois).slice(8),
+      attend = encore() && E.fin <= finMois(E.mois);
+    return `<section class="rs-carte rs-cal" aria-label="Choisis un jour"${attend ? ' aria-busy="true"' : ''}><div class="rs-cal__tete">${fleche(-1)}<h2 class="rs-cal__titre" aria-live="polite">${maj(MOIS[m - 1])} ${a}</h2>${fleche(1)}</div><div class="rs-cal__grille">${[1, 2, 3, 4, 5, 6, 0].map(j => `<span class="rs-cal__nom" aria-hidden="true">${JOURS[j].slice(0, 3)}</span>`).join('')}${Array.from(
+      { length: nb },
+      (_, i) => {
+        const d = plus(un, i),
+          k = libresLe(d, x).length,
+          pris = E.pris.filter(p => p.d === d).length,
+          lu = d < auj || !attend || d < E.fin;
+        return `<button class="rs-cal__jour" type="button" data-jour="${d}"${i ? '' : ` style="grid-column-start:${((dt(un).getDay() + 6) % 7) + 1}"`} aria-pressed="${d === E.jour}"${d === auj ? ' aria-current="date"' : ''}${k ? '' : ' disabled'}${lu ? '' : ' data-attend'}${pris ? ' data-pris' : ''} aria-label="${esc(jourLong(d))}, ${
+          k ? `${k} ${k > 1 ? 'horaires libres' : 'horaire libre'}` : lu ? 'rien de libre' : 'on regarde'
+        }${pris ? ', date choisie' : ''}">${i + 1}</button>`;
+      }
+    ).join('')}</div></section>`;
+  }
+  const MOMENTS = [
+    ['Matin', t => t < 720],
+    ['Midi', t => t >= 720 && t < 840],
+    ['Après-midi', t => t >= 840 && t < 1080],
+    ['Soir', t => t >= 1080]
+  ];
   const heure = (d, t) =>
-    `<button class="rs-heure" type="button" data-heure="${t}" data-d="${d}" aria-pressed="${E.pris.some(p => p.d === d && p.t === t)}"${LARGE.matches ? ` aria-label="${esc(jourLong(d))} à ${hTxt(t)}"` : ''}>${hTxt(t)}</button>`;
-  const semaineTel = (sept, haut, glisse) =>
-    `<div class="rs-jours" role="tablist" aria-label="Jour"${glisse ? ' data-neuve' : ''}>${sept
-      .map(
-        ({ d, n: k }, i) =>
-          `<button class="rs-jour" type="button" role="tab" data-jour="${d}" aria-selected="${d === E.jour}"${k ? '' : ' disabled'} aria-label="${esc(jourLong(d))}, ${
-            k ? `${k} ${k > 1 ? 'horaires libres' : 'horaire libre'}` : 'complet'
-          }"><span class="rs-jour__jauge"><i style="--h:${k ? Math.max(0.18, k / haut).toFixed(2) : 0};--i:${i}"></i></span><span class="rs-jour__nom">${JOURS[dt(d).getDay()].slice(0, 3)}</span><span class="rs-jour__num">${dt(d).getDate()}</span>${E.pris.some(p => p.d === d) ? '<span class="rs-jour__pris"></span>' : ''}</button>`
-      )
-      .join('')}</div><p class="rs-texte rs-petit">Plus la barre est haute, plus il reste d’horaires.</p>`;
-  const semaineLarge = (sept, x) =>
-    `<div class="rs-plan">${sept
-      .map(
-        ({ d }) =>
-          `<section class="rs-plan__jour" aria-label="${esc(jourLong(d))}"><h3 class="rs-plan__tete"${d === iso(new Date()) ? ' data-auj' : ''}><span>${JOURS[dt(d).getDay()].slice(0, 3)}</span><b>${dt(d).getDate()}</b></h3>${
-            libresLe(d, x)
-              .map(t => heure(d, t))
-              .join('') || '<span class="rs-plan__rien">Complet</span>'
-          }</section>`
-      )
-      .join('')}</div>`;
+    `<button class="rs-heure" type="button" data-heure="${t}" data-d="${d}" aria-pressed="${E.pris.some(p => p.d === d && p.t === t)}">${hTxt(t)}</button>`;
+  function heuresDuJour(x, ouverts) {
+    if (!E.jour) {
+      const j = ouverts.find(y => y.d.slice(0, 7) === E.mois),
+        p = j || ouverts.find(y => y.d.slice(0, 7) > E.mois);
+      return `<section class="rs-horaires"><h2 class="rs-section">Choisis un jour</h2><p class="rs-texte">${j ? 'Les jours en évidence ont des horaires libres.' : 'Rien de libre ce mois-ci.'}</p>${p ? `<button class="ligne rs-repeter" type="button" data-jour="${p.d}">${P('agenda')}<span class="ligne__textes"><span class="ligne__titre">${esc(jourLong(p.d))}</span><span class="ligne__detail">${j ? 'Premier jour libre du mois' : 'Prochain jour libre'}</span></span>${P('droite', 'ligne__chevron')}</button>` : ''}</section>`;
+    }
+    const hs = libresLe(E.jour, x);
+    return `<section class="rs-horaires" id="rs-horaires"><h2 class="rs-section">${esc(jourLong(E.jour))}</h2>${MOMENTS.map(
+      ([nom, ok]) => {
+        const l = hs.filter(ok);
+        return l.length
+          ? `<div class="rs-moment"><h3 class="rs-moment__nom">${nom}</h3><div class="rs-heures">${l.map(t => heure(E.jour, t)).join('')}</div></div>`
+          : '';
+      }
+    ).join('')}</section>`;
+  }
+  /* au téléphone, les heures sont sous le calendrier : elles viennent à l'écran dès que le jour est choisi */
+  const montrerHeures = () => {
+    const h = $('#rs-horaires');
+    if (h && h.getBoundingClientRect().top > innerHeight * 0.5)
+      h.scrollIntoView({
+        block: 'start',
+        behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'
+      });
+  };
   const carteCoach = () =>
     `<div class="rs-carte rs-coach">${photo()}<span class="ligne__textes"><span class="ligne__titre">${esc(E.o.coach)}</span><span class="ligne__detail">${esc(E.o.club)}</span></span></div>`;
   /* déjà client : se connecter ; connecté : ce qu'il reste à poser, en un toucher */
@@ -968,6 +988,7 @@
   const relireMoi = async () => {
     if (E.demo) return;
     E.moi = await appel(`moi?c=${encodeURIComponent(E.c)}&k=${encodeURIComponent(E.k)}`).catch(() => E.moi);
+    if (E.moi) habiller(E.moi.apparence);
   };
   const demanderCode = email => (E.demo ? null : appel('code', { c: E.c, k: E.k, email }));
   /* revenir où il en était : ses coordonnées s'il avait déjà choisi une date, sinon l'écran des formules */
@@ -981,7 +1002,12 @@
         `<p class="rs-texte">Écris l’adresse que ${esc(prenomDe(E.o.coach))} connaît. On t’envoie un code : pas de mot de passe à retenir.</p>${champ(
           'email',
           'E-mail',
-          { type: 'email', auto: 'email', mode: 'email', valeur: E.adresse || (E.moi && E.moi.email) || '' }
+          {
+            type: 'email',
+            auto: 'email',
+            mode: 'email',
+            valeur: E.adresse || (!E.changer && E.moi && E.moi.email) || ''
+          }
         )}`,
         carteCoach(),
         action(bouton('Recevoir mon code', '', { classe: 'bouton--principal', type: 'submit' })),
@@ -1054,15 +1080,40 @@
   }
   async function deconnexion(a) {
     try {
-      if (!E.demo) await S.occupe(a, () => appel('deconnexion', {}));
+      if (!E.demo) await S.occupe(a, () => appel('deconnexion', { compte: true }));
     } catch (e) {
       return S.message({ etat: 'erreur', titre: e.message });
     }
+    S.fermer($('#rs-panneau'));
     E.moi = null;
     E.adresse = '';
+    E.changer = false;
     await relireMoi();
+    if (E.droit) E.pris = [];
     E.droit = null;
     aller('formule');
+    S.message({ etat: 'reussi', titre: 'Tu es déconnecté' });
+  }
+
+  /* le compte ouvert : qui c'est, ses formules, en changer, se déconnecter */
+  function monCompte() {
+    const m = E.moi || {},
+      nom = m.nom || ((m.fiches || [])[0] || {}).nom || 'Mon compte';
+    panneau(
+      'Mon compte',
+      `<div class="rs-coach rs-moi"><span class="avatar rs-avatar">${m.avatar ? '<img src="/api/public/resa/avatar" alt="">' : esc(initiales(nom))}</span><div class="ligne__textes"><p class="rs-carte__titre">${esc(nom)}</p><p class="rs-carte__sous">${esc(m.email || '')}</p></div></div><div class="rs-gestes">${bouton(m.verifie ? 'Mes formules' : 'Confirmer mon adresse', m.verifie ? 'agenda' : 'message', { classe: 'bouton--surface rs-large', a: 'mesFormules' })}${bouton('Changer de compte', 'joueur', { classe: 'bouton--surface rs-large', a: 'autreAdresse' })}${bouton('Se déconnecter', 'sortie', { classe: 'bouton--discret rs-large', a: 'deconnexion' })}</div>${m.session ? '<p class="rs-texte rs-petit">Te déconnecter ici te déconnecte aussi de tes applis dans ce navigateur.</p>' : ''}`
+    );
+  }
+
+  /* l'apparence du compte connecté (jour ou nuit, couleurs, arrière-plan) ; gardée ici pour l'ouverture suivante, oubliée à la déconnexion */
+  function habiller(v) {
+    try {
+      if (v) localStorage.setItem('resa-apparence', JSON.stringify(v));
+      else localStorage.removeItem('resa-apparence');
+    } catch (e) {
+      /* stockage interdit : l'apparence vaut pour cette visite */
+    }
+    window.Apparence.poser(v);
   }
 
   /* ---------- Mes formules (adresse prouvée) : ce qu'il reste à poser, puis les prochaines séances ---------- */
@@ -1077,7 +1128,7 @@
     const droits = mesDroits(),
       seances = m.fiches.flatMap(f => (f.cours || []).map(c => ({ ...c, f }))).sort((a, b) => a.d.localeCompare(b.d)),
       plusieurs = m.fiches.length > 1,
-      qui = `<div class="rs-carte rs-qui"><p class="rs-carte__titre">${esc((m.fiches[0] || {}).nom || m.nom || 'Connecté')}</p><p class="rs-carte__sous">${esc(m.email)}</p>${m.parCode ? '<button class="rs-lien" type="button" data-a="deconnexion">Se déconnecter</button>' : '<button class="rs-lien" type="button" data-a="autreAdresse">Utiliser une autre adresse</button>'}</div>`;
+      qui = `<div class="rs-carte rs-qui"><p class="rs-carte__titre">${esc((m.fiches[0] || {}).nom || m.nom || 'Connecté')}</p><p class="rs-carte__sous">${esc(m.email)}</p><div class="rs-qui__gestes"><button class="rs-lien" type="button" data-a="autreAdresse">Changer de compte</button><button class="rs-lien" type="button" data-a="deconnexion">Se déconnecter</button></div></div>`;
     let principal = false;
     page(
       grille(
@@ -1608,13 +1659,22 @@
       const [ty, id] = fo.dataset.formule.split(':');
       E.choix = offres().find(x => x.type === ty && x.id === id);
       E.pris = [];
-      E.jour = E.sem = '';
+      E.jour = E.mois = '';
+      return dessiner();
+    }
+    const fi = t.closest('[data-filtre]');
+    if (fi) {
+      const { filtre: k, v } = fi.dataset;
+      if (k === 'tout') E.filtre = { plus: E.filtre.plus };
+      else E.filtre = { ...E.filtre, [k]: v };
       return dessiner();
     }
     const j = t.closest('[data-jour]');
     if (j) {
       E.jour = j.dataset.jour;
-      return dessiner();
+      E.mois = E.jour.slice(0, 7);
+      dessiner();
+      return montrerHeures();
     }
     const h = t.closest('[data-heure]');
     if (h) {
@@ -1669,20 +1729,22 @@
     const quoi = a.dataset.a;
     if (quoi === 'versDates') return aller('dates');
     if (quoi === 'versInfos') return aller('infos');
-    if (quoi === 'mesFormules') return ((E.versAvis = false), mesFormules());
+    if (quoi === 'mesFormules') {
+      S.fermer($('#rs-panneau'));
+      E.versAvis = E.changer = false;
+      return mesFormules();
+    }
     if (quoi === 'formule') return ((E.droit = null), aller('formule'));
     if (quoi === 'agenda') return agenda();
     if (quoi === 'partager') return partager();
     if (quoi === 'formulaire') return ((E.formulaire = true), dessiner());
-    if (quoi === 'semaine' || quoi === 'repeter')
+    if (quoi === 'mois') {
+      E.mois = moisPlus(E.mois, +a.dataset.v);
+      return dessiner();
+    }
+    if (quoi === 'repeter')
       try {
-        if (quoi === 'repeter') await S.occupe(a, repeter);
-        else {
-          const vers = plus(E.sem, +a.dataset.v);
-          if (plus(vers, 6) > dernier() && encore()) await S.occupe(a, suite);
-          E.sem = vers;
-          E.jour = '';
-        }
+        await S.occupe(a, repeter);
         return dessiner();
       } catch (e) {
         return S.message({ etat: 'erreur', titre: e.message });
@@ -1694,8 +1756,8 @@
         const x = E.droit || E.choix;
         const libre = (await S.occupe(a, suite)).find(y => creneaux(y, x.duree).length);
         if (libre) {
-          E.jour = libre.d;
-          E.sem = lundi(libre.d);
+          E.jour = '';
+          E.mois = libre.d.slice(0, 7);
         } else S.message({ etat: 'info', titre: 'Aucun créneau libre sur ces quatre semaines' });
         dessiner();
         return;
@@ -1712,11 +1774,17 @@
       const fo = (E.o.formules || []).find(x => x.id === E.droit.formule);
       E.droit = { ...E.droit, duree: (fo && fo.duree) || 60, max: E.droit.reste };
       E.pris = [];
-      E.jour = E.sem = '';
+      E.jour = E.mois = '';
       return aller('dates');
     }
     if (quoi === 'annulerSeance') return demanderAnnulation(a.dataset.v);
-    if (quoi === 'autreAdresse') return connexion();
+    if (quoi === 'compte') return monCompte();
+    if (quoi === 'autreAdresse') {
+      S.fermer($('#rs-panneau'));
+      E.adresse = '';
+      E.changer = true;
+      return connexion();
+    }
     if (quoi === 'renvoyer') return renvoyer(a);
     if (quoi === 'deconnexion') return deconnexion(a);
     if (quoi === 'annulerOui') return annulerSeance(a);
@@ -1757,9 +1825,6 @@
         S.message({ etat: 'erreur', titre: e.message });
       }
   });
-
-  /* tourner l'iPad ou élargir la fenêtre pendant le choix des dates : la semaine change de forme */
-  LARGE.addEventListener('change', () => E.o && etape === 'dates' && dessiner());
 
   if (q.get('v') && (mode === 'resa' || mode === 'collectif')) lienConfirmation();
   else if (mode === 'lien') lienMail();

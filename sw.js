@@ -1,6 +1,6 @@
 /* ---------- Service worker de l'appli du club : hors connexion + notifications push ----------
    Changer VERSION à chaque mise en ligne : l'ancien cache est supprimé à l'activation. */
-const VERSION = '2027-01-12-vestiaire';
+const VERSION = '2027-01-19-reserver-calendrier';
 /* /Dojo et /Vestiaire enregistrent ce même fichier avec « ?app=coach » et « ?app=vestiaire » : leur page et leurs fichiers à eux */
 const APPS = { coach: ['dojo', '/Dojo'], vestiaire: ['vestiaire', '/Vestiaire'], club: ['buvette', '/Buvette'] };
 const voulue = new URL(location.href).searchParams.get('app'),
@@ -30,7 +30,11 @@ const CORE = [
           'vestiaire-icon-512.png',
           'img/vestiaire-favicon.png',
           'buvette/ko/emoji-salut.webp',
-          'buvette/ko/trop-content.webp'
+          'buvette/ko/trop-content.webp',
+          'buvette/ko/allez.webp',
+          'buvette/ko/high-five.webp',
+          'buvette/ko/pause-cafe.webp',
+          'buvette/ko/emoji-clin-doeil.webp'
         ]
       : ['manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png', 'img/favicon.png']
 );

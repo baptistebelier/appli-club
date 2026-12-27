@@ -7,6 +7,7 @@
     T = window.Teintes,
     appli = doc.documentElement.dataset.app || 'ram',
     cle = appli + '-couleurs',
+    duCompte = doc.documentElement.dataset.apparence === 'compte', // page publique : les couleurs de la personne connectée
     P = nom => window.Socle.picto(nom),
     TROIS = {
       action: ['Boutons et repères', 'Action principale, onglet choisi, compteurs'],
@@ -52,18 +53,20 @@
     Object.fromEntries(Object.keys(TROIS).map(k => [k, T.valide((v || {})[k]) ? v[k].toLowerCase() : '']));
   let S = propre();
   try {
-    S = propre(JSON.parse(localStorage.getItem(cle) || '{}'));
+    if (!duCompte) S = propre(JSON.parse(localStorage.getItem(cle) || '{}'));
   } catch (e) {
     /* stockage interdit ou abîmé : couleurs d'origine */
   }
   const choisi = () => Object.values(S).some(Boolean);
   const garder = () => {
+    if (duCompte) return;
     try {
       if (choisi()) localStorage.setItem(cle, JSON.stringify(S));
       else localStorage.removeItem(cle);
     } catch (e) {
       /* le choix vaut pour cette visite */
     }
+    doc.dispatchEvent(new Event('apparence')); // rangé aussi avec le compte (apparence.js)
   };
   const calculer = () => T.jetons(S, lireOrigine(), { texteAction: appli === 'pista', infoSuit: appli === 'buvette' });
   const suite = t =>
@@ -104,7 +107,7 @@
           `<label class="couleurs__choix"><span class="ligne__textes"><span class="ligne__titre">${nom}</span><span class="ligne__detail">${detail}</span></span><input type="color" value="${actuelle(k)}" data-couleur="${k}" aria-label="${nom}"></label>`
       )
       .join('')}</div>
-    <p class="t-petit t-second">La clarté s’ajuste toute seule pour que les textes restent lisibles, de jour comme de nuit. Ces couleurs restent sur cet appareil.</p></section></div>`;
+    <p class="t-petit t-second">La clarté s’ajuste toute seule pour que les textes restent lisibles, de jour comme de nuit. Ta page de réservation les reprend quand tu y es connecté.</p></section></div>`;
 
   /* l'écran suit sans être redessiné : le sélecteur de couleur de l'appareil reste ouvert */
   function rafraichir(sauf) {
@@ -134,5 +137,10 @@
   });
 
   appliquer();
-  window.Couleurs = { reglages };
+  /* les couleurs d'un compte, sans rien garder sur l'appareil */
+  const poser = v => {
+    S = propre(v);
+    appliquer();
+  };
+  window.Couleurs = { reglages, poser };
 })();

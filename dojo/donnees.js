@@ -297,6 +297,7 @@
       }
       D.moi = r.me.key;
       D.role = r.me.role;
+      window.Apparence.suivre(D.moi);
     }
     if (r.roles) D.roles = r.roles;
     const coches = J([D.lus, D.recus]) !== J([r.reads || {}, r.recv || {}]);

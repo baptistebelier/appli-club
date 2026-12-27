@@ -103,6 +103,11 @@
     `<span class="ve-jauge" ${c ? VE.fond(c) : ''}><span style="width:${Math.round(Math.min(1, Math.max(0, part)) * 100)}%"></span></span>`;
   VE.chiffres = l =>
     `<div class="ve-chiffres">${l.map(([n, t]) => `<div><b>${esc(n)}</b><span>${esc(t)}</span></div>`).join('')}</div>`;
+  /* Kō : un autocollant de Baptiste (buvette/ko) ; décoratif, donc sans texte lu */
+  VE.ko = (nom, t) =>
+    `<img class="ve-ko" src="buvette/ko/${nom}.webp" width="${t}" height="${t}" alt="" decoding="async" draggable="false">`;
+  VE.vide = (ko, titre, texte, fin = '') =>
+    `<div class="carte ve-pile ve-vide">${VE.ko(ko, 128)}<h2 class="t-section">${esc(titre)}</h2><p class="t-petit t-second">${esc(texte)}</p>${fin}</div>`;
   VE.puce = t => `<span class="ve-puce">${esc(t)}</span>`;
   const initiales = nom =>
     String(nom || '?')
@@ -112,8 +117,24 @@
       .map(m => m[0])
       .join('')
       .toUpperCase();
-  VE.visage = (nom, c) =>
-    `<span class="avatar" aria-hidden="true" ${c ? `style="background:var(--k-${c});color:var(--k-encre)"` : ''}>${esc(initiales(nom))}</span>`;
+  /* photo : celle du compte ; si elle ne se charge pas, les initiales reviennent */
+  const illisibles = new Set();
+  const image = u => (u && !illisibles.has(u) ? u : '');
+  document.addEventListener(
+    'error',
+    ev => {
+      if (!ev.target.matches) return;
+      if (ev.target.matches('.ve-ko')) ev.target.style.visibility = 'hidden'; // hors ligne, jamais vue : sa place reste
+      if (!ev.target.matches('.avatar img')) return;
+      illisibles.add(ev.target.getAttribute('src'));
+      VE.redessiner();
+    },
+    true
+  );
+  addEventListener('online', () => illisibles.clear());
+  VE.visage = (nom, c, photo) =>
+    `<span class="avatar" aria-hidden="true" ${c ? `style="background:var(--k-${c});color:var(--k-encre)"` : ''}>${image(photo) ? `<img src="${esc(photo)}" alt="">` : esc(initiales(nom))}</span>`;
+  VE.monVisage = () => VE.visage(D.moi ? D.moi.nom : '', '', D.moi && D.moi.photo);
   VE.dire = (titre, detail, etat = 'reussi') => window.Socle.message({ etat, titre, detail });
   VE.annulable = (titre, detail, faire) =>
     window.Socle.message({
@@ -141,7 +162,7 @@
       `<div class="entete__titres"><h1 class="entete__titre">${esc(titre)}</h1>${sous ? `<span class="entete__sous">${esc(sous)}</span>` : ''}</div>` +
       (e.parent
         ? (e.outils && D.mode !== 'chargement' && e.outils(VE.S.id)) || ''
-        : `<button class="bouton-picto" type="button" data-a="cloche" aria-label="Encouragements${n ? `, ${n} à lire` : ''}">${P('cloche')}${n ? `<span class="nombre">${Math.min(n, 99)}</span>` : ''}</button><a class="ve-moi" href="#/moi" aria-label="Moi">${VE.visage(D.moi ? D.moi.nom : '')}</a>`)
+        : `<button class="bouton-picto" type="button" data-a="cloche" aria-label="Encouragements${n ? `, ${n} à lire` : ''}">${P('cloche')}${n ? `<span class="nombre">${Math.min(n, 99)}</span>` : ''}</button><a class="ve-moi" href="#/moi" aria-label="Moi">${VE.monVisage()}</a>`)
     );
   }
   const barre = v =>
@@ -219,6 +240,7 @@
     if (!e.parent) $('ve-bas').innerHTML = barre(VE.S.vue);
     document.title = `${e.titre(VE.S.id)[0]} · /Vestiaire`;
     window.Socle.init(racine);
+    VE.animerKo();
     if (!nouvel) page.querySelectorAll('.filtres').forEach(montrerChoisi);
     scrollTo(0, haut);
     if (cle && !nouvel) {
@@ -280,7 +302,7 @@
               return `<div class="avis__ligne"${r.at > lu ? ' data-neuve' : ''}><span class="avis__case">${P('coeur')}</span><span class="avis__textes"><span class="avis__titre">${esc(r.nom)} t’encourage</span><span class="avis__detail">${esc(VE.date.proche(d))} à ${VE.heure(r.at)}</span></span></div>`;
             })
             .join('')}</div>`
-        : `<div class="carte"><p class="t-petit t-second">Rien pour l’instant. Les encouragements de tes amis arriveront ici.</p></div>`
+        : VE.vide('gros-coeur', 'Rien pour l’instant', 'Les encouragements de tes amis arriveront ici.')
     );
     if (l.some(r => r.at > lu)) {
       D.faire({ t: 'lu', at: Math.max(...l.map(r => r.at)) });

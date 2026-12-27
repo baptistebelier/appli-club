@@ -55,7 +55,11 @@
       'Formules',
       y
         ? `<div class="pile">${C.onglets(sortes, y, k => `data-a="filtrer" data-de="offre" data-v="${k}"`)}${
-            y === 'f' ? C.vitrine(v.f, attr) : y === 'p' ? C.packs(v.p, v.f, '', attr, true) : C.abos(v.a, '', attr)
+            y === 'f'
+              ? C.vitrine(v.f, attr)
+              : y === 'p'
+                ? C.packs(v.p, v.f, '', attr, true)
+                : C.abos(v.a, '', attr, v.f)
           }</div>`
         : o.attente
           ? window.Socle.roue('Chargement des formules')

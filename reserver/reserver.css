@@ -219,7 +219,7 @@ body {
   width: 20px;
   height: 20px;
 }
-:is(.rs-compte, .rs-lien, .rs-heure, .rs-jour, .rs-puce, .rs-resume__lien):focus-visible {
+:is(.rs-compte, .rs-lien, .rs-heure, .rs-cal__jour, .rs-puce, .rs-resume__lien):focus-visible {
   outline: 3px solid var(--c-text);
   outline-offset: 2px;
 }
@@ -334,73 +334,91 @@ button.rs-repeter {
   margin-top: var(--space-2);
 }
 
-/* la semaine */
-.rs-semaine__tete {
+/* le panneau « Mon compte » */
+.rs-moi {
+  display: flex;
+  margin-bottom: var(--space-4);
+}
+.rs-gestes {
+  display: grid;
+  gap: var(--space-2);
+}
+
+/* le calendrier, puis les heures du jour choisi */
+.rs-dates {
+  display: grid;
+  gap: var(--space-4);
+}
+.rs-cal__tete {
   display: flex;
   align-items: center;
   justify-content: space-between;
 }
-.rs-semaine__titre {
+.rs-cal__titre {
   margin: 0;
-  font: var(--t-corps-fort);
+  font: var(--t-carte);
 }
-.rs-jours {
+.rs-cal__grille {
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
   gap: var(--space-1);
 }
-.rs-jour {
+.rs-cal__nom {
+  color: var(--c-text-secondary);
+  font: var(--t-petit);
+  text-align: center;
+}
+.rs-cal__jour {
   position: relative;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 2px;
-  padding: var(--space-1) 0 var(--space-2);
+  min-height: var(--size-tap);
+  padding: 0;
   border: 0;
   border-radius: var(--radius-inner);
-  background: none;
+  background: var(--c-sunken);
   color: var(--c-text);
-  font: var(--t-petit);
-  cursor: pointer;
-}
-.rs-jour__jauge {
-  display: flex;
-  align-items: flex-end;
-  width: 60%;
-  height: 2.75rem;
-  margin-bottom: var(--space-1);
-}
-.rs-jour__jauge i {
-  width: 100%;
-  height: calc(var(--h) * 100%);
-  border-radius: var(--radius-small);
-  background: var(--c-structure);
-  transform-origin: bottom;
-}
-.rs-jour__num {
   font: var(--t-corps-fort);
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
 }
-.rs-jour[aria-selected='true'] {
+.rs-cal__jour:disabled {
+  background: none;
+  color: var(--c-text-secondary);
+  font: var(--t-corps);
+  opacity: 0.6;
+  cursor: default;
+}
+.rs-cal__jour[data-attend] {
+  opacity: 0.35;
+}
+.rs-cal__jour[aria-current] {
+  box-shadow: inset 0 0 0 2px var(--c-border-strong, var(--c-text-secondary));
+}
+.rs-cal__jour[aria-pressed='true'] {
   background: var(--c-structure);
   color: var(--c-on-structure);
 }
-.rs-jour[aria-selected='true'] .rs-jour__jauge i {
-  background: var(--c-structure-accent);
-}
-.rs-jour:disabled {
-  color: var(--c-text-secondary);
-  cursor: default;
-}
-.rs-jour__pris {
+.rs-cal__jour[data-pris]::after {
+  content: '';
   position: absolute;
-  top: 0;
-  right: 2px;
-  width: 10px;
-  height: 10px;
-  border: 2px solid var(--c-text);
+  bottom: 4px;
+  left: 50%;
+  width: 8px;
+  height: 8px;
+  margin-left: -4px;
   border-radius: 50%;
   corner-shape: round;
   background: var(--c-primary);
+  box-shadow: 0 0 0 1.5px var(--c-structure);
+}
+.rs-horaires {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  scroll-margin-top: var(--space-4);
+}
+.rs-horaires .rs-section {
+  margin: 0;
 }
 .rs-moment {
   display: flex;
@@ -552,19 +570,11 @@ button.rs-repeter {
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .rs-jours[data-neuve] .rs-jour__jauge i {
-    animation: rs-monte 280ms var(--ease-vif) calc(var(--i) * 30ms) both;
-  }
   .rs-billet {
     animation: rs-sort 480ms var(--ease-vif) both;
   }
   .rs-billet__tampon {
     animation: rs-tampon 220ms var(--ease-vif) 480ms both;
-  }
-}
-@keyframes rs-monte {
-  from {
-    transform: scaleY(0);
   }
 }
 @keyframes rs-sort {
@@ -675,47 +685,6 @@ button.rs-repeter {
     grid-template-columns: repeat(auto-fit, minmax(20rem, 1fr));
     align-items: start;
   }
-  /* la semaine entière : une colonne par jour, tous les horaires */
-  .rs-plan {
-    display: grid;
-    grid-template-columns: repeat(7, minmax(0, 1fr));
-    gap: var(--space-1);
-  }
-  .rs-plan__jour {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-1);
-    min-width: 0;
-  }
-  .rs-plan__tete {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    margin: 0 0 var(--space-1);
-    padding: var(--space-1) 0;
-    border-radius: var(--radius-inner);
-    color: var(--c-text-secondary);
-    font: var(--t-petit);
-  }
-  .rs-plan__tete b {
-    color: var(--c-text);
-    font: var(--t-section);
-  }
-  .rs-plan__tete[data-auj] {
-    background: var(--c-sunken);
-  }
-  .rs-plan .rs-heure {
-    min-height: var(--size-tap);
-    padding: 0;
-    font: var(--t-petit-fort);
-    border-radius: var(--radius-inner);
-  }
-  .rs-plan__rien {
-    padding: var(--space-2) 0;
-    color: var(--c-text-secondary);
-    font: var(--t-petit);
-    text-align: center;
-  }
 }
 @media (min-width: 1100px) {
   /* l'offre ouverte à gauche, les autres empilées à droite */
@@ -734,11 +703,10 @@ button.rs-repeter {
     grid-template-columns: minmax(0, 1fr) 22rem;
     gap: var(--space-6);
   }
-  .rs-plan {
-    gap: var(--space-2);
-  }
-  .rs-plan__jour {
-    gap: var(--space-2);
+  .rs-dates {
+    grid-template-columns: minmax(0, 26rem) minmax(0, 1fr);
+    align-items: start;
+    gap: var(--space-6);
   }
 }
 @media (hover: hover) {
@@ -747,7 +715,7 @@ button.rs-repeter {
   }
 }
 
-/* ---------- le parcours : une ligne de terrain, une balle qui va d'étape en étape ---------- */
+/* ---------- le parcours : un trait qui se remplit jusqu'à l'étape en cours ---------- */
 .rs-parcours {
   --rond: 2.5rem;
   position: relative;
@@ -809,9 +777,9 @@ button.rs-repeter {
 .rs-stop[data-fait] .rs-stop__rond {
   color: var(--c-structure-accent);
 }
-/* la balle est posée derrière le picto de l'étape en cours */
+/* l'étape en cours : son rond prend la couleur */
 .rs-stop[aria-current] .rs-stop__rond {
-  background: none;
+  background: var(--c-primary);
   color: var(--c-on-primary);
 }
 .rs-stop__nom {
@@ -847,24 +815,6 @@ button.rs-repeter {
   transform: scaleX(calc(var(--i, 0) / (var(--n) - 1)));
   transform-origin: left;
 }
-.rs-balle {
-  position: absolute;
-  top: var(--space-4);
-  left: var(--space-1);
-  width: calc((100% - 2 * var(--space-1)) / var(--n));
-  height: var(--rond);
-  transform: translateX(calc(var(--i, 0) * 100%));
-  pointer-events: none;
-}
-.rs-balle > i {
-  display: block;
-  width: var(--rond);
-  height: var(--rond);
-  margin: 0 auto;
-  border-radius: 50%;
-  corner-shape: round;
-  background: var(--c-primary);
-}
 .rs-parcours ol {
   z-index: 1;
 }
@@ -881,17 +831,19 @@ button.rs-repeter {
   }
 }
 @media (prefers-reduced-motion: no-preference) {
-  .rs-balle {
-    transition: transform 460ms cubic-bezier(0.45, 0.1, 0.45, 1);
-  }
   .rs-trait > i {
-    transition: transform 460ms cubic-bezier(0.45, 0.1, 0.45, 1);
+    transition: transform 280ms ease-out;
   }
-  .rs-balle--vole > i {
-    animation: rs-vole 700ms both;
+  .rs-stop__rond {
+    transition:
+      background-color 200ms,
+      color 200ms;
   }
-  .rs-parcours:has(.rs-balle--vole) .rs-stop[aria-current] .picto {
-    animation: rs-parait 200ms 380ms both;
+  .rs-cal__jour,
+  .rs-heure {
+    transition:
+      background-color 160ms,
+      color 160ms;
   }
   .rs-page--entre > * {
     animation: rs-avance 260ms var(--ease-vif) both;
@@ -901,32 +853,6 @@ button.rs-repeter {
   }
   .rs-billet__ko {
     animation: rs-saute 520ms var(--ease-vif) 620ms both;
-  }
-}
-@keyframes rs-vole {
-  0% {
-    transform: none;
-    animation-timing-function: cubic-bezier(0.2, 0.7, 0.4, 1);
-  }
-  33% {
-    transform: translateY(-1.5rem) scale(0.92);
-    animation-timing-function: cubic-bezier(0.6, 0, 0.8, 0.4);
-  }
-  66% {
-    transform: scale(1.08, 0.9);
-    animation-timing-function: cubic-bezier(0.2, 0.7, 0.4, 1);
-  }
-  82% {
-    transform: translateY(-0.375rem);
-    animation-timing-function: cubic-bezier(0.6, 0, 0.8, 0.4);
-  }
-  100% {
-    transform: none;
-  }
-}
-@keyframes rs-parait {
-  from {
-    opacity: 0;
   }
 }
 @keyframes rs-avance {
@@ -954,3 +880,7 @@ button.rs-repeter {
 
 /* les avis, sous les formules */
 .rs-avis { display: flex; flex-direction: column; gap: var(--space-4); margin-top: var(--space-4); }
+
+/* un message se pose au-dessus du bouton du bas, jamais dessus */
+body:has(.rs-action) { --decalage-bas: 4.75rem; }
+body:has(.rs-action .bouton + .bouton) { --decalage-bas: 8.5rem; }
