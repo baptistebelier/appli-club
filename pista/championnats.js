@@ -28,8 +28,11 @@
   };
   const neuf = p => p + Date.now().toString(36);
 
+  let voulu = '';
   async function charger(id) {
-    const d = await PI.appel('/api/ram/c/' + encodeURIComponent(id || S.club.id) + '/sync?since=0');
+    const cible = id || S.club.id,
+      d = await PI.appel('/api/ram/c/' + encodeURIComponent(cible) + '/sync?since=0');
+    if (voulu && cible !== voulu) return; // un autre club a été choisi entre-temps
     S.items = new Map(d.items.filter(i => !i.del && i.data).map(i => [i.coll + '/' + i.id, i]));
   }
   async function demarrer() {
@@ -52,12 +55,18 @@
     try {
       r = await PI.appel('/api/ram/c/' + encodeURIComponent(S.club.id) + '/ops', 'POST', { ops });
       if (r.rejected && r.rejected.length) throw new Error(r.rejected[0].error || 'Le serveur a refusé.');
-      await charger();
+      // enregistré : ce qu'on vient d'écrire s'affiche, la relecture complète se fait derrière
+      ops.forEach(x => {
+        if (x.op === 'put') S.items.set(x.coll + '/' + x.id, { coll: x.coll, id: x.id, data: x.data });
+        else if (x.op === 'del') S.items.delete(x.coll + '/' + x.id);
+      });
+      const lu = charger().then(PI.redessiner, () => {});
+      if (ops.some(x => x.op !== 'put' && x.op !== 'del')) await lu;
+      else PI.redessiner();
     } catch (e) {
       PI.rate(e);
       return false;
     }
-    PI.redessiner();
     if (titre)
       window.Socle.message({
         etat: 'reussi',
@@ -161,12 +170,21 @@
     );
   PI.A.poserClub = async d => {
     PI.fermerPanneau();
+    const avant = S.club;
+    voulu = d.id;
+    S.club = S.clubs.find(c => c.id === d.id);
+    S.etat = 'chargement'; // le nouveau club tout de suite, son contenu dès qu'il arrive
+    PI.redessiner();
     try {
       await charger(d.id);
-      S.club = S.clubs.find(c => c.id === d.id);
     } catch (e) {
+      if (voulu !== d.id) return;
+      S.club = avant;
+      voulu = avant.id;
       PI.rate(e);
     }
+    if (voulu !== d.id) return;
+    S.etat = 'pret';
     PI.redessiner();
   };
   const L = l => l.map(x => [String(x), String(x)]);

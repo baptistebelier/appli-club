@@ -93,22 +93,22 @@
       (a.series.length
         ? VE.liste(a.series.map(s => VE.ligne({ avant: VE.tuile(s), titre: s.nom, detail: VE.grand(serie(s)) })))
         : '<div class="carte"><p class="t-petit t-second">Rien de partagé pour l’instant.</p></div>') +
-        `<button class="bouton maintenir bouton--plein" type="button" data-ami="${esc(a.id)}">Maintiens pour retirer cet ami</button>`
+        `<button class="bouton maintenir bouton--plein" type="button" data-ami="${esc(a.id)}" data-fait="Un instant…">Maintiens pour retirer cet ami</button>`
     );
   };
   document.addEventListener('maintenu', async e => {
     const id = e.target.dataset.ami;
     if (!id) return;
-    VE.fermer();
-    if (!VE.connecte('gérer tes amis')) return;
+    if (!VE.connecte('gérer tes amis')) return VE.fermer();
     try {
-      await D.api('/retirer', { id });
+      await window.Socle.tenir(e.target, D.api('/retirer', { id }));
       D.amis = D.amis.filter(a => a.id !== id);
       D.etat.amis = D.amis.map(a => a.id);
       VE.dire('Ami retiré', 'Vous ne voyez plus vos séries.');
     } catch (x) {
       VE.dire('Pas retiré', x.message, 'erreur');
     }
+    if (e.target.isConnected) VE.fermer();
     VE.redessiner();
   });
 
@@ -128,14 +128,15 @@
   };
   const lien = () => document.getElementById('ve-lien').value;
   A.envoyerLien = () =>
-    navigator
-      .share({ title: '/Vestiaire', text: 'Rejoins-moi dans /Vestiaire :', url: lien() })
-      .then(VE.fermer, () => {});
+    window.Socle.partager({ title: '/Vestiaire', text: 'Rejoins-moi dans /Vestiaire :', url: lien() }).then(
+      VE.fermer,
+      () => {}
+    );
   A.copierLien = async () => {
     try {
       await navigator.clipboard.writeText(lien());
       VE.fermer();
-      VE.dire('Lien copié', 'Colle-le dans un message.');
+      window.Socle.message({ etat: 'reussi', titre: 'Lien copié', detail: 'Colle-le dans un message.', local: true });
     } catch (x) {
       document.getElementById('ve-lien').select();
       VE.dire('Copie-le à la main', 'Le lien est sélectionné.', 'info');
@@ -181,7 +182,7 @@
       const { nom } = await window.Socle.occupe(b, () => D.api('/amis', { jeton: jeton() }));
       oublier();
       VE.fermer();
-      await D.lire();
+      D.lire().then(VE.redessiner, () => {}); // accepté : la liste se complète derrière
       VE.dire(`${nom} et toi, c’est fait`, 'Choisis les séries que tu lui montres.');
       VE.feter();
       VE.aller('amis');

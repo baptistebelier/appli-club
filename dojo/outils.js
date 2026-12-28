@@ -56,6 +56,11 @@
     const d = date(s);
     return `${maj(DJ.JOURS[d.getDay()])} ${d.getDate()} ${DJ.MOIS[d.getMonth()]}`;
   };
+  /* « 1er septembre » */
+  DJ.jourMois = s => {
+    const j = date(s).getDate();
+    return `${j === 1 ? '1er' : j} ${DJ.MOIS[date(s).getMonth()]}`;
+  };
   DJ.jourCourt = s => {
     const d = date(s);
     return `${maj(DJ.JOURS[d.getDay()].slice(0, 3))}. ${d.getDate()} ${DJ.moisCourt(d.getMonth())}`;

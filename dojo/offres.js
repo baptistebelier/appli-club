@@ -11,25 +11,57 @@
   const O = () => D.offres || {};
   const dire = (etat, titre, detail) => window.Socle.message({ etat, titre, detail });
 
-  /* change(o) modifie la copie ; renvoie vrai si c'est enregistré */
-  let file = Promise.resolve();
-  D.modifierOffres = change => {
-    const tour = file.then(async () => {
-      try {
-        const base = D.mode === 'live' ? (await D.api('/api/coach/formules')).formules : O();
-        const o = DJ.copie(base || {});
-        change(o);
-        D.offres = D.mode === 'live' ? (await D.api('/api/coach/formules', { formules: o })).formules : o;
-        DJ.redessiner();
-        return true;
-      } catch (e) {
-        dire('erreur', 'Pas enregistré', e.status ? e.message : 'Vérifie ta connexion, puis réessaie.');
-        return false;
-      }
-    });
-    file = tour.catch(() => {});
-    return tour;
+  /* change(o) modifie la copie. L'écran change tout de suite, l'enregistrement se fait derrière ; un refus remet ce que
+     le serveur a gardé. Les changements partent un par un ; seul le dernier reprend la version du serveur à l'écran. */
+  let file = Promise.resolve(),
+    sur = null; // la dernière version que le serveur a donnée, le temps des envois
+  const essayer = (base, change) => {
+    const o = DJ.copie(base || {});
+    change(o);
+    return o;
   };
+  D.modifierOffres = async change => {
+    if (!D.offresEnRoute) sur = O();
+    try {
+      D.offres = essayer(O(), change);
+    } catch (e) {
+      dire('erreur', 'Pas enregistré', e.message);
+      return false;
+    }
+    DJ.redessiner();
+    if (D.mode !== 'live') return true;
+    D.offresEnRoute++;
+    file = file.then(async () => {
+      let issue = 'ok';
+      try {
+        sur = (await D.api('/api/coach/formules')).formules;
+        sur = (await D.api('/api/coach/formules', { formules: essayer(sur, change) })).formules;
+      } catch (e) {
+        issue = 'refus';
+        window.Socle.message({
+          etat: 'erreur',
+          titre: 'Pas enregistré',
+          detail: e.status ? e.message : 'Vérifie ta connexion, puis réessaie.',
+          action: e.status
+            ? null
+            : {
+                nom: 'Réessayer',
+                faire: h => {
+                  h.fermer();
+                  D.modifierOffres(change);
+                }
+              }
+        });
+      }
+      if (!--D.offresEnRoute) {
+        D.offres = sur;
+        DJ.redessiner();
+      }
+      D.rendre(issue);
+    });
+    return true;
+  };
+  D.offresPosees = () => file; // le serveur a répondu à tout ce qui était en route
   const enregistrer = async (change, titre, detail) => {
     if (!(await D.modifierOffres(change))) return false;
     DJ.fermerPanneau();

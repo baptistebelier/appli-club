@@ -218,7 +218,9 @@
           console.warn('/Dojo : refusé par le serveur', x);
           window.Socle.message({ etat: 'erreur', titre: 'Pas enregistré', detail: x.error || '' });
         });
-        return synchroniser(true);
+        if ((r.rejected || []).length) rendre('refus');
+        else if (!enAttente.size && !D.offresEnRoute) rendre('ok');
+        return synchroniser(true).catch(() => {}); // c'est enregistré : une lecture ratée ne le renvoie pas
       })
       .catch(e => {
         if (n !== numero) return;
@@ -229,6 +231,7 @@
           window.Socle.message({ etat: 'erreur', titre: 'Pas enregistré', detail: e.message });
           partis.forEach((op, k) => donnees.delete(k));
           D.rev = 0;
+          rendre('refus');
           return synchroniser(true).catch(() => {});
         }
         // hors ligne ou serveur indisponible : on garde les opérations pour le prochain essai
@@ -245,6 +248,7 @@
           titre: 'Pas encore enregistré',
           detail: 'Nouvel essai dans un instant'
         });
+        rendre('attente');
         setTimeout(envoyer, 8000);
         console.warn(e);
       })
@@ -257,12 +261,17 @@
         }
       });
   }
+  /* « C'est fait » se dit quand le serveur a tout pris */
+  const enCours = () => D.mode === 'live' && !!(envoi || enAttente.size || D.offresEnRoute);
+  D.offresEnRoute = 0; // réglages en route vers le serveur (offres.js)
+  const rendre = window.Socle.guichet(enCours);
+  D.rendre = issue => (issue !== 'ok' || !enCours()) && rendre(issue);
   /* appliquer ce qui arrive du serveur (sauf ce qu'on est en train de modifier soi-même) */
   function appliquer(items) {
     let change = false;
     (items || []).forEach(it => {
       const k = cle(it.coll, it.id);
-      if (enAttente.has(k)) return;
+      if (enAttente.has(k) || enVol.has(k)) return;
       if (it.del) change = donnees.delete(k) || change;
       else if (J(donnees.get(k)) !== J(it.data)) {
         donnees.set(k, Object.assign({}, it.data, { id: it.id }));
@@ -580,10 +589,13 @@
     D.club = 'demo';
     appliquer(d.items);
   }
-  D.adresseConnexion = () =>
-    (/^\/(club|coach)\//.test(location.pathname) ? '/club' : '') +
-    '/acces.html?app=dojo&retour=' +
-    encodeURIComponent(location.pathname + location.search);
+  /* à la racine de son domaine, l'appli ne s'ouvre qu'avec un compte ; sous /club/ et /coach/ (essais), l'exemple prend la place */
+  const essais = () => /^\/(club|coach)\//.test(location.pathname);
+  D.adresseConnexion = () => {
+    const page = location.pathname.replace(/^\/demo$/, '/') + location.search;
+    if (page === '/') return '/connexion';
+    return (essais() ? '/club/acces.html?app=dojo&retour=' : '/connexion?retour=') + encodeURIComponent(page);
+  };
 
   const lireChoix = nom => {
     try {
@@ -609,7 +621,9 @@
       const montre = await memoire;
       if (e.status === 401 || e.status === 404) {
         oublier(); // plus de compte ici : rien de lui ne reste sur l'appareil
-        return demo(); // la démonstration
+        if (essais()) return demo(); // la démonstration
+        location.replace(D.adresseConnexion() + location.hash); // session finie : la connexion, puis le même écran
+        return new Promise(() => {});
       }
       if (montre) {
         D.horsLigne = true;

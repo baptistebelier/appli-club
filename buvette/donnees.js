@@ -190,7 +190,9 @@
           D.rev = 0;
           window.Socle.message({ etat: 'erreur', titre: 'Pas enregistré', detail: BV.maj(x.error || '') });
         });
-        return synchroniser(true);
+        if ((r.rejected || []).length) rendre('refus');
+        else if (!enAttente.size) rendre('ok');
+        return synchroniser(true).catch(() => {}); // c'est enregistré : une lecture ratée ne le renvoie pas
       })
       .catch(e => {
         if (n !== numero) return;
@@ -200,6 +202,7 @@
           window.Socle.message({ etat: 'erreur', titre: 'Pas enregistré', detail: e.message });
           partis.forEach((op, k) => donnees.delete(k));
           D.rev = 0;
+          rendre('refus');
           return synchroniser(true).catch(() => {});
         }
         partis.forEach((op, k) => {
@@ -215,6 +218,7 @@
           titre: 'Pas encore enregistré',
           detail: 'Nouvel essai dans un instant'
         });
+        rendre('attente');
         setTimeout(envoyer, 8000);
       })
       .finally(() => {
@@ -226,11 +230,13 @@
         }
       });
   }
+  /* « C'est fait » se dit quand le serveur a tout pris */
+  const rendre = window.Socle.guichet(() => D.mode === 'live' && !!(envoi || enAttente.size));
   function appliquer(items) {
     let change = false;
     (items || []).forEach(it => {
       const k = cle(it.coll, it.id);
-      if (enAttente.has(k)) return;
+      if (enAttente.has(k) || enVol.has(k)) return;
       const neuf = it.del ? null : Object.assign({}, it.data, { id: it.id });
       if (it.del) change = donnees.delete(k) || change;
       else if (J(donnees.get(k)) !== J(neuf)) {
@@ -407,10 +413,13 @@
     Object.assign(D, d.etat, { mode: 'demo', clubs: [{ id: 'demo', name: d.club }], club: 'demo', valide: true });
     appliquer(d.items);
   }
-  D.adresseConnexion = () =>
-    (/^\/club\//.test(location.pathname) ? '/club' : '') +
-    '/acces.html?app=buvette&retour=' +
-    encodeURIComponent(location.pathname.replace(/demo\/?$/, '') + location.search.replace(/[?&]demo\b/, ''));
+  /* à la racine de son domaine, l'appli ne s'ouvre qu'avec un compte ; sous /club/ (essais), l'exemple prend la place */
+  const essais = () => /^\/club\//.test(location.pathname);
+  D.adresseConnexion = () => {
+    const page = location.pathname.replace(/demo\/?$/, '') + location.search.replace(/[?&]demo\b/, '');
+    if (page === '/') return '/connexion';
+    return (essais() ? '/club/acces.html?app=buvette&retour=' : '/connexion?retour=') + encodeURIComponent(page);
+  };
 
   D.demarrer = async () => {
     if (
@@ -433,7 +442,9 @@
       const montre = await memoire;
       if (e.status === 401 || e.status === 404) {
         oublier();
-        return demo();
+        if (essais()) return demo();
+        location.replace(D.adresseConnexion() + location.hash); // session finie : la connexion, puis le même écran
+        return new Promise(() => {});
       }
       if (montre) {
         D.horsLigne = true;

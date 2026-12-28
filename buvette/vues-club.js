@@ -187,7 +187,7 @@
   /* ================= Bar ================= o : jours ouverts, moment, produits et commandes déjà triés par bar.js ===== */
   const compteur = (b, o) => {
     const n = o.n[b.id] || 0;
-    return `<div class="bv-compte">${n ? `<button class="bouton-picto" type="button" data-a="barMoins" data-id="${esc(b.id)}" aria-label="Un ${BV.t(b.name)} de moins">${P('moins')}</button><b>${n}</b>` : ''}<button class="bouton-picto" type="button" data-a="barPlus" data-id="${esc(b.id)}" aria-label="Un ${BV.t(b.name)} de plus">${P('plus')}</button></div>`;
+    return `<div class="bv-compte" data-n="${n}">${n ? `<button class="bouton-picto" type="button" data-a="barMoins" data-id="${esc(b.id)}" aria-label="Un ${BV.t(b.name)} de moins">${P('moins')}</button><b data-compte>${n}</b>` : ''}<button class="bouton-picto" type="button" data-a="barPlus" data-id="${esc(b.id)}" aria-label="Un ${BV.t(b.name)} de plus">${P('plus')}</button></div>`;
   };
   const produit = (b, fin) =>
     `<div class="ligne bv-produit">${BV.image(b.img) ? `<img class="bv-produit__photo" src="${esc(BV.image(b.img))}" alt="" loading="lazy">` : ''}<span class="ligne__textes"><span class="ligne__titre">${BV.t(b.name)}</span>${b.desc || !fin ? `<span class="ligne__detail">${BV.t(b.desc)}</span>` : ''}</span><span class="tri-fin"><b>${BV.t(b.price)}</b></span>${fin}</div>`;
@@ -207,7 +207,7 @@
   const moment = o => BV.onglets('moment', o.moments, o.moment, 'momentBar');
   const panier = o =>
     o.combien
-      ? `<div class="bv-panier bv-aff__col" data-brouillon="bar">${BV.champ('note', 'Une précision (allergie, cuisson…)', '', { max: 140 })}${B.fonce({ sur: 'Ton repas', quand: BV.euros(o.total), nom: `${BV.quand(o.d)}, ${o.moment}`, detail: `${BV.pluriel(o.combien, 'produit')}, tu règles sur place` })}<button class="bouton bouton--principal bouton--plein" type="button" data-a="barReserver"><span class="bouton__nom">Réserver, je paie au bar</span></button></div>`
+      ? `<button class="bv-barre" type="button" data-panier data-a="barVoir"><span>${BV.defile(o.combien + ' au panier')}</span><b data-compte>${esc(BV.euros(o.total))}</b></button><div class="bv-panier bv-aff__col" data-brouillon="bar">${BV.champ('note', 'Une précision (allergie, cuisson…)', '', { max: 140 })}${B.fonce({ sur: 'Ton repas', quand: BV.euros(o.total), nom: `${BV.quand(o.d)}, ${o.moment}`, detail: `${BV.pluriel(o.combien, 'produit')}, tu règles sur place` })}<button class="bouton bouton--principal bouton--plein" type="button" data-a="barReserver"><span class="bouton__nom">Réserver, je paie au bar</span></button></div>`
       : '';
   const limite = o => (o.d ? `<p class="t-petit t-second">${esc(o.limite)}</p>` : '');
   const commander = o =>
@@ -347,7 +347,7 @@
   const soutien = p => {
     const n = (p.likers || []).length,
       oui = M.aime(p);
-    return `<button class="bv-coeur" type="button" data-a="aimer" data-id="${esc(p.id)}" aria-pressed="${oui}" aria-label="${oui ? 'Retirer mon soutien' : 'Soutenir'}, ${BV.pluriel(n, 'soutien')}">${P('coeur')}${n}</button>`;
+    return `<button class="bv-coeur" type="button" data-a="aimer" data-id="${esc(p.id)}" aria-pressed="${oui}" aria-label="${oui ? 'Retirer mon soutien' : 'Soutenir'}, ${BV.pluriel(n, 'soutien')}">${P('coeur')}${BV.defile(n)}</button>`;
   };
   V.vie = {
     a: o =>

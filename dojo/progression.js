@@ -105,49 +105,108 @@
     return x && x.t ? `Niveau ${n} · ${x.t}` : `Niveau ${n}`;
   };
 
-  /* ---------- l'onglet Progression de la fiche ---------- */
+  /* ---------- la partie « Progression » de la fiche ---------- */
+  const B = DJ.B;
   const lignesComp = (o, k) =>
-    (o.comps || [])
-      .map(c => {
-        const quand = o.ok && o.ok[c.id] && o.ok[c.id][k];
-        return `<button class="ligne dj-comp" type="button" role="checkbox" aria-checked="${!!quand}" data-a="competence" data-o="${esc(o.id)}" data-c="${esc(c.id)}" data-k="${esc(k)}"><span class="dj-comp__case">${quand ? P('cocher') : ''}</span><span class="ligne__textes"><span class="ligne__titre">${esc(c.nom)}</span>${quand && /^\d{4}-/.test(quand) ? `<span class="ligne__detail">Validée le ${esc(DJ.jourCourt(quand).toLowerCase())}</span>` : ''}</span></button>`;
-      })
-      .join('');
-  const tete = (t, a, id, nom, picto = 'plus') =>
-    `<div class="dj-offres__tete"><h3 class="dj-sous-titre">${t}</h3><button class="bouton bouton--surface bouton--petit" type="button" data-a="${a}" data-id="${esc(id)}">${P(picto)}<span class="bouton__nom">${nom}</span></button></div>`;
-  DJ.ongletProgression = k => {
-    const e = f(k),
-      sp = sport(k),
-      nb = niveaux(sp),
-      notes = e.tech || {},
-      coups = COUPS[sp].filter(c => notes[c]);
-    const niv = e.lvl ? nb.find((l, i) => (l.n || i + 1) === +e.lvl) : null;
-    const objectifs = R.objDe(
+    B.lignes(
+      (o.comps || [])
+        .map(c => {
+          const quand = o.ok && o.ok[c.id] && o.ok[c.id][k];
+          return `<button class="ligne" type="button" role="checkbox" aria-checked="${!!quand}" data-a="competence" data-o="${esc(o.id)}" data-c="${esc(c.id)}" data-k="${esc(k)}">${P(quand ? 'cocher' : 'plus')}<span class="ligne__textes"><span class="ligne__titre">${esc(c.nom)}</span><span class="ligne__detail">${quand ? `Validée${/^\d{4}-/.test(quand) ? ` le ${DJ.jourMois(quand)}` : ''}` : 'À valider'}</span></span></button>`;
+        })
+        .join('')
+    );
+  const barre = (sp, c, note, picto) =>
+    `<div class="dj-tech"><span class="dj-tech__nom">${picto ? P(PICTOS[sp][c]) : ''}${esc(nomCoup(c))}</span><b>${note ? `${note}/10` : '–'}</b><span class="dj-jauge" aria-hidden="true"><i style="width:${Math.min(10, note || 0) * 10}%"></i></span></div>`;
+  const objectifsDe = k =>
+    R.objDe(
       D.liste('objectif'),
       k,
       M.groupesDe(k).map(g => g.id)
     );
-    const contenus = D.liste('suivi')
+  const contenusDe = k =>
+    D.liste('suivi')
       .filter(s => s.to === k && (s.k === 'contenu' || s.k === 'video'))
       .sort((a, b) => (b.at || 0) - (a.at || 0));
-    return `${tete('Niveau', 'changerNiveau', k, e.lvl ? 'Changer' : 'Choisir', 'crayon')}
-      <p class="t-carte">${e.lvl ? esc(nomNiveau(sp, e.lvl)) : 'Pas encore évalué'}</p>
-      ${niv && (niv.att || []).length ? `<p class="t-petit t-second">À travailler : ${esc(niv.att.join(' · '))}</p>` : ''}
-      ${tete('Technique', 'noterTechnique', k, 'Noter', 'crayon')}
-      ${coups.length ? `<div class="dj-technique">${toile(sp, notes)}<div class="dj-technique__notes">${COUPS[sp].map(c => `<div class="dj-tech"><span class="dj-tech__nom">${P(PICTOS[sp][c])}${esc(nomCoup(c))}</span><b>${notes[c] ? `${notes[c]}/10` : '–'}</b><span class="dj-jauge" aria-hidden="true"><i style="width:${Math.min(10, notes[c] || 0) * 10}%"></i></span></div>`).join('')}</div></div>` : '<p class="t-petit t-second">Note chaque coup de 1 à 10 pour suivre les progrès.</p>'}
-      ${tete('Objectifs', 'nouvelObjectif', k, 'Ajouter')}
+  const ligneContenu = (s, o = {}) => {
+    const lien = !o.attrs && /^https:\/\/[^\s"'<>]+$/i.test(s.url || ''),
+      j = s.at ? DJ.jourMois(DJ.iso(new Date(s.at))) : '',
+      dedans = B.ligne({
+        gauche: P('jouer'),
+        titre: DJ.net(s.txt) || 'Vidéo',
+        detail: `${s.k === 'video' ? 'Vidéo' : 'Exercice'}${s.by === D.moi ? ' envoyé' + (s.k === 'video' ? 'e' : '') : ' de ' + DJ.prenom(M.nom(s.by))}${j ? ' le ' + j : ''}`,
+        attrs: o.attrs
+      });
+    // un lien envoyé par un élève ne s'ouvre que s'il est en https
+    return lien
+      ? dedans
+          .replace('<div', `<a href="${esc(s.url)}" target="_blank" rel="noopener noreferrer"`)
+          .replace(/<\/div>$/, P('droite', 'ligne__chevron') + '</a>')
+      : dedans;
+  };
+  /* le niveau, puis la technique : `court`, quatre coups seulement et sans la toile */
+  const niveauEtTechnique = (k, court) => {
+    const e = f(k),
+      sp = sport(k),
+      nb = niveaux(sp),
+      notes = e.tech || {},
+      niv = e.lvl ? nb.find((l, i) => (l.n || i + 1) === +e.lvl) : null,
+      coups = COUPS[sp].filter(c => notes[c]);
+    return `${B.partie('Niveau', { nom: e.lvl ? 'Changer' : 'Choisir', attrs: `data-a="changerNiveau" data-id="${esc(k)}"` })}
+      ${e.lvl ? `<p class="t-corps-fort">${esc(nomNiveau(sp, e.lvl).replace(' · ', ', '))}</p>` : B.dit('Pas encore évalué.')}
+      ${niv && (niv.att || []).length ? B.dit(`À travailler : ${niv.att.join(', ')}`) : ''}
+      ${
+        court && !e.lvl && !coups.length
+          ? ''
+          : `${B.partie('Technique', { nom: 'Noter', attrs: `data-a="noterTechnique" data-id="${esc(k)}"` })}
+      ${
+        !coups.length
+          ? B.dit('Note chaque coup de 1 à 10 pour suivre les progrès.')
+          : court
+            ? `<div class="dj-notes">${coups
+                .slice(0, 4)
+                .map(c => barre(sp, c, notes[c]))
+                .join('')}</div>`
+            : `<div class="dj-technique">${toile(sp, notes)}<div class="dj-notes">${COUPS[sp].map(c => barre(sp, c, notes[c], true)).join('')}</div></div>`
+      }`
+      }`;
+  };
+  DJ.ongletProgression = k => {
+    const objectifs = objectifsDe(k),
+      contenus = contenusDe(k);
+    return `${niveauEtTechnique(k)}
+      ${B.partie('Objectifs', { nom: 'Ajouter', attrs: `data-a="nouvelObjectif" data-id="${esc(k)}"` })}
       ${
         objectifs.length
           ? objectifs
               .map(o => {
                 const p = R.objProgres(o, k);
-                return `<div class="dj-objectif"><button class="dj-objectif__tete" type="button" data-a="modifierObjectif" data-o="${esc(o.id)}" data-id="${esc(k)}"><span class="t-corps-fort">${esc(o.nom)}</span><span class="t-petit-fort">${p.ok} sur ${p.total}</span>${P('crayon', 'picto--petit')}</button>${o.g ? '<p class="t-petit t-second">Objectif du groupe</p>' : ''}<div class="liste">${lignesComp(o, k)}</div></div>`;
+                return `<div class="dj-objectif"><button class="dj-objectif__tete" type="button" data-a="modifierObjectif" data-o="${esc(o.id)}" data-id="${esc(k)}" aria-label="${esc(`Modifier l’objectif ${o.nom}`)}"><span class="t-corps-fort">${esc(o.nom)}</span><span class="t-petit t-second">${p.ok} sur ${p.total}</span></button>${o.g ? B.dit('Objectif du groupe') : ''}${lignesComp(o, k)}</div>`;
               })
               .join('')
-          : '<p class="t-petit t-second">Un objectif, puis les compétences à valider une par une.</p>'
+          : B.dit('Un objectif, puis les compétences à valider une par une.')
       }
-      ${tete('Exercices et vidéos', 'nouveauContenu', k, 'Envoyer')}
-      ${contenus.length ? `<div class="dj-echanges">${contenus.map(s => `<div class="dj-bulle"><span class="t-petit-fort">${s.k === 'video' ? 'Vidéo' : 'Exercice'} · ${esc(s.by === D.moi ? 'toi' : DJ.prenom(M.nom(s.by)))}</span><p>${esc(s.txt || '')}</p>${DJ.lienSur(s.url)}</div>`).join('')}</div>` : '<p class="t-petit t-second">Ton élève retrouve ce que tu envoies dans /Buvette.</p>'}`;
+      ${B.partie('Exercices et vidéos', { nom: 'Envoyer', attrs: `data-a="nouveauContenu" data-id="${esc(k)}"` })}
+      ${contenus.length ? B.lignes(contenus.map(s => ligneContenu(s)).join('')) : B.dit('Ton élève retrouve ce que tu envoies dans /Buvette.')}`;
+  };
+  /* en résumé : le niveau, quatre coups, l'objectif en cours et la dernière vidéo ; toucher une ligne ouvre tout */
+  DJ.resumeProgression = k => {
+    const l = objectifsDe(k),
+      o =
+        l.find(x => {
+          const p = R.objProgres(x, k);
+          return p.ok < p.total;
+        }) || l[0],
+      p = o && R.objProgres(o, k),
+      s = contenusDe(k)[0],
+      attrs = 'data-a="ficheEntiere" data-id="progression"',
+      lignes =
+        (o
+          ? B.ligne({ attrs, gauche: P('etoile'), titre: o.nom, detail: `Objectif, ${p.ok} sur ${p.total}` })
+          : f(k).lvl
+            ? B.ligne({ attrs, gauche: P('etoile'), titre: 'Objectifs', detail: 'Rien pour l’instant' })
+            : '') + (s ? ligneContenu(s, { attrs }) : '');
+    return niveauEtTechnique(k, true) + (lignes ? B.lignes(lignes) : '');
   };
   /* un lien envoyé par un élève ne s'ouvre que s'il est en https */
   DJ.lienSur = u =>

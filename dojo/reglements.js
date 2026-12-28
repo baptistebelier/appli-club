@@ -100,7 +100,7 @@
           (court && r.court) || r.txt
         )
       : '';
-  DJ.etiqReglement = (x, k) => etiqReglement(M.reglement(x, k));
+
   const compte = x => {
     const l = M.eleves(x.g)
       .map(k => M.reglement(x, k))
@@ -248,13 +248,7 @@
       ];
     });
   };
-  DJ.formulesEnAttente = k =>
-    enAttente(k)
-      .map(
-        x =>
-          `<section class="dj-fonce dj-grand dj-formule" aria-label="${esc(x.nom)}"><p class="dj-grand__sur">Formule prise en ligne</p><p class="dj-grand__nom">${esc(x.nom)}</p><p class="dj-grand__detail">${esc(`${DJ.pluriel(x.l.length, 'séance posée', 'séances posées')}. ${x.deja ? 'L’achat est noté, il reste à y relier les séances.' : 'Pas encore dans ses achats.'}`)}</p>${DJ.B.principal('plus', x.deja ? 'Relier les séances' : 'Ajouter à ses achats', `data-a="noterFormule" data-id="${esc(k)}" data-lot="${esc(x.id)}"`)}</section>`
-      )
-      .join('');
+  DJ.formulesEnAttente = enAttente; // la carte violette de la fiche les montre (fiches.js)
   DJ.A.noterFormule = d => {
     const x = enAttente(d.id).find(y => y.id === d.lot);
     if (!x) return;
@@ -275,85 +269,75 @@
     );
     dire(x.deja ? 'Séances reliées' : 'Achat ajouté', x.deja ? x.nom : `${x.nom}, ${DJ.euros(h.prix)} à encaisser`);
   };
-  const etatPaiement = a =>
-    a.aPayer > 0
-      ? etiquette('attention', 'attention', `${DJ.euros(a.aPayer)} à encaisser`)
-      : a.reste > 0
-        ? etiquette('neutre', 'horloge', `${DJ.euros(a.reste)} à venir`)
-        : etiquette('reussi', 'cocher', 'Payé');
   const lienAchat = (k, a) => ` data-id="${esc(k)}" data-achat="${esc(a.id)}"`;
-  /* des rangées égales : 6 → une de 6, 8 → deux de 4, 10 → deux de 5 */
-  const colonnes = n => (n <= 6 ? n : n <= 12 && n % 2 === 0 ? n / 2 : 5);
-  DJ.carteAchat = k => {
-    const a = achatPrincipal(k);
-    if (!a) return '';
-    const brut = ((D.get('eleve', k) || {}).achats || []).find(x => x.id === a.id) || {},
-      c = point(k, a),
-      mois = DJ.MOIS[DJ.date(DJ.auj()).getMonth()],
-      prix = R.prixAchat(brut, D.offres);
-    const cases =
-      c.n && c.n <= 20
-        ? `<div class="dj-cases" style="--col:${colonnes(c.n)}" role="group" aria-label="${esc(`${DJ.pluriel(c.faites, 'séance faite', 'séances faites')} sur ${c.n}`)}">${Array.from(
-            { length: c.n },
-            (_, i) => {
-              if (i < c.faites) return `<span data-faite>${P('cocher')}</span>`;
-              const v = c.posees[i - c.faites];
-              return v
-                ? `<a data-posee href="#/seance/${encodeURIComponent(v.ses)}" aria-label="${esc(`Séance posée le ${DJ.jourLong(v.d).toLowerCase()}`)}">${DJ.date(v.d).getDate()}</a>`
-                : `<button data-libre type="button" data-a="poserSeances"${lienAchat(k, a)} aria-label="Poser une séance">${P('plus')}</button>`;
-            }
-          ).join('')}</div>`
-        : '';
-    const faites = DJ.pluriel(c.faites, 'faite'),
-      bilan =
-        a.t === 'pack'
-          ? [faites, c.posees.length && DJ.pluriel(c.posees.length, 'posée'), c.reste && `${c.reste} à poser`]
-              .filter(Boolean)
-              .join(', ')
-          : `${DJ.maj(mois)} · ${faites}${c.n ? ` sur ${c.n}` : ''}${c.posees.length ? `, ${DJ.pluriel(c.posees.length, 'posée')}` : ''}`;
-    const sous =
-      a.t === 'abo' && a.fin
-        ? `Jusqu’au ${DJ.jourLong(a.fin).split(' ').slice(1).join(' ')}`
-        : `Acheté le ${DJ.jourLong(a.d).split(' ').slice(1).join(' ')}${prix ? ` · ${DJ.euros(prix).replace(' €', '\u00a0€')}` : ''}`;
-    const poser =
-      c.reste > 0
-        ? a.t === 'pack'
-          ? c.reste > 1
-            ? `Poser les ${c.reste} séances`
-            : 'Poser la dernière séance'
-          : `Poser les séances ${/^[ao]/.test(mois) ? 'd’' : 'de '}${mois}`
-        : '';
-    return `<section class="carte dj-achat" aria-label="${esc(nomAchat(a))}">
-      <div class="dj-achat__tete"><div class="dj-achat__nom"><h3 class="t-carte">${esc(nomAchat(a))}</h3><span class="t-petit t-second">${esc(sous)}</span></div>${etatPaiement(a)}<button class="bouton-picto" type="button" data-a="achatMenu"${lienAchat(k, a)} aria-label="Actions sur cet achat">${P('plusdoptions')}</button></div>
-      ${DJ.elevesPack(k, a.id)}
-      ${cases}
-      ${DJ.lignePaiement(k, brut)}
-      <div class="dj-achat__pied"><span class="t-petit t-second">${esc(bilan)}</span>${poser ? `<button class="bouton bouton--surface bouton--petit" type="button" data-a="poserSeances"${lienAchat(k, a)}>${P('agenda')}<span class="bouton__nom">${esc(poser)}</span></button>` : ''}</div>
-    </section>`;
-  };
 
-  /* ---------- l'onglet Paiements ---------- */
+  /* ---------- la partie « Paiements » ---------- */
+  const finisDe = k => {
+    const ouverts = new Set(M.achats(k).achats.map(a => a.id));
+    return ((D.get('eleve', k) || {}).achats || [])
+      .filter(a => !ouverts.has(a.id))
+      .sort((a, b) => String(b.clos || b.d).localeCompare(String(a.clos || a.d)));
+  };
+  /* « 24 novembre » */
+  const jour = d => DJ.jourMois(d) + (d.slice(0, 4) === DJ.auj().slice(0, 4) ? '' : ' ' + d.slice(0, 4));
+  const fait = a =>
+    a.t === 'pack' && a.n ? `${a.used} sur ${a.n}` : a.t !== 'seance' && a.etat === 'utilise' ? 'séances faites' : '';
+  /* où en est l'argent d'un achat : reçu, à encaisser, ou prévu plus tard */
+  const ligneAchat = (k, a, resume) => {
+    const brut = ((D.get('eleve', k) || {}).achats || []).find(x => x.id === a.id) || a,
+      prix = R.prixAchat(brut, D.offres),
+      paye =
+        a.aPayer > 0 ? '' : a.reste > 0 ? `${DJ.euros(a.reste)} à venir` : prix ? `${DJ.euros(prix)} payés` : 'Payé';
+    return DJ.B.ligne({
+      attrs: `data-a="achatMenu"${lienAchat(k, a)}`,
+      gauche: P('argent'),
+      titre: nomAchat(a),
+      detail: (resume ? [paye, fait(a)] : [`Depuis le ${jour(a.d)}`, fait(a), a.clos ? 'terminé' : ''])
+        .filter(Boolean)
+        .join(', '),
+      alerte: a.aPayer > 0 ? `${DJ.euros(a.aPayer)} à encaisser` : '',
+      signe: true,
+      fin: resume || !paye ? '' : `<span class="ligne__fin">${esc(paye)}</span>`
+    });
+  };
+  const nouvelAchat = k => `data-a="nouvelAchat" data-id="${esc(k)}"`;
   DJ.ongletPaiements = k => {
-    const r = M.achats(k),
-      ouverts = new Set(r.achats.map(a => a.id)),
-      finis = ((D.get('eleve', k) || {}).achats || [])
-        .filter(a => !ouverts.has(a.id))
-        .sort((a, b) => String(b.clos || b.d).localeCompare(String(a.clos || a.d)));
-    const nouveau = `<div class="dj-pied" style="margin-top:var(--space-4)"><button class="bouton bouton--surface" type="button" data-a="nouvelAchat" data-id="${esc(k)}">${P('plus')}<span class="bouton__nom">Nouvel achat</span></button></div>`;
-    if (!r.achats.length && !finis.length)
-      return DJ.etat('argent', 'Aucun achat', 'Les packs, abonnements et séances payées apparaîtront ici.') + nouveau;
-    const ligne = a =>
-      `<button class="ligne" type="button" data-a="achatMenu"${lienAchat(k, a)}><span class="ligne__textes"><span class="ligne__titre">${esc(nomAchat(a))}</span><span class="ligne__detail">${esc(`Depuis le ${le(a.d)}${a.t === 'pack' && a.n ? ` · ${a.used} sur ${a.n}` : a.etat === 'utilise' && a.t !== 'seance' ? ' · séances faites' : ''}${a.clos ? ' · terminé' : ''}`)}</span><span>${etatPaiement(a)}</span></span>${P('plusdoptions')}</button>`;
+    const l = M.achats(k).achats,
+      finis = finisDe(k),
+      B = DJ.B;
     const fini = a =>
-      `<div class="ligne"><span class="ligne__textes"><span class="ligne__titre">${esc(nomAchat(a))}</span><span class="ligne__detail">${esc(a.clos ? `Terminé le ${le(a.clos)}` : `Acheté le ${le(a.d)}`)}</span></span>${a.clos ? `<button class="bouton bouton--surface bouton--petit" type="button" data-a="rouvrirAchat"${lienAchat(k, a)}>${P('recharger')}<span class="bouton__nom">Rouvrir</span></button>` : `<span class="t-petit t-second">${esc(DJ.euros(R.prixAchat(a, D.offres)))}</span>`}</div>`;
+      B.ligne({
+        titre: nomAchat(a),
+        detail: a.clos ? `Terminé le ${jour(a.clos)}` : `${a.t === 'seance' ? 'Achetée' : 'Acheté'} le ${jour(a.d)}`,
+        fin: a.clos
+          ? `<button class="bouton bouton--discret" type="button" data-a="rouvrirAchat"${lienAchat(k, a)}><span class="bouton__nom">Rouvrir</span></button>`
+          : `<span class="ligne__fin">${esc(DJ.euros(R.prixAchat(a, D.offres)))}</span>`
+      });
     return (
-      (r.achats.length
-        ? `<h3 class="dj-sous-titre">En cours</h3><div class="liste">${r.achats.map(ligne).join('')}</div>`
-        : '') +
-      (finis.length
-        ? `<h3 class="dj-sous-titre">Achats terminés</h3><div class="liste">${finis.map(fini).join('')}</div>`
-        : '') +
-      nouveau
+      B.partie('En cours', { nom: 'Nouvel achat', attrs: nouvelAchat(k) }) +
+      (l.length ? B.lignes(l.map(a => ligneAchat(k, a)).join('')) : B.dit('Aucun achat pour l’instant.')) +
+      (finis.length ? B.partie('Achats terminés') + B.lignes(finis.map(fini).join('')) : '')
+    );
+  };
+  DJ.resumePaiements = k => {
+    const l = M.achats(k).achats,
+      finis = finisDe(k).length,
+      B = DJ.B;
+    return (
+      B.partie('Paiements', { nom: 'Ajouter', attrs: nouvelAchat(k) }) +
+      (l.length || finis
+        ? B.lignes(
+            l.map(a => ligneAchat(k, a, true)).join('') +
+              (finis
+                ? B.ligne({
+                    attrs: 'data-a="ficheEntiere" data-id="paiements"',
+                    gauche: P('horloge'),
+                    titre: 'Achats terminés',
+                    detail: DJ.pluriel(finis, 'achat')
+                  })
+                : '')
+          )
+        : B.dit('Aucun achat pour l’instant.'))
     );
   };
 
@@ -379,7 +363,10 @@
       suivi = a.t !== 'seance',
       c = point(k, a),
       libres = suivi && !a.clos ? aRattacher(k).length : 0,
-      vues = lesDe(k, a).faites.length + lesDe(k, a).posees.length;
+      vues = lesDe(k, a).faites.length + lesDe(k, a).posees.length,
+      pack = M.elevesPack(k, a.id),
+      duPack = pack ? [k].concat(pack.autres) : [],
+      seul = pack ? pack.places - duPack.length : 0;
     const action = (nom, picto, titre, detail, off) =>
       `<button class="action-panneau" type="button" data-fermer data-a="${nom}"${lienAchat(k, a)}${off ? ' disabled' : ''}>${P(picto)}<span class="ligne__textes"><span class="ligne__titre">${esc(titre)}</span><span class="ligne__detail">${esc(detail)}</span></span>${P('droite', 'ligne__chevron')}</button>`;
     DJ.panneau(
@@ -387,7 +374,7 @@
       `<div class="panneau__actions">
         ${suivi && !a.clos ? action('poserSeances', 'agenda', 'Poser les prochaines séances', c.n ? `${c.reste} à poser` : 'Choisis les jours et l’heure', a.t === 'pack' && !c.reste) : ''}
         ${suivi && !a.clos ? action('rattacher', 'lien', 'Rattacher des séances', libres ? DJ.pluriel(libres, 'séance possible', 'séances possibles') : 'Toutes ses séances ont un règlement', !libres) : ''}
-        ${M.elevesPack(k, a.id) ? action('elevesPack', 'groupe', 'Élèves du pack', [k].concat(M.elevesPack(k, a.id).autres).map(M.nom).join(', ')) : ''}
+        ${pack ? action('elevesPack', 'groupe', 'Élèves du pack', duPack.map(M.nom).join(', ') + (seul > 0 ? `, ${DJ.pluriel(seul, 'élève à associer', 'élèves à associer')}` : '')) : ''}
         ${suivi && vues ? action('seancesAchat', 'horloge', vues > 1 ? `Voir les ${vues} séances` : 'Voir la séance', 'Faites et déjà posées') : ''}
         ${action('paiementAchat', 'argent', 'Paiement', a.reste > 0 ? `${DJ.euros(a.reste)} à encaisser` : 'Tout est payé')}
         ${action('modifierAchat', 'crayon', 'Modifier l’achat', a.t === 'pack' ? 'Nom, prix, nombre de séances' : 'Nom et prix')}
@@ -440,7 +427,7 @@
                </div>`
             : ''
         }
-        <p class="t-petit t-second">Tu pourras le rouvrir dans l’onglet Paiements.</p>
+        <p class="t-petit t-second">Tu pourras le rouvrir dans Paiements.</p>
         <div class="dj-pied"><button class="bouton bouton--surface" type="button" data-fermer><span class="bouton__nom">Garder</span></button><button class="bouton bouton--principal" type="submit">${P('cocher')}<span class="bouton__nom">Terminer</span></button></div>
       </form>`
     );

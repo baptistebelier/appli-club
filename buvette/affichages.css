@@ -159,6 +159,12 @@ button.bv-tuile { cursor: pointer; }
 
 /* bar */
 .bv-aff .bv-compte .bouton-picto { box-shadow: none; }
+/* le bar : la commande en cours, collée en bas ; elle se range au-dessus du récapitulatif */
+.bv-barre { position: sticky; z-index: 4; bottom: calc(var(--space-2) + var(--safe-bas)); display: flex; align-items: center; justify-content: space-between; gap: var(--space-4); width: 100%; min-height: 3.25rem; padding: 0 var(--space-4); border: 0; border-radius: var(--radius-control); background: var(--c-structure); color: var(--c-on-structure); font: var(--t-corps-fort); text-align: left; cursor: pointer; }
+.bv-barre:focus-visible { outline: 2px solid var(--c-text); outline-offset: 2px; }
+.bv-pastille { display: block; width: 18px; height: 18px; border-radius: 50%; corner-shape: round; background: var(--c-structure-accent); }
+.bv-anneau { display: block; width: 100%; height: 100%; transform: rotate(-90deg); }
+.bv-anneau circle { fill: none; stroke: var(--c-primary); stroke-width: 3; stroke-dasharray: 1; }
 .bv-aff .liste.repertoire__bloc .bv-produit__photo { width: 2.75rem; height: 2.75rem; }
 
 /* vie du club */

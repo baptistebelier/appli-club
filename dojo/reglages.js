@@ -321,55 +321,52 @@
     const f = ev.target.closest('[data-form="nomResa"]');
     if (f) f.querySelector('[data-apercu-adresse]').textContent = debutAdresse() + enAdresse(f.nom.value);
   });
-  document.addEventListener('submit', async ev => {
+  document.addEventListener('submit', ev => {
     const f = ev.target.closest('[data-form="nomResa"]');
     if (!f) return;
     ev.preventDefault();
-    const b = window.Socle.envoi(f),
-      dire = window.Socle.message;
-    if (b.disabled) return;
+    const dire = window.Socle.message;
     if (D.mode !== 'live')
       return dire({ etat: 'info', titre: 'Démonstration', detail: 'Connecte-toi pour choisir ton adresse.' });
-    b.disabled = true;
-    try {
-      const r = await D.api('/api/coach/nom-reservation', { nom: f.nom.value });
-      D.offres = Object.assign({}, D.offres, { nom: r.nom });
-      DJ.redessiner();
-      dire({ etat: 'reussi', titre: 'Adresse enregistrée', detail: adresseResa() });
-    } catch (e) {
-      dire({ etat: 'erreur', titre: e.message, detail: e.propose ? `Essaie « ${e.propose} ».` : '' });
-    }
-    b.disabled = false;
+    window.Socle.envoyerForm(f, async () => {
+      try {
+        const r = await D.api('/api/coach/nom-reservation', { nom: f.nom.value });
+        D.offres = Object.assign({}, D.offres, { nom: r.nom });
+        DJ.redessiner();
+        dire({ etat: 'reussi', titre: 'Adresse enregistrée', detail: adresseResa() });
+      } catch (e) {
+        dire({ etat: 'erreur', titre: e.message, detail: e.propose ? `Essaie « ${e.propose} ».` : '' });
+      }
+    });
   });
-  document.addEventListener('submit', async ev => {
+  document.addEventListener('submit', ev => {
     const f = ev.target.closest('[data-form="calendly"]');
     if (!f) return;
     ev.preventDefault();
-    const token = f.jeton.value.trim(),
-      b = window.Socle.envoi(f);
-    if (!token || b.disabled) return;
+    const token = f.jeton.value.trim();
+    if (!token) return;
     if (D.mode !== 'live')
       return window.Socle.message({
         etat: 'info',
         titre: 'Démonstration',
         detail: 'Connecte-toi pour relier ton Calendly.'
       });
-    b.disabled = true;
-    try {
-      await D.api('/api/coach/calendly', { token });
-      f.reset();
-      window.Socle.message({
-        etat: 'reussi',
-        titre: 'Calendly relié',
-        detail: 'La prochaine réservation arrivera ici.'
-      });
-    } catch (e) {
-      window.Socle.message({ etat: 'erreur', titre: 'Calendly n’est pas relié', detail: e.message });
-    }
-    b.disabled = false;
+    window.Socle.envoyerForm(f, async () => {
+      try {
+        await D.api('/api/coach/calendly', { token });
+        f.reset();
+        window.Socle.message({
+          etat: 'reussi',
+          titre: 'Calendly relié',
+          detail: 'La prochaine réservation arrivera ici.'
+        });
+      } catch (e) {
+        window.Socle.message({ etat: 'erreur', titre: 'Calendly n’est pas relié', detail: e.message });
+      }
+    });
   });
   DJ.A.copierResa = () => {
-    const ok = () => window.Socle.message({ etat: 'reussi', titre: 'Adresse copiée' });
+    const ok = () => window.Socle.message({ etat: 'reussi', titre: 'Adresse copiée', local: true });
     if (navigator.clipboard)
       navigator.clipboard
         .writeText(adresseResa())
@@ -396,6 +393,6 @@
     if (!ok) return;
     await window.Appareil.memoire.vider();
     await fetch('/api/auth/logout', { method: 'POST', credentials: 'include' }).catch(() => {});
-    location.reload();
+    location.href = DJ.D.adresseConnexion();
   };
 })();

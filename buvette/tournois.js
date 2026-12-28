@@ -102,8 +102,8 @@
         return;
       try {
         await D.api('/api/ja/inscription', { tid: p.ja.tid, kid: kid(d.k) });
-        await D.synchroniser(true).catch(() => {});
         BV.dire('Inscription envoyée');
+        await D.synchroniser(true).catch(() => {});
       } catch (e) {
         BV.dire('Pas inscrit', e.message, 'erreur');
       }
@@ -143,8 +143,8 @@
       kid: kid(k),
       partner: v.mate === 'ext' ? { last: v.last, first: v.first, licence: v.licence, club: v.club } : { key: v.mate }
     });
-    await D.synchroniser(true).catch(() => {});
     BV.dire('Paire inscrite', 'Le juge-arbitre la voit dans sa liste.');
+    D.synchroniser(true).catch(() => {}); // accepté : la page se complète derrière
   });
   BV.A.retirerJa = async d => {
     const p = D.get('post', d.id);
@@ -161,8 +161,8 @@
       return;
     try {
       await D.api('/api/ja/desinscription', { tid: p.ja.tid, kid: kid(d.k) });
-      await D.synchroniser(true).catch(() => {});
       BV.dire('Inscription retirée');
+      await D.synchroniser(true).catch(() => {});
     } catch (e) {
       BV.dire('Pas retiré', e.message, 'erreur');
     }
@@ -228,8 +228,8 @@
   const envoyer = async (corps, dit) => {
     if (!BV.enLigne('envoyer un résultat')) return;
     await D.api('/api/ja/interne', corps);
-    await D.synchroniser(true).catch(() => {});
     BV.dire(...dit);
+    D.synchroniser(true).catch(() => {});
   };
   BV.A.resInterne = d => {
     const J = D.get('post', d.post).ja;

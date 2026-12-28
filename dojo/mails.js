@@ -102,17 +102,13 @@
     const i = ev.target.closest('[data-mail-type]');
     if (!i) return;
     const k = i.dataset.mailType,
-      on = i.checked,
-      boite = i.closest('.interrupteur');
-    boite.setAttribute('aria-busy', 'true');
+      on = i.checked;
     try {
-      await enregistrer({ ...E.regl, [k]: { ...(E.regl[k] || {}), on } });
+      if (!(await window.Socle.bascule(i, on => enregistrer({ ...E.regl, [k]: { ...(E.regl[k] || {}), on } })))) return;
       dire('reussi', `${MAILS.TYPES[k].nom} : ${on ? 'activé' : 'coupé'}`, '');
     } catch (e) {
-      i.checked = !on;
       rate(e);
     }
-    boite.removeAttribute('aria-busy');
     DJ.redessiner();
   });
 
@@ -321,17 +317,22 @@
       E.invites.filter(x => x.etat === 'pret'),
       a.isConnected ? a : null
     );
-  /* sur la fiche d'un élève sans compte : l'inviter lui seul */
-  DJ.boutonInviter = k => {
-    const e = D.get('eleve', k) || {},
-      m = D.get('member', k);
-    if (!e.mail || (m && !demo())) return '';
-    return B.ligne({
-      attrs: `data-a="inviterEleve" data-k="${esc(k)}"`,
-      gauche: B.vignette('envoyer'),
-      titre: 'Inviter à créer son compte',
-      detail: 'Pour retrouver ses formules et poser ses dates'
-    });
+  /* sur la fiche d'un élève sans compte : l'inviter lui seul, ou d'abord écrire son e-mail */
+  DJ.invitation = k => {
+    if (M.estMembre(k)) return null;
+    return (D.get('eleve', k) || {}).mail
+      ? {
+          detail: 'Pour retrouver ses séances et tes messages.',
+          nom: 'Inviter à créer son compte',
+          court: 'Inviter',
+          attrs: `data-a="inviterEleve" data-k="${esc(k)}"`
+        }
+      : {
+          detail: 'Il manque son e-mail pour l’inviter.',
+          nom: 'Ajouter l’e-mail',
+          court: 'Ajouter l’e-mail',
+          attrs: `data-a="modifierEleve" data-id="${esc(k)}"`
+        };
   };
   DJ.A.inviterEleve = (d, a) => {
     const k = a.dataset.k,

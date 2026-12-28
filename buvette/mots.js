@@ -19,7 +19,7 @@
   const coeur = m => {
     const n = nReactions(m),
       oui = !!jaime(m);
-    return `<button class="bv-mot__geste" type="button" data-a="aimerMot" data-id="${esc(m.id)}" aria-pressed="${oui}" aria-label="${oui ? 'Ne plus aimer' : 'Aimer'} ce commentaire${n ? ', ' + n : ''}">${P('coeur')}${n || ''}</button>`;
+    return `<button class="bv-mot__geste" type="button" data-a="aimerMot" data-id="${esc(m.id)}" aria-pressed="${oui}" aria-label="${oui ? 'Ne plus aimer' : 'Aimer'} ce commentaire${n ? ', ' + n : ''}">${P('coeur')}${n ? BV.defile(n) : ''}</button>`;
   };
   const gestes = (m, avecCoeur) =>
     `<span class="bv-mot__gestes">${avecCoeur ? coeur(m) : ''}<button class="bv-mot__geste" type="button" data-a="repondre" data-id="${esc(m.id)}">Répondre</button><button class="bv-mot__geste" type="button" data-a="optionsMsg" data-id="${esc(m.id)}" aria-label="Options du commentaire">${P('plusdoptions')}</button></span>`;

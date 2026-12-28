@@ -259,8 +259,8 @@
   B.tuiles = (l, classe = '') =>
     l.filter(Boolean).length ? `<div class="bv-tuiles${classe}">${l.filter(Boolean).join('')}</div>` : '';
   /* les places d'une partie : les joueurs, puis un rond vide par place libre */
-  B.places = (qui, libres) =>
-    `<span class="bv-places" role="img" aria-label="${esc(`${BV.pluriel(qui.length, 'joueur')}, ${BV.pluriel(libres, 'place libre', 'places libres')}`)}">${qui
+  B.places = (qui, libres, id = '') =>
+    `<span class="bv-places" data-places="${esc(id)}" data-qui="${esc(qui.slice(0, 6).join('|'))}" role="img" aria-label="${esc(`${BV.pluriel(qui.length, 'joueur')}, ${BV.pluriel(libres, 'place libre', 'places libres')}`)}">${qui
       .slice(0, 6)
       .map(k => BV.visage(k))
       .join('')}${`<i>${P('plus')}</i>`.repeat(Math.min(libres, 6))}</span>`;

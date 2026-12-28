@@ -200,7 +200,7 @@
     const url = DJ.adresseResa();
     if (!navigator.share) return DJ.A.copierResa();
     try {
-      await navigator.share({ title: M.nom(D.moi), text: 'Réserve ton cours', url });
+      await window.Socle.partager({ title: M.nom(D.moi), text: 'Réserve ton cours', url });
     } catch (e) {
       if (e.name !== 'AbortError') DJ.A.copierResa();
     }

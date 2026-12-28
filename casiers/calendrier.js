@@ -10,12 +10,12 @@
     const s = V.semaine(ici());
     return (
       VE.nav(VE.date.entre(s[0], s[6]), 'reculer', { apres: s[6] < auj }) +
-      V.servis(D.etat)
-        .map(c => {
+      `<div class="ve-pile" data-periode="${s[0]}" data-genre="semaine">${V.servis(D.etat)
+        .map((c, n0) => {
           const n = s.filter(d => V.fait(D.etat, c, d)).length;
-          return `<section class="carte ve-pile ve-pile--serree"><div class="ve-entre"><h3 class="ve-rang">${VE.tuile(c)}<span class="t-fort">${esc(c.nom)}</span></h3><span class="t-petit t-second">${VE.pluriel(n, 'jour')}</span></div><div class="ve-sem">${s.map((d, i) => `<div class="ve-sem__jour"><span${d === auj ? ' data-auj' : ''}>${VE.JOURS[i]}</span>${VE.jour(c, d, auj)}</div>`).join('')}</div></section>`;
+          return `<section class="carte ve-pile ve-pile--serree"${n0 ? ` data-rang="casier ${n0}"` : ''}><div class="ve-entre"><h3 class="ve-rang">${VE.tuile(c)}<span class="t-fort">${esc(c.nom)}</span></h3><span class="t-petit t-second">${VE.pluriel(n, 'jour')}</span></div><div class="ve-sem"${n0 ? '' : ` data-rang="${s[0]}" data-choisi`}>${s.map((d, i) => `<div class="ve-sem__jour"><span${d === auj ? ' data-auj' : ''}>${VE.JOURS[i]}</span>${VE.jour(c, d, auj)}</div>`).join('')}</div></section>`;
         })
-        .join('')
+        .join('')}</div>`
     );
   }
   /* un jour qu'on touche : coché ou décoché */
@@ -24,12 +24,18 @@
     return `<button class="ve-jour" type="button" role="checkbox" aria-checked="${on}" aria-label="${esc(c.nom)}, ${esc(VE.date.long(d))}" data-a="cocherCalendrier" data-id="${c.id}" data-d="${d}" data-cle="${c.id}${d}" data-long${d === auj ? ' data-auj' : ''}${d > auj ? ' disabled' : ''} ${VE.fond(c.c)}>${on ? P('cocher') : +d.slice(8)}</button>`;
   };
   VE.mois = (c, d0, auj) => {
-    const l = V.mois(d0);
-    return `<div class="ve-mois">${VE.JOURS.map((j, i) => `<span class="ve-mois__nom"><span aria-hidden="true">${j}</span><span class="lecteur">${VE.NOMS_JOURS[i]}</span></span>`).join('')}${'<span></span>'.repeat(V.rang(l[0]))}${l
+    const l = V.mois(d0),
+      choisie = V.lundi(ici()),
+      // chaque jour sait dans quelle semaine il est : d'une vue à l'autre, la même ligne reste
+      rang = d => ` data-rang="${V.lundi(d)}"${V.lundi(d) === choisie ? ' data-choisi' : ''}`;
+    return `<div class="ve-mois">${VE.JOURS.map((j, i) => `<span class="ve-mois__nom"><span aria-hidden="true">${j}</span><span class="lecteur">${VE.NOMS_JOURS[i]}</span></span>`).join('')}${`<span${rang(l[0])}></span>`.repeat(V.rang(l[0]))}${l
       .map(d => {
-        if (c) return VE.jour(c, d, auj).replace(P('cocher'), String(+d.slice(8)));
+        if (c)
+          return VE.jour(c, d, auj)
+            .replace(P('cocher'), String(+d.slice(8)))
+            .replace('<button', '<button' + rang(d));
         const faits = D.etat.casiers.filter(x => V.fait(D.etat, x, d));
-        return `<button class="ve-jour ve-jour--tous" type="button" data-a="jour" data-d="${d}" data-cle="${d}"${d === auj ? ' data-auj' : ''}${d > auj ? ' disabled' : ''} aria-label="${esc(VE.date.long(d))}, ${faits.length ? VE.pluriel(faits.length, 'casier coché', 'casiers cochés') : 'rien de coché'}">${+d.slice(8)}<span class="ve-points">${faits
+        return `<button class="ve-jour ve-jour--tous" type="button"${rang(d)} data-a="jour" data-d="${d}" data-cle="${d}"${d === auj ? ' data-auj' : ''}${d > auj ? ' disabled' : ''} aria-label="${esc(VE.date.long(d))}, ${faits.length ? VE.pluriel(faits.length, 'casier coché', 'casiers cochés') : 'rien de coché'}">${+d.slice(8)}<span class="ve-points">${faits
           .slice(0, 5)
           .map(x => `<i ${VE.fond(x.c)}></i>`)
           .join('')}</span></button>`;
@@ -50,7 +56,7 @@
     return (
       choisi +
       VE.nav(VE.date.mois(d), 'reculer', { apres: l[l.length - 1] < auj }) +
-      `<div class="carte">${VE.mois(c, d, auj)}</div>` +
+      `<div class="carte"><div data-periode="${d.slice(0, 7)}" data-genre="mois">${VE.mois(c, d, auj)}</div></div>` +
       (c
         ? VE.liste([
             VE.ligne({
@@ -89,7 +95,7 @@
     return (
       choisi +
       VE.nav(a, 'reculer', { apres: a < auj.slice(0, 4) }) +
-      `<div class="carte"><div class="ve-an">${blocs}</div></div>` +
+      `<div class="carte"><div class="ve-an" data-periode="${a}" data-genre="annee">${blocs}</div></div>` +
       VE.liste([
         VE.ligne({
           avant: c ? VE.tuile(c) : VE.case('agenda'),

@@ -72,28 +72,41 @@
       }${donner}</div>`
     );
   };
-  BV.A.lireAvisProf = async (d, a) => {
+  /* un panneau dont le contenu vient du serveur : il s'ouvre au toucher et se remplit ensuite. Rend son corps et ce qui a
+     été lu, ou rien s'il a été fermé ou si la lecture a échoué. */
+  const panneauLu = async (titre, demander) => {
+    const p = BV.panneau(titre, `<div data-lu>${window.Socle.roue('Chargement')}</div>`),
+      zone = p.querySelector('[data-lu]'),
+      la = () => zone.isConnected && p.open && p.dataset.sortie === undefined;
     try {
-      const r = live() ? await window.Socle.occupe(a, () => publics(d.id, 500)) : lus['p ' + d.id];
-      BV.panneau('Tous les avis', A.chiffres(r));
+      const r = await demander();
+      if (la()) return { p, zone, r };
     } catch (e) {
+      if (!la()) return;
+      BV.fermerPanneau();
       rate(e);
     }
   };
-  BV.A.noterProf = async (d, a) => {
+  // rien à rendre : le bouton n'est pas tenu, un panneau refermé pendant la lecture peut se rouvrir
+  BV.A.lireAvisProf = d => void lireTous(d);
+  BV.A.noterProf = d => void noterProf(d);
+  const lireTous = async d => {
+    const o = await panneauLu('Tous les avis', async () => (live() ? publics(d.id, 500) : lus['p ' + d.id]));
+    if (o) o.zone.innerHTML = A.chiffres(o.r);
+  };
+  const noterProf = async d => {
     const x = mien(d.id)[+d.i];
     if (!x) return;
     const adresse = '/api/public/resa/avis';
-    let info;
-    try {
-      info = live()
-        ? await window.Socle.occupe(a, () => D.api(`${adresse}?t=${enc(x.t)}`))
-        : { coach: M.nom(d.id), prenom: x.prenom, seances: 12, depuis: BV.auj().slice(0, 7) };
-    } catch (e) {
-      return rate(e);
-    }
-    const p = BV.panneau('Ton avis', '<div data-avis-form></div>');
-    A.donner(p.querySelector('[data-avis-form]'), {
+    const o = await panneauLu('Ton avis', async () =>
+      live()
+        ? D.api(`${adresse}?t=${enc(x.t)}`)
+        : { coach: M.nom(d.id), prenom: x.prenom, seances: 12, depuis: BV.auj().slice(0, 7) }
+    );
+    if (!o) return;
+    const { p, zone, r: info } = o;
+    zone.innerHTML = '';
+    A.donner(zone, {
       info,
       titre: A.titrer(p),
       ko: n => `buvette/ko/${n}.webp`,

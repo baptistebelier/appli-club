@@ -139,7 +139,7 @@
   DJ.A.copierCodeAvis = async () => {
     try {
       await navigator.clipboard.writeText(code());
-      S.message({ etat: 'reussi', titre: 'Code copié' });
+      S.message({ etat: 'reussi', titre: 'Code copié', local: true });
     } catch (e) {
       S.message({ etat: 'erreur', titre: 'Copie impossible', detail: 'Sélectionne le code et copie-le à la main.' });
     }
@@ -164,7 +164,7 @@
   const un = id => E.d.l.find(x => x.id === id);
   DJ.A.avantAvis = (d, a) => {
     const oui = !un(d.id).av;
-    faire(a, { quoi: 'avant', id: d.id, oui }, oui ? 'Avis mis en avant' : 'Avis remis à sa place');
+    return faire(a, { quoi: 'avant', id: d.id, oui }, oui ? 'Avis mis en avant' : 'Avis remis à sa place');
   };
   DJ.A.remettreAvis = (d, a) => faire(a, { quoi: 'masquer', id: d.id, motif: '' }, 'Texte affiché de nouveau');
   DJ.A.repondreAvis = d => {
@@ -198,15 +198,11 @@
   document.addEventListener('change', async ev => {
     const i = ev.target.closest('[data-avis-ou]');
     if (!i) return;
-    const boite = i.closest('.interrupteur');
-    boite.setAttribute('aria-busy', 'true');
     try {
-      await agir({ quoi: 'reglages', reglages: { ...E.d.reglages, [i.dataset.avisOu]: i.checked } });
+      await S.bascule(i, on => agir({ quoi: 'reglages', reglages: { ...E.d.reglages, [i.dataset.avisOu]: on } }));
     } catch (e) {
-      i.checked = !i.checked;
       rate(e);
     }
-    boite.removeAttribute('aria-busy');
   });
   R.garder('avis-google', async v => {
     await agir({ quoi: 'reglages', reglages: { ...E.d.reglages, google: v.google.trim() } });

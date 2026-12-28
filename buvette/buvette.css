@@ -81,7 +81,7 @@ button.ligne { width: 100%; text-align: left; }
 .bv-sur-fonce { flex: 1 1 0; min-width: 0; min-height: var(--size-button); padding: 0 var(--space-4); border: 0; border-radius: var(--radius-inner); background: var(--c-structure-raised); color: var(--c-on-structure); font: var(--t-corps-fort); cursor: pointer; }
 .bv-fonce__reponse .bv-sur-fonce { flex: none; }
 .bv-sur-fonce--oui { background: var(--c-structure-accent); color: var(--c-structure); }
-.bv-sur-fonce:active { transform: scale(0.97); }
+.bv-sur-fonce:is(:active, [data-tenu]) { transform: scale(0.97); }
 .bv-sur-fonce:focus-visible, .bv-fonce__corps:focus-visible { outline: 2px solid var(--c-structure-accent); outline-offset: 2px; }
 .bv-solde { gap: 0.25rem; }
 .bv-solde__n { font: var(--t-affiche); font-size: clamp(2.5rem, 12vw, 4rem); line-height: 1.1; color: var(--c-on-structure); }

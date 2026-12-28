@@ -74,7 +74,7 @@
 .pi-cal__tete .bouton-picto, .pi-saison--fin .bouton-picto { background: none; box-shadow: none; }
 .pi-cal__jours { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 0.25rem; }
 .pi-cal__jours > span { padding-block: 0.25rem; font: var(--t-petit); color: var(--c-text-secondary); text-align: center; }
-.pi-cal__jour { display: grid; place-content: center; justify-items: center; min-width: 0; min-height: 3.25rem; padding: 0; border: 0; border-radius: var(--radius-inner); background: none; color: var(--c-text); font: var(--t-corps); font-variant-numeric: tabular-nums; }
+.pi-cal__jour { display: grid; place-content: center; justify-items: center; min-width: 0; min-height: 3.25rem; padding: 0; border: 0; border-radius: calc(var(--radius-card) - 0.625rem); background: none; color: var(--c-text); font: var(--t-corps); font-variant-numeric: tabular-nums; }
 .pi-cal__jour > b { font: var(--t-petit-fort); font-size: 0.75rem; }
 .pi-cal__jour > em { display: none; }
 .pi-cal__jour[data-plein] { background: var(--c-structure-raised); color: var(--c-on-structure); font: var(--t-corps-fort); }

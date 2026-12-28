@@ -10,22 +10,29 @@
     esc = PI.esc,
     E = window.Engine;
   const rien = () => {};
-  let carnet = { tid: '', tel: {}, mail: {} };
+  let carnet = { tid: '', tel: {}, mail: {} },
+    notes = 0; // un contact noté pendant une lecture : cette lecture est dépassée
+  const connu = () => carnet.tid === D.tid;
+  /* rend faux si le serveur n'a pas répondu et que rien n'était connu */
   const lireCarnet = async () => {
-    if (D.mode !== 'live') return (carnet = carnet.tid === D.tid ? carnet : { tid: D.tid, tel: {}, mail: {} });
-    const r = await fetch('/api/t/' + encodeURIComponent(D.tid) + '/tels', { credentials: 'include' }).catch(
-      () => null
-    );
-    if (r && r.ok) carnet = Object.assign({ tid: D.tid }, await r.json());
-    else {
-      if (carnet.tid !== D.tid) carnet = { tid: D.tid, tel: {}, mail: {} };
+    const tid = D.tid,
+      n = notes;
+    if (D.mode !== 'live') {
+      if (!connu()) carnet = { tid, tel: {}, mail: {} };
+      return true;
+    }
+    const r = await fetch('/api/t/' + encodeURIComponent(tid) + '/tels', { credentials: 'include' }).catch(() => null);
+    const lu = r && r.ok && (await r.json().catch(() => null));
+    if (tid !== D.tid) return false;
+    if (lu) {
+      if (n === notes) carnet = Object.assign({ tid }, lu);
+    } else
       window.Socle.message({
         etat: 'erreur',
         titre: 'Les téléphones ne se chargent pas',
         detail: 'Réessaie dans un instant.'
       });
-    }
-    return carnet;
+    return connu();
   };
   const chiffres = t => String(t || '').replace(/[^\d+]/g, '');
   const contacts = ids => ({
@@ -59,7 +66,7 @@
   let enCours = null;
   function liens() {
     const { ids } = enCours,
-      c = contacts(ids),
+      c = connu() ? contacts(ids) : { tel: [], mail: [] },
       corps = encodeURIComponent(enCours.texte),
       suj = encodeURIComponent(objet()),
       cci = c.mail.map(encodeURIComponent).join(','),
@@ -107,22 +114,27 @@
   };
   async function ecrire(g, ids) {
     if (D.simu) return PI.pasEnSimu('En simulation, aucun message ne part');
-    await lireCarnet();
     enCours = { ids, texte: texte(g) };
-    const sans = ids.filter(id => !contacts([id]).tel.length && !contacts([id]).mail.length);
-    PI.panneau(
+    const sans = () => ids.filter(id => !contacts([id]).tel.length && !contacts([id]).mail.length),
+      suite = () =>
+        `<div class="liste" data-liens-envoi>${liens()}</div>${
+          connu() && sans().length
+            ? `<p class="t-petit t-second">Sans téléphone ni e-mail : ${esc(sans().map(M.nomPaire).join(', '))}. Touche leur nom dans la liste pour les ajouter.</p>`
+            : ''
+        }`,
+      attend = D.mode === 'live' && !connu();
+    // le message se relit tout de suite ; les adresses arrivent dessous
+    const p = PI.panneau(
       'Convoquer',
       PI.form(
         PI.champ('message', 'Message', enCours.texte, { long: true, lignes: 9 }) +
-          `<div class="liste" data-liens-envoi>${liens()}</div>${
-            sans.length
-              ? `<p class="t-petit t-second">Sans téléphone ni e-mail : ${esc(sans.map(M.nomPaire).join(', '))}. Touche leur nom dans la liste pour les ajouter.</p>`
-              : ''
-          }<button class="bouton bouton--discret bouton--plein" type="button" data-a="copierMessage">Copier le message</button>`
+          `<div class="pi-form" data-suite-envoi>${attend ? window.Socle.roue('Lecture des contacts…') : suite()}</div><button class="bouton bouton--discret bouton--plein" type="button" data-a="copierMessage">Copier le message</button>`
       ),
       `<button class="bouton bouton--principal bouton--plein" type="button" data-a="convoques">${P('cocher')}<span class="bouton__nom">C’est envoyé</span></button>`,
       `${PI.heure(g.convoc)} · ${PI.pluriel(ids.length, 'paire')}`
     );
+    const zone = p.querySelector('[data-suite-envoi]');
+    lireCarnet().then(() => zone.isConnected && (zone.innerHTML = suite()));
   }
   document.addEventListener('input', ev => {
     if (!enCours || !ev.target.matches('#pi-panneau [name="message"]')) return;
@@ -140,9 +152,21 @@
   };
 
   /* ---------- téléphones et e-mails d'une paire ---------- */
-  PI.A.contactsPaire = async d => {
+  // rien à rendre : le bouton n'est pas tenu, le panneau refermé pendant la lecture peut se rouvrir
+  PI.A.contactsPaire = d => void contactsPaire(d);
+  const contactsPaire = async d => {
     if (D.simu) return PI.pasEnSimu('Pas de contacts en simulation');
-    await lireCarnet();
+    if (D.mode === 'live' && !connu()) {
+      const z = PI.panneau(
+          'Téléphones et e-mails',
+          `<div data-attend>${window.Socle.roue('Lecture des contacts…')}</div>`
+        ),
+        attend = z.querySelector('[data-attend]'),
+        lu = await lireCarnet();
+      if (!attend.isConnected || !z.open) return; // le panneau a été fermé ou remplacé entre-temps
+      // jamais un formulaire vide à la place de vrais numéros
+      if (!lu) return PI.fermerPanneau();
+    } else await lireCarnet();
     const p = M.paire(d.id),
       t = (carnet.tel || {})[d.id] || [],
       m = (carnet.mail || {})[d.id] || [];
@@ -167,6 +191,7 @@
     const tels = [o.tel0, o.tel1],
       mails = [o.mail0, o.mail1];
     D.agir('pair/tel', { id: d.id, tels, mails }).then(() => {
+      notes++;
       carnet.tel = Object.assign({}, carnet.tel, { [d.id]: tels });
       carnet.mail = Object.assign({}, carnet.mail, { [d.id]: mails });
       PI.fermerPanneau();

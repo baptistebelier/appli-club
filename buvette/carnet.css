@@ -2,7 +2,7 @@
 .bv-ressentis { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: var(--space-1); }
 .bv-ressentis button { display: grid; justify-items: center; gap: 0.25rem; min-width: 0; padding: var(--space-2) 0; border: 0; border-radius: var(--radius-inner); background: none; color: inherit; font: var(--t-petit); cursor: pointer; }
 .bv-ressentis img { width: min(100%, 3rem); height: auto; transition: transform var(--duree-courte) var(--ease-vif); }
-.bv-ressentis button:active img { transform: scale(0.9); }
+.bv-ressentis button:is(:active, [data-tenu]) img { transform: scale(0.9); }
 .bv-ressentis [aria-pressed="true"] { background: var(--c-primary); color: var(--c-on-primary); font: var(--t-petit-fort); }
 .bv-ressentis button:focus-visible, .bv-choix:focus-visible, .bv-joueur:focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }
 
@@ -70,7 +70,7 @@
 .bv-echelle__barres button:focus-visible { outline: 2px solid var(--c-text); outline-offset: 2px; }
 .bv-echelle__barres i { width: 100%; height: calc(var(--n) * 20%); border-radius: 0.5rem; background: var(--c-sunken); transition: background var(--duree-courte), transform var(--duree-courte) var(--ease-vif); transform-origin: bottom; }
 .bv-echelle__barres [data-plein] i { background: var(--c-primary); }
-.bv-echelle__barres button:active i { transform: scaleY(0.92); }
+.bv-echelle__barres button:is(:active, [data-tenu]) i { transform: scaleY(0.92); }
 .bv-echelle__bouts { display: flex; justify-content: space-between; }
 .bv-jauge { display: grid; grid-template-columns: minmax(0, 1fr) auto 4rem; align-items: end; gap: 0.75rem; font: var(--t-corps); }
 .bv-jauge b { font: var(--t-corps-fort); }

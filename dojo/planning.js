@@ -51,7 +51,7 @@
     const v = vue(),
       semaine = v !== 'jour',
       pas = (n, mot, picto) =>
-        `<button class="bouton-picto" type="button" data-a="planPas" data-n="${n}" aria-label="${semaine ? 'Semaine ' + mot + 'e' : 'Jour ' + mot}">${P(picto)}</button>`,
+        `<button class="bouton-picto" type="button" data-a="planPas" data-n="${n}" data-pas="${n}" aria-label="${semaine ? 'Semaine ' + mot + 'e' : 'Jour ' + mot}">${P(picto)}</button>`,
       auj = jour() !== DJ.auj(),
       retour = `<button class="bouton bouton--surface bouton--petit" type="button" data-a="planAuj">Aujourd’hui</button>`;
     return `<div class="dj-plan-barre">
@@ -81,6 +81,7 @@
       tournois = M.tournois(j);
     return (
       bande +
+      `<div data-periode="${j}" data-genre="jour"><div data-rang="${j}" data-choisi>` +
       (conge ? `<p class="carte dj-conge">${P('agenda')}${esc(conge.nom || 'Vacances')}</p>` : '') +
       (bloques.length
         ? `<div class="liste dj-bloques">${bloques.map(b => `<button class="ligne" type="button" data-a="creneau" data-id="${esc(b.c.id)}" data-jour="${j}"><span class="dj-heure">${DJ.heure(b.du)}</span><span class="ligne__textes"><span class="ligne__titre">${esc(DJ.nomCreneau(b.c))}</span><span class="ligne__detail">Jusqu’à ${DJ.heure(b.au)}</span></span>${P('interdit')}</button>`).join('')}</div>`
@@ -92,7 +93,8 @@
           : DJ.etat('agenda', 'Pas de séance ce jour-là', 'Choisis un autre jour ou pose un nouveau cours.')) +
       (tournois.length
         ? `<h2 class="dj-section">Au club</h2><div class="liste">${tournois.map(DJ.ligneTournoi).join('')}</div>`
-        : '')
+        : '') +
+      '</div></div>'
     );
   }
 
@@ -153,7 +155,7 @@
           const n = DJ.date(d).getDate(),
             c = DJ.congeDu(d),
             nom = trois ? DJ.maj(B.jour(d)) : tel ? DJ.maj(B.jour(d))[0] : B.jour(d).slice(0, 3),
-            attrs = `class="dj-semaine__jour"${c ? ` data-conge title="${esc(c.nom || 'Vacances')}"` : ''}${d === DJ.auj() ? ' aria-current="date"' : ''}`;
+            attrs = `class="dj-semaine__jour" data-rang="${d}"${d === jour() ? ' data-choisi' : ''}${c ? ` data-conge title="${esc(c.nom || 'Vacances')}"` : ''}${d === DJ.auj() ? ' aria-current="date"' : ''}`;
           return toucher
             ? `<button type="button" ${attrs} data-a="planTouche" data-id="${d}" aria-pressed="${d === jour()}" aria-label="${esc(DJ.jourLong(d))}"><span>${nom}</span><b>${n}</b></button>`
             : `<span ${attrs}>${nom} ${n}</span>`;
@@ -210,7 +212,7 @@
               `<button class="dj-bloc dj-bloc--tournoi" type="button" data-a="tournoi" data-id="${esc(b.id)}" data-dans="${esc(b.dans || '')}" style="${pos.get('t:' + b.id)}top:${y(b.du)};height:calc(${(b.au - b.du) / 60} * var(--pas) - 3px)" title="${esc(b.nom)}">${nomme(b.nom)}<span>${DJ.heure(b.du)} · /Pista${DJ.D.tous ? ' · ' + esc(DJ.D.nomDe(b.dans)) : ''}</span></button>`
           )
           .join('');
-        return `<div class="dj-semaine__col" data-jour="${d}"${toucher && d === jour() ? ' data-ici' : ''} data-h0="${h0}" data-h1="${h1}"${DJ.congeDu(d) ? ' data-conge' : ''} style="height:${haut}">${traits.join('')}${blocsT}${bloques}${blocs}</div>`;
+        return `<div class="dj-semaine__col" data-rang="${d}" data-jour="${d}"${toucher && d === jour() ? ' data-ici' : ''} data-h0="${h0}" data-h1="${h1}"${DJ.congeDu(d) ? ' data-conge' : ''} style="height:${haut}">${traits.join('')}${blocsT}${bloques}${blocs}</div>`;
       })
       .join('');
     // tournois sans heure de début (tournois internes sur plusieurs semaines) : au-dessus de la grille
@@ -315,13 +317,15 @@
             }))
           )
           .sort((a, b) => a.m - b.m);
-        return `<section class="dj-semliste__jour"${d === DJ.auj() ? ' aria-current="date"' : ''} aria-label="${esc(DJ.jourLong(d))}"><span class="tri-heure"><b>${DJ.date(d).getDate()}</b>${B.jourCourt(d)}</span><div>${conge ? `<p>${esc(conge.nom || 'Vacances')}${lignes.length ? '' : ', pas de cours'}</p>` : ''}${lignes.length ? lignes.map(x => x.html).join('') : conge ? '' : '<p>Pas de cours</p>'}</div></section>`;
+        return `<section class="dj-semliste__jour" data-rang="${d}"${d === jour() ? ' data-choisi' : ''}${d === DJ.auj() ? ' aria-current="date"' : ''} aria-label="${esc(DJ.jourLong(d))}"><span class="tri-heure"><b>${DJ.date(d).getDate()}</b>${B.jourCourt(d)}</span><div>${conge ? `<p>${esc(conge.nom || 'Vacances')}${lignes.length ? '' : ', pas de cours'}</p>` : ''}${lignes.length ? lignes.map(x => x.html).join('') : conge ? '' : '<p>Pas de cours</p>'}</div></section>`;
       })
       .join('')}</div>`;
   }
   const vueSemaine = () => {
     const v = DJ.affichage('planning');
-    return v === 'b' ? liste() : v === 'c' ? grille(true) : grille(false) + (DJ.large() ? '' : jourEntier());
+    return `<div data-periode="${lundi()}" data-genre="semaine">${v === 'b' ? liste() : grille(v === 'c')}</div>${
+      v !== 'b' && v !== 'c' && !DJ.large() ? jourEntier() : ''
+    }`;
   };
 
   DJ.ECRANS.planning = {
@@ -371,15 +375,21 @@
     if (!bloc || ev.button || ev.pointerType === 'touch') return;
     const x0 = ev.clientX,
       y0 = ev.clientY,
+      haut0 = scrollY,
       prise = y0 - bloc.getBoundingClientRect().top;
-    let cible = null;
+    let cible = null,
+      vise = null;
     const bouge = e => {
       if (!DJ.enGlisse) {
         if (Math.hypot(e.clientX - x0, e.clientY - y0) < 6) return;
         DJ.enGlisse = true;
         bloc.classList.add('dj-bloc--glisse');
+        vise = document.createElement('span');
+        vise.className = 'dj-vise';
+        vise.style.height = bloc.offsetHeight + 'px';
       }
       e.preventDefault();
+      bloc.style.transform = `translate(${e.clientX - x0}px, ${e.clientY - y0 + scrollY - haut0}px)`;
       const cols = [...document.querySelectorAll('.dj-semaine__col')],
         col = cols.find(c => {
           const r = c.getBoundingClientRect();
@@ -388,10 +398,8 @@
       if (!col) return;
       const m = minutesA(col, e.clientY - prise, 15);
       cible = { jour: col.dataset.jour, m };
-      if (bloc.parentElement !== col) col.appendChild(bloc);
-      bloc.style.left = '2px';
-      bloc.style.width = 'calc(100% - 4px)';
-      bloc.style.top = `calc(${(m - col.dataset.h0 * 60) / 60} * var(--pas))`;
+      if (vise.parentElement !== col) col.appendChild(vise);
+      vise.style.top = `calc(${(m - col.dataset.h0 * 60) / 60} * var(--pas))`;
       bloc.querySelector('span:not(.lecteur)').textContent = DJ.heure(m);
     };
     const fin = annule => {
@@ -403,9 +411,16 @@
       DJ.enGlisse = false;
       vientDeGlisser = true;
       setTimeout(() => (vientDeGlisser = false), 50);
+      if (vise) vise.remove();
       const x = M.trouver(bloc.dataset.glisse);
-      if (!annule && x && cible && (cible.jour !== x.d || cible.m !== DJ.minutes(x.h)))
-        poser(x, cible.jour, DJ.heure(cible.m));
+      // du curseur jusqu'à sa case, ou retour à sa place si rien ne change
+      const r = bloc.getBoundingClientRect(),
+        vers = id => window.Socle.transitions.deplacer([{ sel: selBloc(id), r }]);
+      vers(bloc.dataset.glisse);
+      if (!annule && x && cible && (cible.jour !== x.d || cible.m !== DJ.minutes(x.h))) {
+        vers(idAu(x, cible.jour));
+        if (!poser(x, cible.jour, DJ.heure(cible.m))) vers(x.id);
+      }
       DJ.dessiner();
     };
     const lache = () => fin(false),
@@ -416,9 +431,12 @@
     addEventListener('pointercancel', stop);
     addEventListener('keydown', echap);
   });
+  const selBloc = id => `.dj-bloc[data-glisse="${CSS.escape(id)}"]`;
+  /* le nom d'une séance finit par son jour */
+  const idAu = (x, d) => (x.id.endsWith(x.d) ? x.id.slice(0, -10) + d : x.id);
   function poser(x, jour2, h) {
     if (M.inscriptionsFigees(x.id)) return;
-    const refus = t => window.Socle.message({ etat: 'erreur', titre: t });
+    const refus = t => void window.Socle.message({ etat: 'erreur', titre: t });
     if (jour2 !== x.d && M.seances(jour2, jour2, 'tous').some(s => s.g.id === x.g.id))
       return refus('Ce groupe a déjà une séance ce jour-là');
     const m = DJ.minutes(h),
@@ -438,6 +456,7 @@
       action: {
         nom: 'Annuler',
         faire: msg => {
+          window.Socle.transitions.deplacer([{ sel: selBloc(x.id), de: selBloc(idAu(x, jour2)) }]);
           DJ.D.modifier(coll, x.g.id, g => {
             Object.keys(g).forEach(k => k in avant || delete g[k]);
             Object.assign(g, avant);
@@ -451,6 +470,7 @@
         }
       }
     });
+    return true;
   }
 
   DJ.A.planJour = d => {

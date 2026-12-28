@@ -79,6 +79,11 @@
   };
   BV.A.barPlus = d => compter(d.id, 1);
   BV.A.barMoins = d => compter(d.id, -1);
+  /* la barre du bas mène à la commande : la précision, le total et « Réserver » */
+  BV.A.barVoir = () => {
+    const c = document.querySelector('.bv-panier');
+    if (c) c.scrollIntoView({ block: 'end', behavior: window.Socle.transitions.reduit() ? 'auto' : 'smooth' });
+  };
   BV.A.barReserver = () => {
     if (!jourOuvert(E.d)) return BV.dire('Trop tard', 'On réserve jusqu’à la veille.', 'erreur');
     const note = (document.querySelector('.bv-panier input') || {}).value || '';

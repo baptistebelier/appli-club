@@ -14,7 +14,7 @@
   const aimer = p => {
     const n = (p.likers || []).length,
       oui = M.aime(p);
-    return `<button class="bv-coeur" type="button" data-a="aimer" data-id="${esc(p.id)}" aria-pressed="${oui}" aria-label="${oui ? 'Ne plus aimer' : 'Aimer'}">${P('coeur')}${n || 'J’aime'}</button>`;
+    return `<button class="bv-coeur" type="button" data-a="aimer" data-id="${esc(p.id)}" aria-pressed="${oui}" aria-label="${oui ? 'Ne plus aimer' : 'Aimer'}">${P('coeur')}${n ? BV.defile(n) : 'J’aime'}</button>`;
   };
   const auteur = p => BV.tetePub(p, aimer(p));
   const medias = p =>

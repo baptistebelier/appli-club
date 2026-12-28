@@ -47,8 +47,9 @@
     PI.S.id = decodeURIComponent(reste.join('/'));
     // sur grand écran, un réglage s'ouvre à côté de la liste : on reste sur l'écran de la liste
     const p = PI.ECRANS[(PI.ECRANS[PI.S.vue] || {}).parent];
+    PI.S.aCote = '';
     if (p && p.choisir && !PI.ECRANS[PI.S.vue].seul && cote.matches) {
-      p.choisir(PI.S.id);
+      p.choisir((PI.S.aCote = PI.S.id));
       PI.S.vue = PI.ECRANS[PI.S.vue].parent;
       PI.S.id = '';
     }
@@ -196,6 +197,13 @@
       detail: '.reglages-deux > :last-child, .pi-j-deux > :last-child'
     });
   }
+  const sorte = v => {
+    try {
+      return PI.affichage(v);
+    } catch (e) {
+      return ''; // cette page n'a qu'un affichage
+    }
+  };
   function dessiner(nouvelEcran) {
     if (!PI.ECRANS[PI.S.vue]) lireAdresse();
     // les écrans du jour J ne connaissent que le tournoi homologué : une animation ouvre le sien
@@ -209,8 +217,12 @@
       racine = document.getElementById('pi');
     const venu = racine.dataset.vue || '',
       finir = window.Socle.avantDessin(racine, venu),
-      placer = window.Colonnes.avant(racine, page);
+      placer = window.Colonnes.avant(racine, page),
+      // un score saisi ne ramène pas le tableau à son premier tour
+      arbres = nouvelEcran ? [] : [...page.querySelectorAll('.pi-arbre')].map(a => a.scrollLeft);
     racine.dataset.vue = PI.S.vue;
+    const aCote = PI.S.aCote && '-' + (PI.S.vue === 'reglages' ? PI.S.aCote : 'fiche');
+    page.dataset.ecran = PI.S.vue + sorte(PI.S.vue) + (PI.S.vue === 'reglage' ? '-' + PI.S.id : aCote || '');
     racine.classList.toggle('sans-entree', !nouvelEcran);
     racine.classList.toggle('pi--sous-page', !!e.parent);
     racine.classList.toggle('pi--sans-barre', D.mode === 'chargement' || D.mode === 'erreur');
@@ -280,6 +292,7 @@
       return n;
     };
     scrollTo(0, haut);
+    page.querySelectorAll('.pi-arbre').forEach((a, i) => (a.scrollLeft = arbres[i] || 0));
     placer(nouvelEcran);
     finir(PI.S.vue, { nouvel: nouvelEcran, sens: Math.sign(rang(PI.S.vue) - rang(venu)) });
     if (nouvelEcran) page.focus({ preventScroll: true });
@@ -317,6 +330,7 @@
         window.Socle.fermer(f);
         ok(b.dataset.choix === '1');
       };
+      f.oncancel = () => ok(false); // Échap : c'est non, et le bouton qui attendait la réponse se relâche
       window.Socle.ouvrir(f);
     });
   /* une action qui a marché, avec « Annuler » pendant 5 s */
@@ -353,7 +367,7 @@
     const a = ev.target.closest('[data-a]');
     if (a && PI.A[a.dataset.a]) {
       ev.preventDefault();
-      PI.A[a.dataset.a](a.dataset, a, ev);
+      window.Socle.geste(a, () => PI.A[a.dataset.a](a.dataset, a, ev));
     }
   });
   PI.A.retour = () => {
@@ -433,11 +447,9 @@
         detail: `« ${t ? t.name : 'Ce tournoi'} » n’existe que dans la liste.`
       });
     if (PI.vueDe(t) !== 'tournoi') return PI.aller(PI.vueDe(t), d.id);
-    const ouvert = D.ouvrir(d.id);
-    if (PI.large()) return PI.aller('tournoi', d.id); // l'écran vient tout de suite, en squelette s'il le faut
-    await ouvert;
+    D.ouvrir(d.id); // l'écran vient tout de suite, en squelette s'il le faut
     // au téléphone : le jour J s'ouvre sur les terrains, un tournoi pas encore tiré sur sa préparation
-    const etapes = PI.large() || !D.T || !D.T.draw || !D.T.draw.built;
+    const etapes = PI.large() || !(D.T ? D.T.draw && D.T.draw.built : t && t.drawn);
     PI.aller(etapes ? 'tournoi' : 'terrains', etapes ? d.id : '');
   };
 

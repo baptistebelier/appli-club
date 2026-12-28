@@ -1,6 +1,6 @@
-/* Nouvelle /Dojo — dojo/eleves.js : les Élèves et la fiche d'un élève (maquettes Figma 19:943 et 124:2).
-   Sur ordinateur, la liste à gauche et la fiche à droite ; au téléphone, la fiche s'ouvre en sous-page.
-   La fiche a trois affichages (fiches.js) ; son dossier complet, section par section, s'ouvre depuis elle.
+/* Nouvelle /Dojo — dojo/eleves.js : les Élèves (maquette Figma 19:943) et ce que dit la fiche d'un élève.
+   Sur ordinateur, la liste à gauche et la fiche à droite ; au téléphone et sur iPad debout, la fiche s'ouvre en sous-page.
+   La fiche elle-même (ses trois affichages, ses parties) est dans fiches.js.
    Les packs et ce qu'il reste à payer viennent de REGLES.resumeAchats : le même calcul que le serveur et /Buvette. */
 (function () {
   const DJ = window.DJ,
@@ -148,148 +148,75 @@
     );
     return [...vues.values()].sort((a, b) => b.d.localeCompare(a.d) || DJ.minutes(b.h) - DJ.minutes(a.h));
   };
-  function ongletSeances(k) {
-    const auj = DJ.auj(),
-      recent = DJ.plus(auj, -60),
-      avenir = M.seances(auj, DJ.plus(auj, 30), 'tous')
-        .filter(x => M.eleves(x.g).includes(k))
-        .slice(0, 4),
-      passees = M.historique(k),
-      faites = S.tout === k ? passees : passees.slice(0, 8);
-    const ligne = x => {
-      const p = x.seule ? x.s.pres[k] : M.presences(x)[k],
-        etiq =
-          x.d < auj
-            ? p === 'A'
-              ? `<span class="etiquette etiquette--neutre">Absent</span>`
-              : p === 'E'
-                ? `<span class="etiquette etiquette--neutre">Excusé</span>`
-                : !p
-                  ? `<span class="etiquette etiquette--attention">${P('attention')}Appel à faire</span>`
-                  : x.d >= recent && !(x.s && x.s.recap)
-                    ? `<span class="etiquette etiquette--attention">${P('attention')}Bilan à écrire</span>`
-                    : ''
-            : '',
-        regle = DJ.etiqReglement(x, k);
-      const an = x.d.slice(0, 4) === auj.slice(0, 4) ? '' : ' ' + x.d.slice(0, 4),
-        [debut, fin] = x.seule
-          ? ['<div class="ligne">', '</div>']
-          : [`<a class="ligne" href="#/seance/${encodeURIComponent(x.id)}">`, P('droite', 'ligne__chevron') + '</a>'];
-      return `${debut}<span class="dj-heure">${esc(x.h.replace(/\s*h\s*00$/, ' h'))}</span><span class="ligne__textes"><span class="ligne__titre">${esc(DJ.jourLong(x.d) + an)}</span><span class="ligne__detail">${esc([x.s && x.s.theme, x.g.name].filter(Boolean).join(' · '))}</span>${etiq || regle ? `<span class="dj-etiquettes">${regle}${etiq}</span>` : ''}</span>${fin}`;
-    };
-    if (!avenir.length && !passees.length)
-      return DJ.etat('agenda', 'Pas encore de séance', 'Ajoute cet élève à un cours pour suivre ses séances.');
-    return (
-      (avenir.length
-        ? `<h3 class="dj-sous-titre">À venir</h3><div class="liste">${avenir.map(ligne).join('')}</div>`
-        : '') +
-      (faites.length
-        ? `<h3 class="dj-sous-titre">Passées · ${passees.length}</h3><div class="liste">${faites.map(ligne).join('')}</div>${
-            passees.length > faites.length
-              ? `<button class="bouton bouton--surface bouton--plein" type="button" data-a="toutesSeances" data-id="${esc(k)}">${P('horloge')}<span class="bouton__nom">Voir les ${passees.length} séances</span></button>`
-              : ''
-          }`
-        : '')
-    );
-  }
-  function ongletEchanges(k) {
-    return DJ.discussion('e:' + k);
-  }
-  function ongletFiche(k) {
-    const f = D.get('eleve', k) || {};
-    const info = (picto, nom, val) =>
-      val
-        ? `<div class="ligne-reglage">${P(picto)}<span class="ligne-reglage__nom">${esc(nom)}</span><span class="ligne-reglage__valeur">${esc(val)}</span></div>`
-        : '';
-    return `<div class="reglages__groupe">
-      ${info('groupe', 'Cours', M.sesCours(k, 'Aucun'))}
-      ${info('balle', 'Sport', f.sport)}
-      ${info('etoile', 'Niveau', f.lvl ? String(f.lvl) : '')}
-      ${info('joueur', 'Main', f.hand === 'G' ? 'Gauche' : f.hand === 'D' ? 'Droite' : '')}
-      ${info('lien', 'E-mail', f.mail)}
-      ${info('lien', 'Téléphone', f.tel)}
-      ${info('agenda', 'Fiche créée le', DJ.dateCreation(k))}
-      ${(f.parents || []).map(p => info('maison', 'Parent', [p.n, p.tel].filter(Boolean).join(' · '))).join('')}
-    </div>
-    <div class="dj-pied" style="margin-top:var(--space-4)"><button class="bouton bouton--surface" type="button" data-a="modifierEleve" data-id="${esc(k)}">${P('crayon')}<span class="bouton__nom">Modifier la fiche</span></button>${D.get('eleve', k) || D.get('member', k) ? `<button class="bouton bouton--surface" type="button" data-a="choisirDoublon" data-id="${esc(k)}">${P('groupe')}<span class="bouton__nom">Fusionner</span></button>` : ''}</div>
-    <div class="carte dj-champ-bloc" style="margin-top:var(--space-4)">
-      <label class="champ champ--long"><span class="champ__boite"><span class="champ__contenu"><textarea class="champ__saisie" rows="2" placeholder=" " data-fiche="goals">${esc(f.goals || '')}</textarea><span class="champ__nom">Objectifs</span></span></span></label>
-      <label class="champ champ--long"><span class="champ__boite"><span class="champ__contenu"><textarea class="champ__saisie" rows="3" placeholder=" " data-fiche="note">${esc(f.note || '')}</textarea><span class="champ__nom">Note privée</span></span></span><span class="champ__aide">Visible par toi seulement.</span></label>
-      <button class="bouton" type="button" data-a="enregistrerFiche" data-id="${esc(k)}">${P('cocher')}<span class="bouton__nom">Enregistrer</span></button>
-    </div>`;
-  }
-  const ONGLETS = [
-    ['seances', 'Séances', ongletSeances],
-    ['paiements', 'Paiements', k => DJ.ongletPaiements(k)],
-    ['progression', 'Progression', k => DJ.ongletProgression(k)],
-    ['echanges', 'Échanges', ongletEchanges],
-    ['saison', 'Saison', k => DJ.ongletSaison(k)],
-    ['fiche', 'Fiche', ongletFiche]
-  ];
-  const tete = (k, outils) => {
-    const n = M.nom(k);
-    return `<div class="dj-fiche__tete">${DJ.avatar(n, 72)}<div class="entete__titres"><h2 class="entete__titre">${esc(n)}</h2><span class="entete__sous">${esc(M.sesCours(k, 'Sans cours'))}</span></div>${outils}</div>`;
-  };
-  const fiche = (k, enPage) =>
-    `<div class="pile dj-fiche" data-cle="fiche">${enPage ? '' : tete(k, DJ.boutonAffichage('eleve', true))}${DJ.fiches.eleve(k)}</div>`;
 
-  /* ---------- le dossier : « clé/section » ---------- */
-  const lireDossier = id => {
-    const i = String(id || '').lastIndexOf('/'),
-      o = i > 0 && ONGLETS.find(x => x[0] === id.slice(i + 1));
-    return o ? { k: id.slice(0, i), o } : { k: id, o: null };
+  /* ---------- la partie « Fiche » : coordonnées, objectifs, note privée ---------- */
+  const infos = k => {
+    const f = D.get('eleve', k) || {};
+    return [
+      ['groupe', 'Cours', M.sesCours(k, 'Aucun')],
+      ['balle', 'Sport', f.sport],
+      ['etoile', 'Niveau', f.lvl ? String(f.lvl) : ''],
+      ['joueur', 'Main', f.hand === 'G' ? 'Gauche' : f.hand === 'D' ? 'Droite' : ''],
+      ['envoyer', 'E-mail', f.mail],
+      ['message', 'Téléphone', f.tel],
+      ['agenda', 'Fiche créée le', DJ.dateCreation(k)],
+      ...(f.parents || []).map(p => ['maison', 'Parent', [p.n, p.tel].filter(Boolean).join(', ')])
+    ].filter(x => x[2]);
   };
-  function dossier(id, enPage) {
-    const { k, o } = lireDossier(id);
-    return `<div class="pile dj-fiche" data-cle="dossier ${o[0]}">
-      ${enPage ? '' : tete(k, `<a class="bouton bouton--surface bouton--petit" href="#/eleve/${encodeURIComponent(k)}">${P('gauche')}<span class="bouton__nom">La fiche</span></a>`)}
-      ${o[0] === 'seances' || o[0] === 'paiements' ? DJ.carteAchat(k) : ''}
-      <div class="dossier">
-        <div class="dossier__onglets" role="tablist">${ONGLETS.map(([v, nom]) => `<button class="dossier__onglet" type="button" role="tab" aria-selected="${o[0] === v}" data-a="eleveOnglet" data-id="${v}">${nom}</button>`).join('')}</div>
-        <div class="dossier__panneau" role="tabpanel">${o[2](k)}</div>
-      </div>
-    </div>`;
-  }
+  const lignesInfos = l =>
+    DJ.B.lignes(
+      l
+        .map(
+          ([picto, nom, val]) =>
+            `<div class="ligne dj-info-fiche">${P(picto)}<span class="ligne__titre">${esc(nom)}</span><span class="ligne__detail">${esc(val)}</span></div>`
+        )
+        .join('')
+    );
+  /* ce qui est écrit et pas encore enregistré survit à une mise à jour de l'écran */
+  let brouillon = null;
+  DJ.ongletFiche = k => {
+    const f = D.get('eleve', k) || {},
+      b = brouillon && brouillon.k === k ? brouillon : {},
+      champ = (c, nom, lignes, aide) =>
+        `<label class="champ champ--long"><span class="champ__boite"><span class="champ__contenu"><textarea class="champ__saisie" rows="${lignes}" placeholder=" " data-fiche="${c}" data-k="${esc(k)}">${esc(c in b ? b[c] : f[c] || '')}</textarea><span class="champ__nom">${nom}</span></span></span>${aide ? `<span class="champ__aide">${aide}</span>` : ''}</label>`;
+    return `${lignesInfos(infos(k))}${champ('goals', 'Objectifs', 2)}${champ('note', 'Note privée', 3, 'Visible par toi seulement.')}
+      <button class="bouton bouton--discret bouton--plein" type="button" data-a="enregistrerFiche" data-id="${esc(k)}"${'goals' in b || 'note' in b ? '' : ' hidden'}>${P('cocher')}<span class="bouton__nom">Enregistrer</span></button>
+      <div class="dj-pied"><button class="bouton bouton--discret" type="button" data-a="modifierEleve" data-id="${esc(k)}">${P('crayon')}<span class="bouton__nom">Modifier</span></button>${connu(k) ? `<button class="bouton bouton--discret" type="button" data-a="choisirDoublon" data-id="${esc(k)}">${P('groupe')}<span class="bouton__nom">Fusionner</span></button>` : ''}</div>`;
+  };
+  DJ.resumeFiche = k => {
+    const note = (D.get('eleve', k) || {}).note;
+    return `${DJ.B.partie('Fiche', { nom: 'Modifier', attrs: `data-a="modifierEleve" data-id="${esc(k)}"` })}${lignesInfos(infos(k).filter(x => ['Main', 'Téléphone', 'Parent'].includes(x[1])))}<button class="dj-note t-petit t-second" type="button" data-a="ficheEntiere" data-id="fiche">${note ? `Note : ${esc(note)}` : 'Coordonnées, objectifs et note privée'}</button>`;
+  };
 
   DJ.ECRANS.eleves = {
     choisir: k => (S.choisi = k),
     titre: () => ['Élèves', DJ.pluriel(D.reunir(M.mesEleves).length, 'élève')],
+    sorte: () => (grand() ? DJ.fiches.sorte('eleve', S.choisi) : ''),
     corps: () => {
-      if (!DJ.large() || !matchMedia('(min-width: 1100px)').matches) return liste('');
+      if (!grand()) return liste('');
       const l = M.mesEleves(),
-        choisi = lireDossier(S.choisi),
-        ici = choisi.k && l.some(e => e.k === choisi.k),
-        k = ici ? choisi.k : (l[0] || {}).k;
-      return `<div class="colonnes dj-deux">${liste(k)}${k ? (ici && choisi.o ? dossier(S.choisi) : fiche(k)) : ''}</div>`;
+        { cle, partie } = DJ.fiches.lire('eleve', S.choisi),
+        ici = cle && l.some(e => e.k === cle),
+        k = ici ? cle : (l[0] || {}).k;
+      return `<div class="colonnes dj-deux">${liste(k)}${k ? DJ.fiches.html('eleve', k, ici ? partie : undefined) : ''}</div>`;
     }
   };
+  const grand = () => matchMedia('(min-width: 1100px)').matches;
   const connu = k => !!(D.get('eleve', k) || D.get('member', k));
   DJ.ECRANS.eleve = {
     parent: 'eleves',
     menu: 'eleves',
-    titre: k => [connu(k) ? M.nom(k) : 'Élève', M.sesCours(k)],
-    outils: () => DJ.boutonAffichage('eleve', true),
-    corps: k =>
-      connu(k)
-        ? fiche(k, true)
-        : DJ.etat('joueur', 'Élève introuvable', 'Sa fiche a peut-être été supprimée ou réunie avec une autre.')
-  };
-
-  DJ.ECRANS.dossier = {
-    parent: 'eleves',
-    menu: 'eleves',
-    retour: id => ['eleve', lireDossier(id).k],
+    retourNomme: 'Élèves',
+    sorte: id => DJ.fiches.sorte('eleve', id),
     titre: id => {
-      const { k, o } = lireDossier(id);
-      return [connu(k) ? M.nom(k) : 'Élève', o ? o[1] : ''];
+      const { cle } = DJ.fiches.lire('eleve', id);
+      return connu(cle) ? [M.nom(cle), M.sesCours(cle, 'Sans cours')] : ['Élève', ''];
     },
     corps: id => {
-      const { k, o } = lireDossier(id);
-      return !connu(k)
-        ? DJ.etat('joueur', 'Élève introuvable', 'Sa fiche a peut-être été supprimée ou réunie avec une autre.')
-        : o
-          ? dossier(id, true)
-          : fiche(k, true);
+      const { cle, partie } = DJ.fiches.lire('eleve', id);
+      return connu(cle)
+        ? DJ.fiches.html('eleve', cle, partie)
+        : DJ.etat('joueur', 'Élève introuvable', 'Sa fiche a peut-être été supprimée ou réunie avec une autre.');
     }
   };
 
@@ -308,19 +235,6 @@
   DJ.A.elevesFiltre = d => {
     S.filtre = d.id;
     DJ.redessiner();
-  };
-  DJ.A.toutesSeances = d => {
-    S.tout = d.id;
-    DJ.redessiner();
-  };
-  /* depuis la fiche (d.k), une section s'ouvre ; dans le dossier, on change d'onglet sans allonger l'historique */
-  DJ.A.eleveOnglet = d => {
-    if (d.k) return DJ.aller('dossier', d.k + '/' + d.id);
-    const ici = DJ.S.vue === 'dossier',
-      id = lireDossier(ici ? DJ.S.id : S.choisi).k + '/' + d.id;
-    if (ici) DJ.S.id = id;
-    else S.choisi = id;
-    DJ.changerAdresse('dossier', id);
   };
   /* le nom d'un adhérent vient de son compte /Buvette : il ne se change pas ici */
   DJ.A.modifierEleve = d => {
@@ -374,17 +288,27 @@
     DJ.fermerPanneau();
     window.Socle.message({ etat: 'reussi', titre: 'Fiche enregistrée' });
   });
+  /* « Enregistrer » n'apparaît que si un texte a changé */
+  document.addEventListener('input', ev => {
+    const c = ev.target.closest('[data-fiche]');
+    if (!c) return;
+    const k = c.dataset.k;
+    if (!brouillon || brouillon.k !== k) brouillon = { k };
+    brouillon[c.dataset.fiche] = c.value;
+    c.closest('.dj-partie').querySelector('[data-a="enregistrerFiche"]').hidden = false;
+  });
   DJ.A.enregistrerFiche = (d, btn) => {
-    const champs = {};
-    document.querySelectorAll('[data-fiche]').forEach(c => (champs[c.dataset.fiche] = c.value.trim()));
-    window.Socle.occupe(btn, async () =>
+    const b = brouillon && brouillon.k === d.id ? brouillon : {};
+    window.Socle.occupe(btn, async () => {
       D.modifier('eleve', d.id, f => {
-        Object.keys(champs).forEach(c => {
-          if (champs[c]) f[c] = champs[c];
+        ['goals', 'note'].forEach(c => {
+          if (!(c in b)) return;
+          if (b[c].trim()) f[c] = b[c].trim();
           else delete f[c];
         });
         if (!f.n) f.n = M.nom(d.id);
-      })
-    );
+      });
+      brouillon = null;
+    });
   };
 })();

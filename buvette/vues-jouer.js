@@ -46,7 +46,7 @@
   const jourPartie = p => (p.play.d ? B.jourHeure(p.play.d, p.play.time) : 'Date à choisir');
   const detail = p => [p.play.sport, p.play.fmt, p.play.dur].filter(Boolean).map(BV.net).join(', ');
   const carte = p =>
-    `<article class="carte bv-partie"><a class="bv-partie__tete" href="#/publication/${esc(p.id)}"><span class="ligne__textes"><h3>${esc(jourPartie(p))}</h3><span class="ligne__detail">${esc([detail(p), 'par ' + (p.by === D.moi ? 'toi' : BV.nomCourt(M.nom(p.by)))].filter(Boolean).join(', '))}</span></span>${M.niveauPartie(p.play) ? B.puce(M.niveauPartie(p.play)) : ''}</a><div class="bv-partie__bas">${B.places(gens(p), M.reste(p))}${geste(p)}</div></article>`;
+    `<article class="carte bv-partie"><a class="bv-partie__tete" href="#/publication/${esc(p.id)}"><span class="ligne__textes"><h3>${esc(jourPartie(p))}</h3><span class="ligne__detail">${esc([detail(p), 'par ' + (p.by === D.moi ? 'toi' : BV.nomCourt(M.nom(p.by)))].filter(Boolean).join(', '))}</span></span>${M.niveauPartie(p.play) ? B.puce(M.niveauPartie(p.play)) : ''}</a><div class="bv-partie__bas">${B.places(gens(p), M.reste(p), p.id)}${geste(p)}</div></article>`;
   const ligne = p =>
     BV.ligne({
       href: '#/publication/' + p.id,
@@ -144,7 +144,7 @@
                 detail: [detail(p), M.niveauPartie(p.play), 'par ' + BV.nomCourt(M.nom(p.by))]
                   .filter(Boolean)
                   .join(', '),
-                suite: `${B.places(gens(p), M.reste(p))}<div class="bv-fonce__actions">${geste(p, true)}<a class="bv-sur-fonce" href="#/publication/${esc(p.id)}">Discuter</a></div>`
+                suite: `${B.places(gens(p), M.reste(p), p.id)}<div class="bv-fonce__actions">${geste(p, true)}<a class="bv-sur-fonce" href="#/publication/${esc(p.id)}">Discuter</a></div>`
               })
             : l.length || collectifs().length
               ? ''

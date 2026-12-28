@@ -40,7 +40,7 @@
     return cacheTl.tl;
   };
   M.match = id => (T() ? T().matches.find(m => m.id === id) : null);
-  M.paire = id => (T() ? T().pairs.find(p => p.id === id) : null);
+  M.paire = id => (T() ? T().pairs.find(p => p.id === (D.vrai ? D.vrai(id) : id)) : null);
   /* « Roux – Faure » */
   M.nomPaire = id => {
     const p = M.paire(id);
@@ -157,8 +157,9 @@
     const l = T().matches.filter(M.reel);
     return { faits: l.filter(m => M.etat(m) === 'done').length, total: l.length };
   };
-  /* la ligne du tournoi ouvert, dans la liste, suit son état (clôturé, matchs joués, nom, dates…) */
-  D.ecouter(() => {
+  /* la ligne du tournoi ouvert, dans la liste, suit son état (clôturé, matchs joués, nom, dates…). La page publique /suivre
+     charge ce fichier sans pista/donnees.js : ni liste à suivre, ni identifiant provisoire */
+  D.ecouter?.(() => {
     const l = T() && D.tournois.find(x => x.id === D.tid);
     if (!l || D.mode === 'demo' || D.simu) return;
     const t = T().tournament,

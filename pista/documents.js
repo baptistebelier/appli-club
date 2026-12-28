@@ -338,7 +338,7 @@
     await window.Socle.occupe(bouton, async () => {
       const l = (await images()).map((b, i) => new File([b], `${nomFichier()}-${i + 1}.jpg`, { type: 'image/jpeg' }));
       if (!PI.large() && navigator.canShare && navigator.canShare({ files: l }))
-        await navigator.share({ files: l }).catch(() => {});
+        await window.Socle.partager({ files: l }).catch(() => {});
       else l.forEach(f => telecharger(f, f.name));
       window.Socle.message({
         etat: 'reussi',

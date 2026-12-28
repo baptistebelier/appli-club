@@ -381,8 +381,14 @@
   document.addEventListener('choix', async ev => {
     const g = ev.target.closest('[data-choix="presence"]');
     if (!g) return;
-    if (g.dataset.club) await D.ouvrirClub(g.dataset.club);
-    const x = M.trouver(g.dataset.id);
+    // un autre club déjà lu est là dès l'appel : la présence se marque sans attendre le serveur
+    const lecture = g.dataset.club && D.ouvrirClub(g.dataset.club);
+    if (lecture) lecture.catch(e => console.warn(e));
+    let x = M.trouver(g.dataset.id);
+    if (!x && lecture) {
+      await lecture.catch(() => {});
+      x = M.trouver(g.dataset.id);
+    }
     if (!x) return;
     M.marquer(x, g.dataset.k, ev.detail.valeur === 'absent' ? 'A' : 'P');
   });

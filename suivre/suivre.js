@@ -108,7 +108,7 @@
     return ['A', 'B']
       .map(
         s =>
-          `<div class="sv-equipe${g === s ? ' sv-equipe--gagne' : ''}${r[s] && r[s] === suivie() ? ' sv-equipe--suivie' : ''}"><span class="sv-equipe__nom">${
+          `<div class="sv-equipe${g === s ? ' sv-equipe--gagne' : ''}${r[s] && r[s] === suivie() ? ' sv-equipe--suivie' : ''}" data-cote="${s}" data-paire="${esc(E.isPair(r[s]) ? r[s] : '')}"${g === s ? ' data-gagne' : ''}><span class="sv-equipe__nom">${
             avecLiens ? lienPaire(r[s], M.cote(m, s)) : esc(M.cote(m, s))
           }</span>${sc ? `<span class="sv-equipe__jeux">${sc.sets.map(x => `<span${x.enCours ? ' class="sv-en-cours"' : ''}>${x[s]}</span>`).join('')}</span>` : ''}</div>`
       )
@@ -121,7 +121,7 @@
     if (x.live) {
       const m = x.live,
         min = m.startedAt ? PI.minutes(Date.now() - m.startedAt) : 0;
-      return `<article class="sv-terrain">${sig}<div class="sv-terrain__corps"><span class="sv-terrain__etat sv-rouge">Match ${m.num} · ${min} min</span>${equipes(m, true)}</div></article>`;
+      return `<article class="sv-terrain" data-direct="${esc(m.id)}">${sig}<div class="sv-terrain__corps"><span class="sv-terrain__etat sv-rouge">Match ${m.num} · ${min} min</span>${equipes(m, true)}</div></article>`;
     }
     return `<article class="sv-terrain sv-terrain--libre">${sig}<div class="sv-terrain__corps"><span class="sv-terrain__etat">Libre</span><span>${
       x.suivant ? `Match ${x.suivant.num} prévu à ${esc(PI.heure(x.heure))}` : 'Plus de match prévu'
@@ -162,6 +162,10 @@
     `<div class="sv-vide">${P(picto)}<p class="sv-vide__titre">${esc(titre)}</p><p class="sv-vide-texte">${esc(texte)}</p></div>`;
 
   /* tableau final : un groupe par tour, dans l'ordre du tableau */
+  const qui = (m, s) => {
+    const p = D.R[m.id][s];
+    return `<span data-cote="${s}" data-paire="${esc(E.isPair(p) ? p : '')}">${esc(M.cote(m, s))}</span>`;
+  };
   const tableau = () => {
     const ms = reels().filter(m => m.phase !== 'P' && m.phase !== 'Q' && !m.conso);
     if (!ms.length) return vide('tableau', 'Le tableau n’est pas encore tiré', 'Il s’affiche ici dès le tirage fait.');
@@ -173,7 +177,7 @@
           g = groupes.find(x => x.l === l);
         g ? g.ms.push(m) : groupes.push({ l, ms: [m] });
       });
-    return groupes
+    return `<div class="sv-tableau">${groupes
       .map(
         g =>
           `<h2 class="sv-section">${esc(g.l)}</h2><div class="sv-cartes">${g.ms
@@ -181,12 +185,12 @@
               const st = M.etat(m),
                 connu = D.R[m.id].A && D.R[m.id].B;
               if (st === 'done' || st === 'live' || connu)
-                return `<article class="sv-carte">${equipes(m, true)}${st !== 'done' && st !== 'live' ? `<p class="sv-carte__detail">${esc(prevu(m))}</p>` : ''}</article>`;
-              return `<article class="sv-carte"><p class="sv-carte__titre">${esc(M.cote(m, 'A'))} contre ${esc(M.cote(m, 'B'))}</p><p class="sv-carte__detail">${esc(prevu(m))}</p></article>`;
+                return `<article class="sv-carte" data-match="${esc(m.id)}"${st === 'live' ? ` data-direct="${esc(m.id)}"` : ''}>${equipes(m, true)}${st !== 'done' && st !== 'live' ? `<p class="sv-carte__detail">${esc(prevu(m))}</p>` : ''}</article>`;
+              return `<article class="sv-carte" data-match="${esc(m.id)}"><p class="sv-carte__titre">${qui(m, 'A')} contre ${qui(m, 'B')}</p><p class="sv-carte__detail">${esc(prevu(m))}</p></article>`;
             })
             .join('')}</div>`
       )
-      .join('');
+      .join('')}</div>`;
   };
   const prevu = m =>
     [heureDe(m) ? 'À ' + heureDe(m) : 'Horaire à venir', m.court ? M.nomTerrain(m.court).toLowerCase() : '']
@@ -325,15 +329,58 @@
     }</button>`;
   }
 
+  const ecran = () => (/^#\/paire\//.test(location.hash) ? 'paire' : V.vue);
+  /* 17. le direct montre ce qui vient de changer : le chiffre défile, sa carte s'éclaire ; la page ne défile jamais seule */
+  const X = S.transitions,
+    enDirect = zone =>
+      new Map(
+        [...zone.querySelectorAll('[data-direct]')].map(el => [
+          el.className.split(' ')[0] + el.dataset.direct,
+          { el, n: [...el.querySelectorAll('.sv-equipe__jeux > span')] }
+        ])
+      );
+  X.relier('direct', {
+    avant: zone => new Map([...enDirect(zone)].map(([k, x]) => [k, x.n.map(e => e.textContent)])),
+    apres: (zone, a, { calme }) => {
+      enDirect(zone).forEach((x, k) => {
+        const v = a.get(k),
+          n = x.n.map(e => e.textContent);
+        if (!v || v.join() === n.join() || !X.visible(x.el.getBoundingClientRect())) return;
+        if (calme) return X.allumer(x.el);
+        x.el.animate(
+          [
+            { backgroundColor: 'color-mix(in srgb, var(--c-primary) 40%, var(--c-surface))' },
+            { backgroundColor: getComputedStyle(x.el).backgroundColor }
+          ],
+          { duration: 700, easing: 'ease-out' }
+        );
+        // un set de plus : les colonnes ont changé, seule la carte s'éclaire
+        if (v.length === n.length) x.n.forEach((e, i) => X.rouler(e, v[i], n[i], 320));
+      });
+      return false;
+    }
+  });
+  const vueLa = () => ecran() + (V.vue === 'tableau' || large() ? V.sous : '') + large() + location.hash;
+  let vueAvant = '';
   function dessiner() {
+    const page = document.getElementById('sv-page'),
+      note = X.avant(page, vueAvant);
+    peindre();
+    vueAvant = vueLa();
+    try {
+      X.apres(page, note, vueAvant);
+    } catch (e) {
+      console.error(e); // un mouvement raté ne gêne jamais la page
+    }
+  }
+  function peindre() {
     const page = document.getElementById('sv-page'),
       tete = document.getElementById('sv-entete');
     if (V.etat !== 'pret') {
-      tete.innerHTML = `<div class="entete__titres"><h1 class="entete__titre">Tournoi</h1></div>`;
+      tete.innerHTML = `<div class="entete__titres"><h1 class="entete__titre">Tournoi</h1><span class="entete__sous" data-attente>/Pista</span></div>`;
       page.innerHTML =
-        V.etat === 'erreur'
-          ? vide('attention', 'Tournoi indisponible', V.erreur)
-          : vide('chargement', 'Chargement du tournoi', 'Les scores arrivent…');
+        V.etat === 'erreur' ? vide('attention', 'Tournoi indisponible', V.erreur) : S.squelette('terrains');
+      page.dataset.ecran = ecran();
       S.init(page);
       return;
     }
@@ -405,6 +452,7 @@
           `<div class="sv-colonne">${V.vue === 'terrains' ? terrains() + resultats() : V.vue === 'tableau' ? blocTableau() : programme()}</div>`;
     }
     document.title = `${t.name || 'Tournoi'} · en direct`;
+    page.dataset.ecran = ecran();
     S.init(page);
   }
 

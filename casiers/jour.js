@@ -43,7 +43,7 @@
       n = l.filter(c => V.fait(e, c, auj)).length,
       s = V.serieGenerale(e, auj),
       debut = e.casiers.length ? e.casiers.map(c => V.cochesDe(e, c)[0] || c.cree).sort()[0] : auj;
-    return `<section class="ve-fonce"><div class="ve-entre"><p class="t-petit-fort t-second">Semaine du ${esc(VE.date.court(V.lundi(auj)))}</p>${s.n > 1 ? VE.puce(`${s.n} jours de suite`) : ''}</div><p class="ve-grand">${l.length ? `${n} ${n > 1 ? 'casiers' : 'casier'} sur ${l.length}` : 'Jour de repos'}</p><div class="ve-sem">${V.semaine(
+    return `<section class="ve-fonce"><div class="ve-entre"><p class="t-petit-fort t-second">Semaine du ${esc(VE.date.court(V.lundi(auj)))}</p>${s.n > 1 ? VE.puce(`${s.n} jours de suite`) : ''}</div><p class="ve-grand">${l.length ? `<span data-nb>${n}</span> ${n > 1 ? 'casiers' : 'casier'} sur ${l.length}` : 'Jour de repos'}</p><div class="ve-sem">${V.semaine(
       auj
     )
       .map((d, i) => {
@@ -59,6 +59,58 @@
       })
       .join('')}</div></section>`;
   }
+  /* la case qu'on coche remplit la journée (animation 15) : la nouvelle teinte monte dans la case du jour, le nombre roule,
+     et la coche se trace quand tout est fait. Les paliers de couleur restent ceux de V.nuance. */
+  const T = window.Socle.transitions;
+  const jourDit = zone => {
+    const j = zone.querySelector('.ve-sem__jour[data-genre="auj"]'),
+      nb = zone.querySelector('.ve-grand [data-nb]');
+    return (
+      j && { j, d: j.dataset.d, part: +j.dataset.part, fond: getComputedStyle(j.lastElementChild).backgroundColor, nb }
+    );
+  };
+  T.relier('journee', {
+    avant: zone => {
+      const x = jourDit(zone);
+      return x && { ...x, nb: x.nb ? x.nb.textContent : '' };
+    },
+    apres: (zone, a, { calme }) => {
+      const b = jourDit(zone);
+      if (!b || b.d !== a.d || calme) return false;
+      if (b.nb && a.nb) T.rouler(b.nb, a.nb, b.nb.textContent, 280);
+      if (b.part === a.part) return false;
+      const monte = b.part > a.part,
+        plein = b.part === 4,
+        [dessous, dessus] = monte ? [a.fond, b.fond] : [b.fond, a.fond],
+        etape = h => ({
+          backgroundColor: dessous,
+          backgroundImage: `linear-gradient(${dessus}, ${dessus})`,
+          backgroundRepeat: 'no-repeat',
+          backgroundPosition: '50% 100%',
+          backgroundSize: `100% ${h}%`
+        });
+      T.tenir('journee', zone, 280 + (plein ? 180 : 0), (z, dt) => {
+        const x = jourDit(z);
+        if (!x) return;
+        const o = { delay: -dt };
+        T.anime(x.j.lastElementChild, [etape(monte ? 0 : 100), etape(monte ? 100 : 0)], 280, o);
+        if (plein)
+          x.j.querySelectorAll('.picto path').forEach(p => {
+            const l = p.getTotalLength();
+            T.anime(
+              p,
+              [
+                { strokeDasharray: `${l} ${l}`, strokeDashoffset: l },
+                { strokeDasharray: `${l} ${l}`, strokeDashoffset: 0 }
+              ],
+              180,
+              { delay: 280 - dt }
+            );
+          });
+      });
+      return false; // les autres mouvements de l'écran suivent le leur
+    }
+  });
   const IDEES = [
     { nom: 'Sport', c: 'bleu', p: 'sport' },
     { nom: 'Nourriture', c: 'peche', p: 'repas' },

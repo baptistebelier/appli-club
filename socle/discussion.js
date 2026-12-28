@@ -325,9 +325,10 @@
     if (ev.target.id !== 'di-envoi-photo' || !choisie) return;
     ev.preventDefault();
     const f = ev.target,
-      b = window.Socle.envoi(f),
       { cid, data } = choisie;
-    if (b) b.disabled = true;
+    window.Socle.envoyerForm(f, () => envoyerPhoto(f, cid, data));
+  });
+  async function envoyerPhoto(f, cid, data) {
     try {
       const img = D.mode === 'live' ? (await D.duClub('media', { data })).url : data;
       choisie = null;
@@ -337,9 +338,8 @@
         setTimeout(() => o.commenter(cid), 300);
     } catch (e) {
       o.dire('Photo pas envoyée', e.message, 'erreur');
-      if (b) b.disabled = false;
     }
-  });
+  }
 
   /* ---------- les options d'un message ---------- */
   const ligne = (picto, titre, attr, detail = '') =>
@@ -645,7 +645,7 @@
       },
       copierMsg: d =>
         navigator.clipboard.writeText(net((trouver(d.id) || {}).txt)).then(
-          () => o.dire('Texte copié'),
+          () => window.Socle.message({ etat: 'reussi', titre: 'Texte copié', local: true }),
           () => o.dire('Copie impossible', '', 'erreur')
         ),
       signalerMsg: d => setTimeout(() => o.signaler(d.id), 250),

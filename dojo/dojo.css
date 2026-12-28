@@ -157,20 +157,6 @@ body { background: var(--c-background); }
 }
 .dj-fiche__tete { display: flex; align-items: center; gap: var(--space-4); }
 .dj-fiche__tete .entete__titre { font: var(--t-ecran); }
-.dj-achat { display: grid; gap: var(--space-4); }
-.dj-achat__tete, .dj-achat__pied { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); flex-wrap: wrap; }
-.dj-achat__tete { flex-wrap: nowrap; }
-.dj-achat__nom { flex: 1; min-width: 0; display: grid; }
-.dj-achat__tete .bouton-picto { flex: none; margin: -0.5rem -0.5rem -0.5rem 0; }
-/* les élèves d'un pack à plusieurs : pastilles qui se chevauchent, place libre en pointillés */
-.dj-pack { display: flex; align-items: center; gap: var(--space-2); width: 100%; min-height: var(--size-tap); padding: 0; border: 0; background: none; color: var(--c-text); text-align: left; cursor: pointer; }
-.dj-pack__avatars { display: flex; flex: none; }
-.dj-pack__avatars > * + * { margin-left: -0.375rem; }
-.dj-pack__avatars > .avatar { box-shadow: 0 0 0 2px var(--c-surface); }
-.dj-pack__libre { display: grid; place-items: center; width: 2rem; height: 2rem; border-radius: 50%; background: var(--c-surface); outline: 1.5px dashed var(--c-text-secondary); outline-offset: -1.5px; color: var(--c-text-secondary); }
-.dj-pack__libre .picto { width: 1rem; height: 1rem; }
-.dj-pack__noms { font: var(--t-corps-fort); overflow-wrap: anywhere; }
-.dj-pack__picto { display: grid; place-items: center; width: 2rem; height: 2rem; flex: none; }
 /* l'éditeur de paiement */
 .dj-regler, .dj-regler__col { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); align-content: start; }
 @media (min-width: 1100px) { .dj-regler { grid-template-columns: minmax(20rem, 1fr) minmax(0, 1.2fr); align-items: start; } }
@@ -200,7 +186,6 @@ body { background: var(--c-background); }
 .dj-cases [data-posee] { background: var(--c-sunken); }
 .dj-cases [data-libre] { outline: 1.5px dashed var(--c-text-secondary); outline-offset: -1.5px; color: var(--c-text-secondary); }
 .dj-cases .picto { width: 1rem; height: 1rem; }
-.dj-etiquettes { display: flex; flex-wrap: wrap; gap: var(--space-1); }
 .dj-action-double span { display: grid; }
 .dj-action-double b { font: var(--t-corps-fort); }
 .dj-action-double small { font: var(--t-petit); color: var(--c-text-secondary); }
@@ -252,7 +237,7 @@ body { background: var(--c-background); }
 .dj-conversation { display: grid; gap: var(--space-4); }
 
 /* ---------- Groupes ---------- */
-.dj-lien-plat { color: inherit; text-decoration: none; }
+
 .dj-eleves-choix { flex-wrap: wrap; }
 
 /* ---------- chiffres (Argent, Statistiques) ---------- */
@@ -309,12 +294,14 @@ button.ligne { width: 100%; text-align: left; }
 .dj-semaine__jour[data-conge]:not([aria-current]) { background: var(--c-sunken); }
 .dj-bloc--bloque { background: var(--c-surface); color: var(--c-text); outline: 1px solid var(--c-border); outline-offset: -1px; }
 .dj-bloc[data-glisse] { user-select: none; -webkit-user-select: none; }
+/* la case où la séance va se poser */
+.dj-vise { position: absolute; left: 2px; right: 2px; z-index: 1; border-radius: var(--radius-inner); background: color-mix(in srgb, var(--c-primary) 55%, transparent); pointer-events: none; }
 .dj-bloc--glisse { z-index: 3; cursor: grabbing; box-shadow: var(--elevation-2, var(--elevation-1)); opacity: 0.92; }
 
 /* ---------- progression et saison ---------- */
-.dj-technique { display: grid; gap: var(--space-4) var(--space-6); align-items: center; }
-.dj-technique__notes { display: grid; gap: var(--space-2) var(--space-6); }
-@media (min-width: 600px) { .dj-technique__notes { grid-template-columns: 1fr 1fr; } }
+.dj-technique { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4) var(--space-6); align-items: center; }
+@media (min-width: 768px) { .dj-technique { grid-template-columns: minmax(10rem, 1fr) minmax(0, 1.2fr); } }
+.dj-notes { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-2); }
 .dj-tech__nom { display: flex; align-items: center; gap: var(--space-2); min-width: 0; }
 .dj-tech__nom .picto { flex: none; width: 1.25rem; height: 1.25rem; }
 .dj-toile { position: relative; width: 100%; max-width: 22rem; aspect-ratio: 1; margin: 0 auto; }
@@ -328,23 +315,16 @@ button.ligne { width: 100%; text-align: left; }
 .dj-tech { display: grid; grid-template-columns: 1fr auto; gap: 0.25rem var(--space-2); font: var(--t-petit); }
 .dj-jauge { grid-column: 1 / -1; height: 0.5rem; border-radius: var(--radius-pill); background: var(--c-sunken); overflow: hidden; }
 .dj-jauge i { display: block; height: 100%; background: var(--c-text); }
-.dj-objectif { display: grid; gap: var(--space-2); margin-bottom: var(--space-4); }
-.dj-objectif > p { margin: 0; }
+.dj-objectif { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.25rem; }
 .dj-objectif__tete { display: flex; align-items: center; gap: var(--space-2); min-height: 2.75rem; padding: 0; border: 0; background: none; color: inherit; text-align: left; cursor: pointer; }
-div.dj-objectif__tete { cursor: default; flex-wrap: wrap; }
-.dj-objectif__tete > :first-child { flex: 1; }
-.dj-comp__case { flex: none; display: grid; place-items: center; width: 1.5rem; height: 1.5rem; border-radius: var(--radius-small); box-shadow: inset 0 0 0 2px var(--c-text); }
-.dj-comp[aria-checked="true"] .dj-comp__case { background: var(--c-text); color: var(--c-surface); }
-.dj-comp__case .picto { width: 1rem; height: 1rem; }
+.dj-objectif__tete > :first-child { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .dj-curseur { display: grid; grid-template-columns: 1fr 2rem; align-items: center; gap: 0.25rem var(--space-2); font: var(--t-corps); }
 .dj-curseur output { font: var(--t-corps-fort); text-align: right; }
 .dj-curseur input { grid-column: 1 / -1; width: 100%; height: 2.75rem; margin: 0; accent-color: var(--c-text); }
-.dj-frise { position: relative; height: 4.5rem; margin: var(--space-2) 0; border-radius: var(--radius-inner); background: var(--c-sunken); overflow: hidden; }
-.dj-frise__meso { position: absolute; bottom: 0; height: 2.25rem; padding: 0.5rem; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font: var(--t-petit-fort); background: var(--c-structure); color: var(--c-on-structure); border-left: 2px solid var(--c-sunken); }
-.dj-frise__meso[data-rang="1"] { background: var(--c-text); color: var(--c-surface); }
-.dj-frise__meso[data-rang="2"] { background: var(--c-surface); color: var(--c-text); }
-.dj-frise__tournoi { position: absolute; top: 0.375rem; transform: translateX(-50%); }
-.dj-frise__auj { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--c-error); }
+/* les périodes de la saison, celle d'aujourd'hui en foncé */
+.dj-frise { display: flex; gap: 0.25rem; }
+.dj-frise > span { flex: 1 1 0; min-width: 0; padding: 0.5rem; border-radius: var(--radius-small); background: var(--c-sunken); font: var(--t-petit-fort); text-align: center; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.dj-frise > [data-ici] { background: var(--c-structure-raised); color: var(--c-on-structure); }
 /* « Dans quel club ? » en tête des formulaires, quand tous les clubs sont affichés */
 .dj-ou { margin: 0; flex-wrap: wrap; overflow: visible; }
 

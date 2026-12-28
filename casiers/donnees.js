@@ -58,7 +58,13 @@
       throw Object.assign(new Error((d && d.error) || 'Le serveur ne répond pas.'), { code: r.ok ? 502 : r.status });
     return d;
   };
-  D.adresseConnexion = () => '/connexion?retour=' + encodeURIComponent('/vestiaire/' + location.search);
+  /* sur vestiaire.riseandmove.fr, l'appli est à la racine ; sur les autres domaines, à /vestiaire/ */
+  const ailleurs = /^\/vestiaire\//.test(location.pathname),
+    exemple = /^\/demo\/?$/.test(location.pathname);
+  D.adresseConnexion = () => {
+    const page = (ailleurs ? '/vestiaire/' : '/') + location.search;
+    return page === '/' ? '/connexion' : '/connexion?retour=' + encodeURIComponent(page);
+  };
   const rejouer = () =>
     D.file.forEach(o => {
       try {
@@ -94,6 +100,10 @@
       e = await D.api('');
     } catch (x) {
       // session finie : rien de ce compte ne reste à l'écran ; ce qui attendait repart à la reconnexion
+      if (x.code === 401 && !exemple && (!ailleurs || D.mode === 'live')) {
+        location.replace(D.adresseConnexion() + location.hash); // la connexion, puis le même écran
+        return new Promise(() => {});
+      }
       if (x.code === 401) montrerDemo();
       else if (D.mode === 'live') D.horsLigne = x.code === 0 || D.horsLigne;
       else throw x;
@@ -115,7 +125,7 @@
     VE.redessiner();
   }
   D.demarrer = async () => {
-    if (!/^https?:$/.test(location.protocol)) return montrerDemo();
+    if (!/^https?:$/.test(location.protocol) || exemple) return montrerDemo();
     const m = lireMemoire();
     if (m && m.moi && m.etat) {
       // déjà ouvert ici : ses casiers tout de suite, la mise à jour du serveur ensuite
@@ -140,33 +150,44 @@
   D.attend = (id, d) => D.file.some(o => o.t === 'jour' && o.id === id && o.d === d);
   let attente = 0,
     envoi = false;
+  /* « C'est fait » attend la réponse : dès qu'un message en dépend, l'envoi part sans son petit délai */
+  const rendre = window.Socle.guichet(() => {
+    if (D.mode !== 'live' || !D.file.length) return false;
+    if (!envoi) envoyer();
+    return true;
+  });
   async function envoyer() {
     clearTimeout(attente);
     if (envoi || !D.file.length || D.mode !== 'live') return;
     envoi = true;
     const l = D.file.slice(0, 500),
       avant = D.horsLigne;
-    let relire = false;
+    let relire = false,
+      issue = 'ok';
     try {
       const r = await D.api('/ops', { ops: l, pour: D.moi.id });
       D.file.splice(0, l.length);
       D.horsLigne = false;
       if (r.refus.length) {
         relire = true;
+        issue = 'refus';
         window.Socle.message({ etat: 'erreur', titre: 'Un changement n’a pas été gardé', detail: r.refus[0].message });
       }
     } catch (x) {
+      issue = 'refus';
       if (x.code === 401 || x.code === 409) relire = true;
       else if (x.code >= 400 && x.code < 429) {
         D.file.splice(0, l.length);
         relire = true;
       } else {
+        issue = 'attente';
         D.horsLigne = true;
         attente = setTimeout(envoyer, 20000);
       }
     }
     envoi = false;
     garder();
+    if (issue !== 'ok' || !D.file.length) rendre(issue);
     if (relire) D.lire().catch(() => {});
     else if (D.file.length && !D.horsLigne) envoyer();
     if (avant !== D.horsLigne || D.horsLigne) VE.redessiner();

@@ -69,7 +69,7 @@
         ? `<div class="bv-d__jauge" role="img" aria-label="${esc(nom)} : ${n} sur ${max}">${Array.from({ length: max }, (_, i) => `<i${i < n ? ' data-pris' : ''}></i>`).join('')}</div>`
         : `<div class="bv-fonce__barre">${B.barre(nom, n, max)}</div>`;
   const compte = (n, max, nom = 'inscrit', place = 'place') =>
-    `<p class="bv-d__compte"><b>${BV.pluriel(n, nom)}</b>${max ? `<span>${max > n ? `Encore ${BV.pluriel(max - n, place)}` : 'Complet'}</span>` : ''}</p>`;
+    `<p class="bv-d__compte"><b>${BV.defile(BV.pluriel(n, nom))}</b>${max ? `<span>${max > n ? `Encore ${BV.defile(BV.pluriel(max - n, place))}` : 'Complet'}</span>` : ''}</p>`;
   const titre = txt => `<strong class="bv-d__titre">${esc(txt)}</strong>`;
 
   /* ---------- annonce ---------- */
@@ -203,8 +203,8 @@
       .sort((a, b) => b.dedans - a.dedans || b.pour - a.pour || a.d.localeCompare(b.d));
   };
   const nomTranche = tr => BV.net(tr.nom) || `Niveau ${tr.lo} à ${tr.hi}`;
-  const ronds = x =>
-    `<div class="bv-places">${x.ins
+  const ronds = (x, id = '') =>
+    `<div class="bv-places" data-places="${esc(id + ' ' + x.cle)}" data-qui="${esc(x.ins.slice(0, 12).join('|'))}">${x.ins
       .slice(0, 12)
       .map(k => BV.visage(k))
       .join(
@@ -232,7 +232,7 @@
       grand,
       `<span class="bv-d__haut">${marque(BV.quand(x.d), 'agenda')}${marque(nomTranche(x.tr))}</span>
       <div class="bv-d__deux"><strong class="bv-d__heure">${esc(B.heure(nv.time) || '–')}</strong><div class="bv-d__tete"><strong class="bv-d__quand">${esc(M.titre(p))}</strong><span class="bv-d__detail">${esc([nv.sport, nv.dur, BV.net(nv.place)].filter(Boolean).join(' · '))}</span></div></div>
-      ${ronds(x)}${compte(x.ins.length, x.max)}<div class="bv-d__fin">${nv.price ? `<b class="bv-d__prix">${esc(BV.net(nv.price))}</b>` : ''}${
+      ${ronds(x, p.id)}${compte(x.ins.length, x.max)}<div class="bv-d__fin">${nv.price ? `<b class="bv-d__prix">${esc(BV.net(nv.price))}</b>` : ''}${
         inscrire(p, x) ||
         `<span class="bv-d__detail">${M.fiche(D.moi).pl == null && nv.sport !== 'Tennis' ? 'Indique ton niveau dans Moi, Mon jeu.' : 'Ce n’est pas ton niveau.'}</span>`
       }${!grand && l.length > 1 ? vers('Autre séance', '#/publication/' + esc(p.id)) : ''}</div>${confirme(x) ? `<span class="bv-d__detail">${esc(confirme(x))}</span>` : ''}`
@@ -470,7 +470,7 @@
           ? `<a class="bv-pub__reponse" href="${href}">${BV.visage(der.by, 32)}<span><b>${esc(B.toi(der.by))}</b> ${esc(BV.net(der.x).slice(0, 120) || 'Photo')}</span></a>`
           : ''
       }</div>
-      <footer class="bv-pub__pied"><button class="bv-geste" type="button" data-a="aimer" ${id(p)} aria-pressed="${aime}" aria-label="${aime ? 'Ne plus aimer' : 'Aimer'}${nl ? ', ' + nl : ''}">${P('coeur')}${nl || ''}</button><button class="bv-geste" type="button" data-a="commenter" ${id(p)} aria-label="${n ? BV.pluriel(n, 'commentaire') : 'Commenter'}">${P('message')}${n || ''}</button><a class="bv-pub__suite" href="${href}">${esc(nom)}${P('droite')}</a></footer>
+      <footer class="bv-pub__pied"><button class="bv-geste" type="button" data-a="aimer" ${id(p)} aria-pressed="${aime}" aria-label="${aime ? 'Ne plus aimer' : 'Aimer'}${nl ? ', ' + nl : ''}">${P('coeur')}${nl ? BV.defile(nl) : ''}</button><button class="bv-geste" type="button" data-a="commenter" ${id(p)} aria-label="${n ? BV.pluriel(n, 'commentaire') : 'Commenter'}">${P('message')}${n || ''}</button><a class="bv-pub__suite" href="${href}">${esc(nom)}${P('droite')}</a></footer>
     </article>`;
   };
 })();

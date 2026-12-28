@@ -55,7 +55,7 @@
   /* ---------- mes projets : des dossiers ---------- */
   let filtre = '';
   const dossier = p =>
-    `<button class="ve-dos" type="button" ${VE.fond(VE.couleurDe(p))} data-a="voirProjet" data-id="${p.id}" data-cle="${p.id}"><span class="ve-dos__onglet"></span>${P(p.p)}<span class="t-fort">${esc(p.nom)}</span><span class="ve-dos__bas t-petit">${p.objs.length ? `${atteints(p)} sur ${p.objs.length} atteint${atteints(p) > 1 ? 's' : ''}` : 'Aucun objectif'}</span>${VE.rail(p)}</button>`;
+    `<button class="ve-dos" type="button" data-ligne="${p.id}" ${VE.fond(VE.couleurDe(p))} data-a="voirProjet" data-id="${p.id}" data-cle="${p.id}"><span class="ve-dos__onglet"></span>${P(p.p)}<span class="t-fort">${esc(p.nom)}</span><span class="ve-dos__bas t-petit">${p.objs.length ? `${atteints(p)} sur ${p.objs.length} atteint${atteints(p) > 1 ? 's' : ''}` : 'Aucun objectif'}</span>${VE.rail(p)}</button>`;
   const IDEES = [
     ['marque', 'Lire 12 livres', 'livre', { nom: 'Livres lus', p: 'livre', un: 'livre', pl: 'livres', total: 12 }],
     [
@@ -127,7 +127,7 @@
           .map(dossier)
           .join(
             ''
-          )}<button class="ve-dos ve-dos--plus" type="button" data-a="nouveauProjet" data-id="${filtre}" data-cle="plus">${P('plus')}<span class="t-fort">Nouveau projet</span></button></div>` +
+          )}<button class="ve-dos ve-dos--plus" type="button" data-ligne="plus" data-a="nouveauProjet" data-id="${filtre}" data-cle="plus">${P('plus')}<span class="t-fort">Nouveau projet</span></button></div>` +
         (pauses.length ? VE.section('En pause', VE.liste(pauses.map(p => ligne(p)))) : '') +
         bas
       );

@@ -28,17 +28,7 @@
   const BARRE = ['aujourdhui', 'planning', 'eleves', 'messages'];
   DJ.large = () => matchMedia('(min-width: 768px)').matches;
 
-  const DU_CLUB = [
-    'seance',
-    'eleve',
-    'dossier',
-    'groupe',
-    'dossiergroupe',
-    'conversation',
-    'collectif',
-    'poser',
-    'paiement'
-  ]; // ces fiches sont dans un club
+  const DU_CLUB = ['seance', 'eleve', 'groupe', 'conversation', 'collectif', 'poser', 'paiement']; // ces fiches sont dans un club
   /* ---------- adresse ↔ écran ---------- */
   /* les liens des notifications et des e-mails (« #/seance/id.date?club=x ») → l'adresse d'un écran d'ici */
   const VERS = {
@@ -52,6 +42,8 @@
     chans: 'messages',
     notifs: 'aujourdhui'
   };
+  /* d'anciennes adresses : le dossier d'un élève ou d'un groupe est maintenant sa fiche */
+  const ANCIENS = { dossier: 'eleve', dossiergroupe: 'groupe' };
   DJ.lienDe = url => {
     const m = String(url || '').match(/#\/([a-z]+)(?:\/([^?#]+))?(?:\?club=([\w-]+))?/i);
     if (!m) return '';
@@ -62,6 +54,7 @@
       } catch (e) {
         /* déjà lisible */
       }
+    v = ANCIENS[v] || v;
     if (v === 'post') v = 'collectif';
     else if (v === 'chan' || v === 'dm') [v, id] = ['conversation', (v === 'dm' ? 'e:' : 'c:') + id];
     else if (VERS[v]) [v, id] = [VERS[v], ''];
@@ -74,7 +67,12 @@
     if (/#\/notifs/.test(url)) setTimeout(() => DJ.A.notifications(), 300);
   };
   const traduire = () => {
-    if (!/\?club=|^#\/(today|agenda|ecole|resa|me|msgs|chans?|dm|post|notifs|club)\b/.test(location.hash)) return;
+    if (
+      !/\?club=|^#\/(today|agenda|ecole|resa|me|msgs|chans?|dm|post|notifs|club|dossier|dossiergroupe)\b/.test(
+        location.hash
+      )
+    )
+      return;
     const l = DJ.lienDe(location.hash);
     if (l) history.replaceState(null, '', l);
   };
@@ -98,6 +96,7 @@
       // l'adresse garde le club : « retour » retrouve la bonne fiche même après être passé par un autre club
       history.replaceState(null, '', `#/${DJ.S.vue}/${encodeURIComponent(D.club + '~' + DJ.S.id)}`);
     // sur grand écran, une fiche s'ouvre à côté de sa liste : on reste sur l'écran de la liste, qui ne bouge pas
+    DJ.S.aCote = '';
     const p = (DJ.ECRANS[DJ.S.vue] || {}).parent;
     if (
       p &&
@@ -106,7 +105,7 @@
       cote.matches &&
       D.mode !== 'chargement'
     ) {
-      DJ.ECRANS[p].choisir(DJ.S.id);
+      DJ.ECRANS[p].choisir((DJ.S.aCote = DJ.S.id));
       DJ.S.vue = p;
       DJ.S.id = '';
     }
@@ -116,6 +115,8 @@
     lireAdresse();
     dessiner();
   });
+  // du téléphone à la tablette, une fiche change de mise en page
+  matchMedia('(min-width: 768px)').addEventListener('change', () => DJ.redessiner());
   DJ.aller = (vue, id) => {
     const h = '#/' + vue + (id ? '/' + encodeURIComponent(id) : '');
     if (location.hash === h) {
@@ -123,11 +124,9 @@
       dessiner();
     } else location.hash = h;
   };
-  /* un onglet du même écran : l'adresse suit, sans étape de plus pour « Retour » */
-  DJ.changerAdresse = (vue, id) => {
+  /* une partie du même écran : l'adresse suit, sans étape de plus pour « Retour » */
+  DJ.garderAdresse = (vue, id) =>
     history.replaceState(null, '', `#/${vue}/${encodeURIComponent((D.plusieurs() ? D.club + '~' : '') + id)}`);
-    DJ.redessiner();
-  };
   DJ.retour = () => {
     if (history.length > 1 && DJ.S.depuis) history.back();
     else {
@@ -223,14 +222,17 @@
   };
   function entete(e) {
     const [titre, sous] = e.titre ? e.titre(DJ.S.id) : ['', ''];
-    const sousPage = !!e.parent;
+    const sousPage = !!e.parent,
+      nomme = !!e.retourNomme && DJ.large(); // la page porte elle-même son nom, avec sa photo
     const outils = e.outils && (DJ.large() || sousPage || e.outilsTel) ? e.outils(DJ.S.id) : '';
     return (
       window.Socle.boutonMenu('dj-laterale') +
       (sousPage
-        ? `<button class="bouton-picto" type="button" data-a="retour" aria-label="Retour">${P('gauche')}</button>`
+        ? nomme
+          ? `<button class="bouton bouton--surface" type="button" data-a="retour">${P('gauche')}<span class="bouton__nom">${esc(e.retourNomme)}</span></button>`
+          : `<button class="bouton-picto" type="button" data-a="retour" aria-label="Retour">${P('gauche')}</button>`
         : '') +
-      `<div class="entete__titres"><h1 class="entete__titre">${esc(titre)}</h1>${sous ? `<span class="entete__sous"${D.mode === 'chargement' ? ' data-attente' : ''}>${esc(sous)}</span>` : ''}</div>` +
+      `<div class="entete__titres"><h1 class="entete__titre${nomme ? ' lecteur' : ''}">${esc(titre)}</h1>${sous && !nomme ? `<span class="entete__sous"${D.mode === 'chargement' ? ' data-attente' : ''}>${esc(sous)}</span>` : ''}</div>` +
       `<div class="dj-entete__outils">${outils}</div>` +
       (sousPage && !DJ.large()
         ? ''
@@ -270,40 +272,68 @@
   DJ.redessiner = () => demander(false);
   let pret = false;
   const dessiner = nouvelEcran => D.pendantDessin(() => peindre(nouvelEcran));
+  const sorte = v => {
+    try {
+      return DJ.affichage(v);
+    } catch (e) {
+      return ''; // cette page n'a qu'un affichage
+    }
+  };
+  /* le nom de l'écran affiché, pour son squelette : une fiche ajoute son affichage et sa partie ouverte */
+  /* sur grand écran, une fiche se range à côté de sa liste : dès l'attente, c'est l'écran de la liste qui arrive */
+  const arrive = () => {
+    const e = DJ.ECRANS[DJ.S.vue],
+      p = cote.matches && !e.pleinePage && DJ.ECRANS[e.parent];
+    return p && p.choisir ? e.parent : DJ.S.vue;
+  };
+  const nomEcran = () => {
+    const v = arrive(),
+      e = DJ.ECRANS[DJ.S.vue],
+      id = v === DJ.S.vue ? DJ.S.aCote : DJ.S.id;
+    if (e.sorte) return v + e.sorte(DJ.S.id);
+    return v + sorte(v) + (v === 'reglage' ? '-' + DJ.S.id : id ? '-' + (v === 'reglages' ? id : 'fiche') : '');
+  };
+  DJ.nommerEcran = () => (document.getElementById('dj-page').dataset.ecran = nomEcran());
+  /* la page d'une fiche, avec ou sans sa liste : le squelette prend sa mise en page */
+  const deFiche = { eleves: 'eleve', eleve: 'eleve', groupes: 'groupe', groupe: 'groupe' };
+  function squelette() {
+    const page = deFiche[DJ.S.vue];
+    if (page && (cote.matches || DJ.S.vue === page))
+      return window.Socle.squelette('page', { html: DJ.fiches.squelette(page, DJ.S.id), liste: cote.matches });
+    return window.Socle.squelette(
+      {
+        aujourdhui: 'jour',
+        planning: 'planning',
+        reglages: 'reglages',
+        reglage: 'reglages',
+        eleves: 'deux',
+        groupes: 'deux',
+        messages: 'deux',
+        conversation: 'deux',
+        argent: 'argent',
+        statistiques: 'chiffres'
+      }[DJ.S.vue]
+    );
+  }
   function peindre(nouvelEcran) {
     if (!pret && D.mode !== 'chargement') {
       pret = true;
       lireAdresse(); // les données sont là : une fiche peut se ranger à côté de sa liste
     }
-    const e = DJ.ECRANS[DJ.S.vue],
+    const vue = arrive(),
+      e = DJ.ECRANS[vue],
       page = document.getElementById('dj-page'),
       haut = nouvelEcran ? 0 : scrollY;
     const racine = document.getElementById('dj');
     const venu = racine.dataset.vue || '',
       finir = window.Socle.avantDessin(racine, venu),
       placer = window.Colonnes.avant(racine, page);
-    racine.dataset.vue = DJ.S.vue;
+    racine.dataset.vue = vue;
+    DJ.nommerEcran();
     racine.classList.toggle('sans-entree', !nouvelEcran);
     racine.classList.toggle('dj--sous-page', !!e.parent);
     if (D.mode === 'chargement') {
-      page.innerHTML = window.Socle.squelette(
-        {
-          aujourdhui: 'jour',
-          planning: 'planning',
-          reglages: 'reglages',
-          reglage: 'reglages',
-          eleves: 'deux',
-          eleve: 'deux',
-          dossier: 'deux',
-          groupes: 'deux',
-          groupe: 'deux',
-          dossiergroupe: 'deux',
-          messages: 'deux',
-          conversation: 'deux',
-          argent: 'argent',
-          statistiques: 'chiffres'
-        }[DJ.S.vue]
-      );
+      page.innerHTML = squelette();
     } else if (D.mode === 'erreur') {
       page.innerHTML = DJ.etat(
         'attention',
@@ -349,7 +379,7 @@
     };
     scrollTo(0, haut);
     placer(nouvelEcran);
-    finir(DJ.S.vue, { nouvel: nouvelEcran, sens: Math.sign(rang(DJ.S.vue) - rang(venu)) });
+    finir(vue, { nouvel: nouvelEcran, sens: Math.sign(rang(vue) - rang(venu)) });
     if (nouvelEcran) page.focus({ preventScroll: true });
     DJ.apresDessin.forEach(f => f());
   }
@@ -385,6 +415,7 @@
         window.Socle.fermer(f);
         ok(b.dataset.choix === '1');
       };
+      f.oncancel = () => ok(false); // Échap : c'est non, et le bouton qui attendait la réponse se relâche
       window.Socle.ouvrir(f);
     });
 
@@ -409,7 +440,7 @@
       // le geste porte sur un élément d'un autre club : c'est dans ce club qu'il s'écrit
       const club = a.dataset.club;
       if (club && club !== D.club && D.autres.has(club)) D.ouvrirClub(club).catch(e => console.warn(e));
-      DJ.A[a.dataset.a](a.dataset, a, ev);
+      window.Socle.geste(a, () => DJ.A[a.dataset.a](a.dataset, a, ev));
       return;
     }
     const va = ev.target.closest('[data-va]');

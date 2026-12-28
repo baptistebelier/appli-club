@@ -33,7 +33,9 @@
     const d = demandes(),
       q = BV.plat(BV.F.gererAdh),
       l = M.adherents().filter(m => !q || BV.plat(M.nom(m.id)).includes(q)),
-      lien = D.code ? `${location.origin}/club/acces.html?app=buvette&code=${encodeURIComponent(D.code)}` : '';
+      lien = D.code
+        ? `${location.origin}${/^\/club\//.test(location.pathname) ? '/club/acces.html?app=buvette&' : '/inscription?'}code=${encodeURIComponent(D.code)}`
+        : '';
     return `${d.length ? R.bloc(`${BV.pluriel(d.length, 'demande')}`, `<div class="liste">${d.map(m => `<div class="ligne bv-demande">${BV.visage(m.id)}<span class="ligne__textes"><span class="ligne__titre">${esc(BV.net(m.n))}</span><span class="ligne__detail">${t(m.via ? 'Par ' + m.via : 'Demande à rejoindre le club')}</span></span><span class="bv-boutons">${BV.bouton('Accepter', 'adhOui', { id: m.id })}${BV.bouton('Refuser', 'adhNon', { id: m.id, genre: 'discret' })}</span></div>`).join('')}</div>`) : ''}
       ${R.bloc('Inviter', `<div class="carte pile"><p class="t-corps">Donne ce code aux adhérents : <b class="bv-code">${esc(D.code || (D.mode === 'demo' ? 'PINS42' : ''))}</b></p>${BV.bouton('Partager l’invitation', 'inviter', { picto: 'partager', attr: ` data-url="${esc(lien)}"` })}</div>`)}
       ${R.bloc(
@@ -435,9 +437,12 @@
     });
     return { titre: 'Infos du club enregistrées' };
   });
-  document.addEventListener('change', async ev => {
-    const i = ev.target.closest('[data-logo-club]');
-    if (!i || !i.files[0]) return;
+  document.addEventListener('change', ev => {
+    const i = ev.target.closest('[data-logo-club]'),
+      b = i && i.closest('label');
+    if (i && i.files[0] && !window.Socle.tenu(b)) window.Socle.tenir(b, envoyerLogo(i));
+  });
+  async function envoyerLogo(i) {
     try {
       const u = await BV.envoyerMedia(i.files[0], { large: 500, haut: 500, type: 'image/png' });
       D.modifier('conf', 'main', c => (c.logo = u));
@@ -445,7 +450,7 @@
     } catch (e) {
       BV.dire('Logo pas enregistré', e.message, 'erreur');
     }
-  });
+  }
   BV.A.tarif = d => {
     const x = d.id ? M.conf().form[+d.id] : ['', '', ''];
     BV.feuille(d.id ? 'Modifier le tarif' : 'Ajouter un tarif', {

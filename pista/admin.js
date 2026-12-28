@@ -292,7 +292,7 @@
     const { email } = PI.lire(),
       u = compte(d.id);
     if (email.toLowerCase() !== u.email.toLowerCase()) return PI.erreur('email', 'Ce n’est pas la même adresse.');
-    PI.appel('/api/admin/users/' + encodeURIComponent(d.id), 'DELETE', { email }).then(() => {
+    return PI.appel('/api/admin/users/' + encodeURIComponent(d.id), 'DELETE', { email }).then(() => {
       PI.fermerPanneau();
       window.Socle.message({ etat: 'reussi', titre: 'Compte supprimé' });
       lire('comptes');
@@ -325,7 +325,7 @@
     )
       return;
     // la sauvegarde d'abord : si elle échoue, rien n'est fusionné
-    window.Socle.occupe(bouton, async () => {
+    return window.Socle.occupe(bouton, async () => {
       await PI.appel('/api/admin/backups', 'POST', {});
       await PI.appel('/api/admin/clubs/merge', 'POST', o);
     }).then(() => {

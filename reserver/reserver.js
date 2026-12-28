@@ -231,7 +231,7 @@
     `<button class="bouton${o.classe ? ' ' + o.classe : ''}" type="${o.type || 'button'}"${o.a ? ` data-a="${o.a}"` : ''}${o.v ? ` data-v="${esc(o.v)}"` : ''}>${
       picto ? P(picto) : ''
     }<span class="bouton__nom">${esc(nom)}</span></button>`;
-  const action = c => `<div class="rs-action">${c}</div>`;
+  const action = c => `<div class="rs-action" data-hors-forme>${c}</div>`;
   const vide = (picto, titre, texte, plus) =>
     `<div class="rs-vide">${P(picto)}<p class="rs-titre">${esc(titre)}</p><p class="rs-texte">${esc(texte)}</p>${plus || ''}</div>`;
   const fait = (titre, texte) =>
@@ -239,13 +239,16 @@
   /* le même écran redessiné (un horaire touché) garde sa place et le bouton touché ; un nouvel écran part du haut */
   let dernierEcran = '';
   const CLES = ['jour', 'heure', 'formule', 'filtre', 'a', 'retirer', 'nvdate', 'nvtier'];
-  const page = html => {
+  /* nom : l'écran, quand il peut attendre le serveur ; le socle retient alors la place de ses blocs pour son squelette */
+  const page = (html, nom = '') => {
     const p = $('#rs-page'),
       ecran = ($('.entete__titre') || {}).textContent || '',
       garde = !!ecran && ecran === dernierEcran,
       actif = garde && p.contains(document.activeElement) ? document.activeElement.dataset : null,
       cle = actif && CLES.find(k => actif[k]);
     dernierEcran = ecran;
+    if (nom) p.dataset.ecran = nom;
+    else delete p.dataset.ecran;
     if (!garde) {
       p.dataset.sens = trajet.sens < 0 ? 'recule' : 'avance';
       p.classList.remove('rs-page--entre');
@@ -254,7 +257,10 @@
     }
     // le même écran : seul ce qui change est touché, rien ne clignote (un formulaire est refait : ses écouteurs aussi)
     if (garde && !/<form/.test(html + p.innerHTML))
-      S.accorder(p, `<main class="rs-page" id="rs-page" tabindex="-1">${html}</main>`);
+      S.accorder(
+        p,
+        `<main class="rs-page" id="rs-page" tabindex="-1"${nom ? ` data-ecran="${nom}"` : ''}>${html}</main>`
+      );
     else p.innerHTML = html;
     S.init(p);
     if (garde) {
@@ -268,7 +274,51 @@
     p.focus({ preventScroll: true });
     scrollTo(0, 0);
   };
-  const charge = () => page(S.squelette('choix'));
+  /* l'attente a la forme de l'écran qui arrive ; son bouton principal est déjà à sa place, en bas */
+  const charge = (nom = '') =>
+    page(
+      S.squelette('choix') +
+        (nom
+          ? `<div class="rs-action rs-action--attend" aria-hidden="true">${'<span class="os"></span>'.repeat(nom === 'lien-presence' ? 2 : 1)}</div>`
+          : ''),
+      nom
+    );
+  /* la page de réservation : le titre et les étapes sont connus d'avance ; l'affiche garde sa place, à la hauteur qu'elle
+     avait la dernière fois sur cet appareil */
+  const PLACE_AFFICHE = 'rs-affiche',
+    rangeAffiche = () => [768, 1100].filter(x => innerWidth >= x).length;
+  const lireAffiche = () => {
+    try {
+      return JSON.parse(localStorage.getItem(PLACE_AFFICHE)) || {};
+    } catch (e) {
+      return {};
+    }
+  };
+  function chargeResa() {
+    entete('Réserver un cours', '');
+    $('#rs-entete').insertAdjacentHTML('beforeend', '<span class="rs-compte rs-compte--attend"></span>');
+    const n = $('#rs-prof'),
+      os = l => `<i class="rs-os" style="--l:${l}">&nbsp;</i>`,
+      h = lireAffiche()[rangeAffiche()];
+    S.accorder(
+      n,
+      `<section class="rs-prof rs-prof--attend" id="rs-prof" aria-hidden="true"${h ? ` style="height:${+h}px"` : ''}><div class="rs-prof__qui"><span class="rs-prof__role">${os('6rem')}</span><span class="rs-prof__nom">${os('10rem')}</span><span class="rs-prof__club">${os('8rem')}</span><span class="rs-prof__avis">${os('7rem')}</span></div><div class="rs-prof__cote"><span class="avatar rs-avatar"></span><span class="rs-prof__gestes"><i class="rs-prof__geste"></i><i class="rs-prof__geste"></i></span></div></section>`
+    );
+    parcoursResa(0, { type: 'f', nom: '\u00a0' }); // la ligne du choix garde sa hauteur
+    charge('formule');
+  }
+  function retenirAffiche() {
+    setTimeout(() => {
+      const n = $('#rs-prof'),
+        l = lireAffiche();
+      if (n.hidden || n.matches('.rs-prof--attend') || l[rangeAffiche()] === n.offsetHeight) return;
+      try {
+        localStorage.setItem(PLACE_AFFICHE, JSON.stringify({ ...l, [rangeAffiche()]: n.offsetHeight }));
+      } catch (e) {
+        /* stockage plein ou interdit : la hauteur courante servira */
+      }
+    }, 900);
+  }
   const erreurChamp = (f, nom, texte) => {
     const c = f.querySelector(`.champ[data-nom="${nom}"]`);
     if (c) {
@@ -360,7 +410,7 @@
       ? bouton('Voir les 4 semaines suivantes', 'droite', { classe: 'bouton--discret rs-large', a: 'suite' })
       : '';
   async function demarrerResa() {
-    charge();
+    chargeResa();
     try {
       if (!E.c && q.get('n')) {
         const r = await appel(
@@ -532,7 +582,8 @@
               { classe: 'bouton--principal', a: 'versDates' }
             )
           )}`
-        )
+        ),
+        'formule'
       );
     },
     dates() {
@@ -639,7 +690,7 @@
         grille(
           `${
             !E.demo && !(E.moi && E.moi.connecte)
-              ? `<a class="ligne rs-repeter" href="/acces.html?app=buvette&retour=${encodeURIComponent(location.pathname + location.search)}" data-garder>${P('joueur')}<span class="ligne__textes"><span class="ligne__titre">Membre du club ?</span><span class="ligne__detail">Connecte-toi, tout se remplit seul.</span></span>${P('droite', 'ligne__chevron')}</a>`
+              ? `<a class="ligne rs-repeter" href="/connexion?retour=${encodeURIComponent(location.pathname + location.search)}" data-garder>${P('joueur')}<span class="ligne__textes"><span class="ligne__titre">Membre du club ?</span><span class="ligne__detail">Connecte-toi, tout se remplit seul.</span></span>${P('droite', 'ligne__chevron')}</a>`
               : ''
           }${
             f.length > 1
@@ -866,6 +917,7 @@
           : ''
       }</div></section>`
     );
+    retenirAffiche();
   }
   function ficheProf() {
     const o = E.o,
@@ -1328,8 +1380,7 @@
       email = f.email.value.trim();
     if (!ADRESSE.test(email)) return erreurChamp(f, 'email', 'Écris d’abord ton e-mail.');
     try {
-      a.disabled = true;
-      if (!E.demo) await appel('acces', { c: E.c, k: E.k, email, chemin: location.pathname });
+      if (!E.demo) await S.occupe(a, () => appel('acces', { c: E.c, k: E.k, email, chemin: location.pathname }));
       S.message({
         etat: 'reussi',
         titre: 'Regarde ta boîte e-mail',
@@ -1337,8 +1388,6 @@
       });
     } catch (e) {
       S.message({ etat: 'erreur', titre: e.message });
-    } finally {
-      a.disabled = false;
     }
   }
   async function renvoyer(a) {
@@ -1626,8 +1675,8 @@
   const jeton = () => q.get('t') || '';
   async function lienMail() {
     const quoi = q.get('lien');
-    entete('Un instant', '');
-    charge();
+    entete('Un instant', '\u00a0');
+    charge(quoi === 'avis' ? '' : 'lien-' + quoi);
     let d;
     try {
       d = await appel(`${quoi}?t=${encodeURIComponent(jeton())}`);
@@ -1654,7 +1703,8 @@
               bouton('En fait, je viens', 'cocher', { classe: 'bouton--discret', a: 'presence', v: 'oui' })
           : bouton('Je serai là', 'cocher', { classe: 'bouton--principal', a: 'presence', v: 'oui' }) +
               bouton('J’ai un empêchement', 'fermer', { classe: 'bouton--discret', a: 'presence', v: 'non' })
-      )}`
+      )}`,
+      'lien-presence'
     );
   }
   async function repondrePresence(a) {
@@ -1696,7 +1746,8 @@
     page(
       `<form class="rs-champs" id="f" novalidate><h2 class="rs-titre">Salut ${esc(d.prenom)}</h2><p class="rs-texte">${
         d.aPoser ? `${d.aPoser} ${d.aPoser > 1 ? 'séances t’attendent' : 'séance t’attend'}. ` : ''
-      }Choisis ton mot de passe et c’est prêt.</p><p class="rs-texte">Adresse du compte : <strong>${esc(d.mail)}</strong></p>${champ('password', 'Mot de passe', { type: 'password', auto: 'new-password', aide: '8 caractères au moins.' })}${bouton('Créer mon compte', 'cocher', { classe: 'bouton--principal rs-large', type: 'submit' })}</form>`
+      }Choisis ton mot de passe et c’est prêt.</p><p class="rs-texte">Adresse du compte : <strong>${esc(d.mail)}</strong></p>${champ('password', 'Mot de passe', { type: 'password', auto: 'new-password', aide: '8 caractères au moins.' })}${bouton('Créer mon compte', 'cocher', { classe: 'bouton--principal rs-large', type: 'submit' })}</form>`,
+      'lien-compte'
     );
     $('#f').addEventListener('submit', async ev => {
       ev.preventDefault();
@@ -1789,13 +1840,15 @@
         'cloche',
         d.compte ? 'Ce n’est pas toi ?' : 'Arrêter ces e-mails ?',
         `Tu ne recevras plus ${d.quoi} de ${d.coach}. Les e-mails de tes cours réservés continuent.`
-      ) + action(bouton('Ne plus recevoir', 'cocher', { classe: 'bouton--principal', a: 'stopMail' }))
+      ) + action(bouton('Ne plus recevoir', 'cocher', { classe: 'bouton--principal', a: 'stopMail' })),
+      'lien-stop'
     );
   }
 
   /* ---------- collectif : inscription par le lien ---------- */
   async function collectif() {
-    charge();
+    entete('Inscription', '\u00a0');
+    charge('collectif');
     const c = q.get('c'),
       p = q.get('p'),
       t = q.get('t');
@@ -1864,7 +1917,8 @@
         { type: 'email', auto: 'email', mode: 'email', valeur: (E.moi && E.moi.verifie && E.moi.email) || '' }
       )}${champ('tel', 'Téléphone', { type: 'tel', auto: 'tel', mode: 'tel', valeur: f0.tel || '' })}<input type="text" name="site" tabindex="-1" autocomplete="off" class="rs-cache" aria-hidden="true"><label class="case"><input type="checkbox" name="accord">J’accepte que ${esc(
         prenomDe(d.coach)
-      )} garde ces informations pour ses séances.</label>${action(bouton(tier.complet ? 'M’inscrire en liste d’attente' : 'M’inscrire', 'cocher', { classe: 'bouton--principal', type: 'submit' }))}</form>`
+      )} garde ces informations pour ses séances.</label>${action(bouton(tier.complet ? 'M’inscrire en liste d’attente' : 'M’inscrire', 'cocher', { classe: 'bouton--principal', type: 'submit' }))}</form>`,
+      'collectif'
     );
     $('#f').addEventListener('submit', inscrire);
   }

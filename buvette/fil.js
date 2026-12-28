@@ -290,10 +290,10 @@
   });
   BV.partager = async (titre, url, texte) => {
     try {
-      if (navigator.share) await navigator.share({ title: titre, text: texte, url });
+      if (navigator.share) await window.Socle.partager({ title: titre, text: texte, url });
       else {
         await navigator.clipboard.writeText(url);
-        BV.dire('Lien copié');
+        window.Socle.message({ etat: 'reussi', titre: 'Lien copié', local: true });
       }
     } catch (e) {
       if (e.name !== 'AbortError') BV.dire('Partage impossible', url, 'erreur');

@@ -61,7 +61,7 @@
   const laSaison = () => G.saisonDe(PI.auj()) + SC.saison;
   const detail = t => [PI.hm(t.startTime), B.places(t), B.etat(t).toLowerCase()].filter(Boolean).join(' · ');
   const fleches = (action, avant, apres) =>
-    `<button class="bouton-picto" type="button" data-a="${action}" data-n="-1" aria-label="${avant}">${P('gauche')}</button><button class="bouton-picto" type="button" data-a="${action}" data-n="1" aria-label="${apres}">${P('droite')}</button>`;
+    `<button class="bouton-picto" type="button" data-a="${action}" data-n="-1" data-pas="-1" aria-label="${avant}">${P('gauche')}</button><button class="bouton-picto" type="button" data-a="${action}" data-n="1" data-pas="1" aria-label="${apres}">${P('droite')}</button>`;
   const CAL = {
     a() {
       const m = moisVu(),
@@ -78,7 +78,7 @@
           );
         });
       return B.page(
-        `<section class="pi-cal"><div class="pi-cal__tete"><span aria-live="polite">${esc(PI.maj(PI.MOIS[+m.slice(5) - 1]))} ${m.slice(0, 4)}</span>${fleches('moisCal', 'Mois précédent', 'Mois suivant')}</div><div class="pi-cal__jours">${['L', 'M', 'M', 'J', 'V', 'S', 'D'].map(j => `<span aria-hidden="true">${j}</span>`).join('')}${'<div></div>'.repeat(decalage(m))}${jours.join('')}</div></section>${
+        `<section class="pi-cal"><div class="pi-cal__tete"><span data-titre-periode aria-live="polite">${esc(PI.maj(PI.MOIS[+m.slice(5) - 1]))} ${m.slice(0, 4)}</span>${fleches('moisCal', 'Mois précédent', 'Mois suivant')}</div><div class="pi-cal__jours" data-periode="${m}" data-genre="mois">${['L', 'M', 'M', 'J', 'V', 'S', 'D'].map(j => `<span aria-hidden="true">${j}</span>`).join('')}${'<div></div>'.repeat(decalage(m))}${jours.join('')}</div></section>${
           l.length
             ? B.bloc(
                 m === ceMois() ? 'Ce mois-ci' : B.mois(m),
@@ -110,9 +110,9 @@
         )
           .map(x => {
             const n = enCases(duMois(x)).length;
-            return `<button type="button" data-a="moisCal" data-m="${x}"${x === m ? ' aria-current="true"' : ''} aria-label="${esc(PI.MOIS[+x.slice(5) - 1] + ' ' + x.slice(0, 4) + ', ' + PI.pluriel(n, 'tournoi'))}">${PI.maj(B.COURTS[+x.slice(5) - 1])}<span>${n || '–'}</span></button>`;
+            return `<button type="button" data-a="moisCal" data-m="${x}"${x === decaler(m, -1) ? ' data-pas="-1"' : x === decaler(m, 1) ? ' data-pas="1"' : ''}${x === m ? ' aria-current="true"' : ''} aria-label="${esc(PI.MOIS[+x.slice(5) - 1] + ' ' + x.slice(0, 4) + ', ' + PI.pluriel(n, 'tournoi'))}">${PI.maj(B.COURTS[+x.slice(5) - 1])}<span>${n || '–'}</span></button>`;
           })
-          .join('')}</div>` +
+          .join('')}</div><div data-periode="${m}" data-genre="semaines">` +
         B.page(
           semaines
             .map(([du, au]) => {
@@ -128,7 +128,8 @@
             })
             .join(''),
           'pi-aff--2'
-        )
+        ) +
+        '</div>'
       );
     },
     c() {
@@ -137,7 +138,7 @@
       const s = G.saison(laSaison()),
         un = M.aVenir().find(t => t.dateStart && t !== M.enCours());
       return B.page(
-        `<div class="pi-saison pi-saison--fin"><h2 class="pi-section">${s.nom}</h2>${fleches('saisonCal', 'Saison précédente', 'Saison suivante')}</div><div class="pi-annee">${Array.from(
+        `<div class="pi-saison pi-saison--fin"><h2 class="pi-section" data-titre-periode>${s.nom}</h2>${fleches('saisonCal', 'Saison précédente', 'Saison suivante')}</div><div class="pi-annee" data-periode="${s.du}" data-genre="saison">${Array.from(
           { length: 12 },
           (_, i) => decaler(s.du.slice(0, 7), i)
         )
@@ -192,13 +193,24 @@
     SC.ouvert = false;
     PI.redessiner();
   };
-  PI.A.agendaGoogle = async () => {
-    let e;
+  /* un panneau dont le contenu vient du serveur : il s'ouvre au toucher, se remplit ensuite, et une réponse arrivée
+     après sa fermeture ne le rouvre pas */
+  const panneauLu = async (titre, url, montrer) => {
+    const z = PI.panneau(titre, `<div data-attend>${window.Socle.roue('Chargement')}</div>`),
+      attend = z.querySelector('[data-attend]'),
+      la = () => attend.isConnected && z.open && z.dataset.sortie === undefined;
     try {
-      e = await PI.appel('/api/pista/google-agenda');
-    } catch (x) {
-      return PI.rate(x);
+      const r = await PI.appel(url);
+      if (la()) montrer(r);
+    } catch (e) {
+      if (!la()) return;
+      PI.fermerPanneau();
+      PI.rate(e);
     }
+  };
+  // rien à rendre : le bouton n'est pas tenu, un panneau refermé pendant la lecture peut se rouvrir
+  PI.A.agendaGoogle = () => void panneauLu('Google Agenda', '/api/pista/google-agenda', montrerAgenda);
+  const montrerAgenda = e => {
     if (!e.dispo)
       return PI.panneau(
         'Google Agenda',
@@ -239,7 +251,7 @@
       }))
     )
       return;
-    PI.appel('/api/pista/google-agenda', 'DELETE').then(() => {
+    return PI.appel('/api/pista/google-agenda', 'DELETE').then(() => {
       PI.fermerPanneau();
       window.Socle.message({ etat: 'reussi', titre: 'Agenda retiré' });
     }, PI.rate);
@@ -375,12 +387,12 @@
         titre: 'Démonstration',
         detail: 'Connecte-toi pour inviter un adjoint.'
       });
-    PI.appel(url()).then(montrer, PI.rate);
+    panneauLu('Juges-arbitres adjoints', url(), montrer);
   };
   PI.A.ajouterAdjoint = () => {
     const { email } = PI.lire();
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return PI.erreur('email', 'Cette adresse n’est pas complète.');
-    PI.appel(url(), 'POST', { email }).then(
+    return PI.appel(url(), 'POST', { email }).then(
       d => {
         montrer(d);
         window.Socle.message({ etat: 'reussi', titre: 'Adjoint invité', detail: email });
@@ -397,6 +409,6 @@
         danger: true
       })
     )
-      PI.appel(url(), 'POST', { email: d.e, remove: true }).then(montrer, PI.rate);
+      return PI.appel(url(), 'POST', { email: d.e, remove: true }).then(montrer, PI.rate);
   };
 })();

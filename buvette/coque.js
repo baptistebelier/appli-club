@@ -70,7 +70,22 @@
   const clubDe = url => (/[?&]club=([\w-]+)/.exec(url) || [])[1];
   async function dansSonClub(url) {
     const c = clubDe(url);
-    if (c && c !== D.club && D.mode === 'live' && D.clubs.some(x => x.id === c)) await D.ouvrirClub(c).catch(() => {});
+    if (c && c !== D.club && D.mode === 'live' && D.clubs.some(x => x.id === c)) await changerClub(c);
+  }
+  /* le squelette vient tout de suite ; rend vrai si c'est toujours ce club-là qu'on attend quand il arrive */
+  async function changerClub(id) {
+    const lecture = D.ouvrirClub(id);
+    dessiner(true);
+    try {
+      await lecture;
+      return id === D.club;
+    } catch (e) {
+      if (id !== D.club) return false;
+      D.mode = 'erreur';
+      D.erreur = e.message;
+      dessiner(true);
+      return false;
+    }
   }
   BV.ouvrirLien = async url => {
     await dansSonClub(url);
@@ -96,8 +111,9 @@
     // sur grand écran, une fiche s'ouvre à côté de sa liste
     const e = BV.ECRANS[BV.S.vue],
       p = e.parent;
-    if (p && !e.pleinePage && (BV.ECRANS[p] || {}).choisir && cote.matches && D.mode !== 'chargement') {
-      BV.ECRANS[p].choisir(BV.S.id);
+    BV.S.aCote = '';
+    if (p && !e.pleinePage && (BV.ECRANS[p] || {}).choisir && cote.matches && !BV.charge()) {
+      BV.ECRANS[p].choisir((BV.S.aCote = BV.S.id));
       BV.S.vue = p;
       BV.S.id = '';
     }
@@ -126,16 +142,12 @@
   });
 
   /* ---------- morceaux de la coque ---------- */
+  /* rien à montrer encore : l'appli s'ouvre, ou le club choisi n'a pas répondu */
+  BV.charge = () => D.mode === 'chargement' || (D.mode === 'live' && !!D.club && !D.moi);
   const actif = () => (BV.ECRANS[BV.S.vue] || {}).menu || BV.S.vue;
   const badge = v => {
     const n =
-      D.mode === 'chargement' || !D.club
-        ? 0
-        : v === 'messages'
-          ? BV.nonLus()
-          : v === 'gerer' && BV.aGerer
-            ? BV.aGerer()
-            : 0;
+      BV.charge() || !D.club ? 0 : v === 'messages' ? BV.nonLus() : v === 'gerer' && BV.aGerer ? BV.aGerer() : 0;
     return n ? `<span class="nombre">${Math.min(n, 99)}</span>` : '';
   };
   const lien = ([v, p, n]) =>
@@ -215,20 +227,21 @@
   const compte = () => {
     const o = { href: '#/reglages' };
     if (D.mode === 'live' && D.moi) return window.Reglages.quiEstLa({ ...o, nom: M.nom(D.moi), photo: M.photo(D.moi) });
-    return D.mode === 'chargement' ? '' : window.Reglages.quiEstLa({ ...o, absent: true });
+    return BV.charge() ? '' : window.Reglages.quiEstLa({ ...o, absent: true });
   };
   function entete(e) {
-    const pret = D.mode !== 'chargement' || BV.S.vue !== 'accueil',
-      [titre, sous] = e.titre && pret ? e.titre(BV.S.id) : [D.mode === 'chargement' ? 'Accueil' : '', ''],
+    const pret = !BV.charge() || BV.S.vue !== 'accueil',
+      [titre, sous] =
+        e.titre && pret ? e.titre(BV.S.id) : [BV.charge() ? 'Accueil' : '', BV.charge() ? '/Buvette' : ''],
       sousPage = !!e.parent,
       outils = e.outils && D.club && (BV.large() || sousPage || e.outilsTel) ? e.outils(BV.S.id) : '',
-      n = D.mode === 'chargement' || !D.club ? 0 : BV.nNotifs();
+      n = BV.charge() || !D.club ? 0 : BV.nNotifs();
     return (
       window.Socle.boutonMenu('bv-laterale') +
       (sousPage
         ? `<button class="bouton-picto" type="button" data-a="retour" aria-label="Retour">${P('gauche')}</button>`
         : '') +
-      `<div class="entete__titres"><h1 class="entete__titre">${esc(titre)}</h1>${sous ? `<span class="entete__sous"${D.mode === 'chargement' ? ' data-attente' : ''}>${esc(sous)}</span>` : ''}</div>` +
+      `<div class="entete__titres"><h1 class="entete__titre">${esc(titre)}</h1>${sous ? `<span class="entete__sous"${BV.charge() ? ' data-attente' : ''}>${esc(sous)}</span>` : ''}</div>` +
       `<div class="bv-entete__outils">${outils}</div>` +
       (sousPage && !BV.large()
         ? ''
@@ -289,7 +302,7 @@
   /* sans club, ou adhésion pas encore validée : ces écrans-là restent ouverts, les autres attendent */
   const LIBRES = ['reglages', 'reglage', 'rejoindre'];
   function contenu(e) {
-    if (D.mode === 'chargement') return window.Socle.squelette(FORMES[BV.S.vue]);
+    if (BV.charge()) return window.Socle.squelette(FORMES[BV.S.vue]);
     if (D.mode === 'erreur')
       return BV.etat(
         'attention',
@@ -317,12 +330,32 @@
   /* ce qui doit suivre chaque dessin de la page : un panneau ouvert qui montre les mêmes données */
   BV.apresDessin = [];
   const dessiner = (BV.dessiner = nouvelEcran => D.pendantDessin(() => peindre(nouvelEcran)));
+  const sorte = v => {
+    try {
+      return BV.affichage(v);
+    } catch (e) {
+      return ''; // cette page n'a qu'un affichage
+    }
+  };
+  /* sur grand écran, une fiche se range à côté de sa liste : dès l'attente, c'est l'écran de la liste qui arrive */
+  const arrive = () => {
+    const e = BV.ECRANS[BV.S.vue],
+      p = cote.matches && !e.pleinePage && BV.ECRANS[e.parent];
+    return p && p.choisir ? e.parent : BV.S.vue;
+  };
+  /* le nom de l'écran, pour son squelette */
+  const nomEcran = v => {
+    const id = v === BV.S.vue ? BV.S.aCote : BV.S.id;
+    if (/^(reglage|gestion)$/.test(v)) return v + '-' + BV.S.id;
+    return v + sorte(v) + (id ? '-' + (/^(reglages|gerer)$/.test(v) ? id : 'fiche') : '');
+  };
   function peindre(nouvelEcran) {
-    if (!pret && D.mode !== 'chargement') {
+    if (!pret && !BV.charge()) {
       pret = true;
       lireAdresse();
     }
-    const e = BV.ECRANS[BV.S.vue],
+    const vue = arrive(),
+      e = BV.ECRANS[vue],
       page = $('bv-page'),
       racine = $('bv'),
       haut = nouvelEcran ? 0 : scrollY,
@@ -330,7 +363,8 @@
       finir = window.Socle.avantDessin(racine, venu),
       placer = window.Colonnes.avant(racine, page),
       saisie = garderSaisies(page, nouvelEcran);
-    racine.dataset.vue = BV.S.vue;
+    racine.dataset.vue = vue;
+    page.dataset.ecran = nomEcran(vue);
     racine.classList.toggle('sans-entree', !nouvelEcran);
     racine.classList.toggle('bv--sous-page', !!e.parent);
     page.innerHTML = contenu(e);
@@ -354,7 +388,7 @@
     saisie();
     scrollTo(0, haut);
     placer(nouvelEcran);
-    finir(BV.S.vue, { nouvel: nouvelEcran, sens: Math.sign(rang(BV.S.vue) - rang(venu)) });
+    finir(vue, { nouvel: nouvelEcran, sens: Math.sign(rang(vue) - rang(venu)) });
     if (nouvelEcran) page.focus({ preventScroll: true });
     BV.apresDessin.forEach(f => f());
   }
@@ -394,6 +428,8 @@
     `<div class="etat${genre ? ' etat--' + genre : ''}">${window.Socle.ko(picto) || `<span class="etat__signe">${P(picto)}</span>`}<p class="etat__titre">${esc(titre)}</p>${texte ? `<p class="etat__texte">${esc(texte)}</p>` : ''}${bouton || ''}</div>`;
   /* le visage d'un adhérent (sa clé), ou celui du club */
   BV.visage = (k, taille) => window.Reglages.visage(M.nom(k), M.photo(k), taille);
+  /* le premier nombre d'un texte défile quand il change (socle/mouvement.js) */
+  BV.defile = txt => String(txt).replace(/\d+/, '<span data-compte>$&</span>');
   BV.visages = (l, max = 5) =>
     l.length
       ? `<span class="bv-visages">${l
@@ -502,12 +538,15 @@
     },
     true
   );
-  document.addEventListener('submit', async ev => {
+  document.addEventListener('submit', ev => {
     const f = ev.target.closest('[data-form]');
     if (!f || !SOUMIS[f.dataset.form]) return;
     ev.preventDefault();
     const b = window.Socle.envoi(f);
-    if (b) b.disabled = true;
+    if (!b) return envoyer(f);
+    if (!window.Socle.tenu(b)) window.Socle.tenir(b, envoyer(f));
+  });
+  async function envoyer(f) {
     try {
       // « false » : pas fini, le formulaire reste tel quel
       const r = await SOUMIS[f.dataset.form](BV.lire(f), f);
@@ -515,8 +554,7 @@
     } catch (e) {
       BV.dire(e.titre || 'Pas enregistré', e.message, 'erreur');
     }
-    if (b) b.disabled = false;
-  });
+  }
   BV.confirmer = ({ titre, texte, oui, non = 'Garder', danger }) =>
     new Promise(ok => {
       const f = $('bv-fenetre');
@@ -536,7 +574,7 @@
     const a = ev.target.closest('[data-a]');
     if (!a || !BV.A[a.dataset.a]) return;
     ev.preventDefault();
-    BV.A[a.dataset.a](a.dataset, a, ev);
+    window.Socle.geste(a, () => BV.A[a.dataset.a](a.dataset, a, ev));
   });
   BV.A.retour = () => BV.retour();
   BV.A.recharger = () => location.reload();
@@ -571,17 +609,10 @@
   BV.A.ouvrirClub = async d => {
     BV.fermerPanneau();
     if (d.id === D.club) return;
-    D.mode = 'chargement';
-    dessiner(true);
-    try {
-      await D.ouvrirClub(d.id);
-      BV.aller('accueil');
-      BV.lireAvis();
-      BV.lireLiens();
-    } catch (e) {
-      D.mode = 'erreur';
-      D.erreur = e.message;
-    }
+    if (!(await changerClub(d.id))) return;
+    BV.aller('accueil');
+    BV.lireAvis();
+    BV.lireLiens();
     dessiner(true);
   };
 

@@ -94,7 +94,10 @@
         nom: 'Annuler',
         faire: async h => {
           h.fermer();
-          if (club !== D.club) await D.ouvrirClub(club);
+          if (club !== D.club) {
+            const lecture = D.ouvrirClub(club).catch(e => console.warn(e));
+            if (!D.get('eleve', k)) await lecture;
+          }
           D.modifier('eleve', k, e => {
             const b = (e.achats || []).find(x => x.id === a.id);
             if (!b) return;
@@ -522,11 +525,5 @@
     h.pay = { ech: [{ s: 0, m: h.prix, ok: '' }] };
     if (produit && (produit.ech || []).length > 1) h.pay.ech = R.planPaiement(h.prix, produit.ech, produit.echm);
     else replanifier(h, h.t === 'pack' && +h.n > 1 ? repartir(h, 3) : parMois(h, 3));
-  };
-
-  /* ---------- sur la carte de l'achat ---------- */
-  DJ.lignePaiement = (k, a) => {
-    const p = M.pointPaiement(k, a);
-    return `<button class="dj-pack" type="button" data-a="paiementAchat" data-id="${esc(k)}" data-achat="${esc(a.id)}"><span class="dj-pack__picto">${P('argent')}</span><span class="ligne__textes"><span class="dj-pack__noms">${esc(p.reste ? `${DJ.euros(p.recu)} reçus sur ${DJ.euros(p.prix)}` : `${DJ.euros(p.prix)} reçus`)}</span><span class="t-petit t-second">${esc(p.suivant ? `Prochain : ${DJ.euros(p.suivant.m)}, ${quand(p.suivant).replace(/^./, l => l.toLowerCase())}` : 'Tout est payé')}</span></span>${P('droite', 'ligne__chevron')}</button>`;
   };
 })();

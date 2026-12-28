@@ -515,7 +515,7 @@
     if (!ok) return;
     await window.Appareil.memoire.vider();
     await fetch('/api/auth/logout', { method: 'POST', credentials: 'include' }).catch(() => {});
-    location.reload();
+    location.href = D.adresseConnexion();
   };
 
   /* ---------- l'index et les pages ---------- */

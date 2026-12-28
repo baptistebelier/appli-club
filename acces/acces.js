@@ -1,6 +1,6 @@
 /* Pages d'accès neuves (21/12/2026), écrites de zéro : connexion, création de compte en 2 étapes, mot de passe
    oublié, nouveau mot de passe. Serveur : /api/auth/login, /signup, /forgot, /reset ; /api/ram/join (code du club),
-   /api/clubs-directory et /api/me (club cherché). Adresse : #/ (connexion), #/creer, #/club, #/bienvenue, #/oubli,
+   /api/clubs-directory et /api/me (club cherché). Adresse : #/ (connexion), #/creer, #/code-club, #/bienvenue, #/oubli,
    #/envoye ; ?t=jeton ouvre « Nouveau mot de passe ». */
 (function () {
   const S = window.Socle;
@@ -14,16 +14,24 @@
     buvette: ['Ton club, dans ta poche', 'Un seul compte ouvre /Buvette, /Dojo et /Pista.'],
     vestiaire: ['Un casier par habitude', 'Le même compte que /Buvette, /Dojo et /Pista.']
   };
-  /* l'accueil de chaque appli : son domaine l'ouvre à la racine, ailleurs elle est sous /club/ */
-  const SUR = /^(dojo|coach|buvette|club)\./i.test(location.hostname);
+  /* l'accueil de chaque appli : la racine de son domaine ; ailleurs, elle est sous /club/ ou /vestiaire/ */
+  const SUR = (/^(dojo|coach|buvette|club|vestiaire)\./i.exec(location.hostname) || [''])[0];
   const ACCUEIL = {
     dojo: SUR ? '/' : '/club/dojo.html',
-    pista: '/dashboard',
+    pista: '/',
     buvette: SUR ? '/' : '/club/',
-    vestiaire: '/vestiaire/'
+    vestiaire: SUR === 'vestiaire.' ? '/' : '/vestiaire/'
   };
   const NOM = NOMS[APP];
   const jeton = q.get('t') || '';
+  /* l'écran demandé dans l'appli (« #/post/… ») arrive ici derrière l'adresse de la connexion : le navigateur le garde pendant la
+     redirection. Il passe dans le retour ; seuls les écrans de cette page restent derrière le « # » */
+  const ICI = /^#\/?(creer|code-club|bienvenue|oubli|envoye)?$/;
+  if (location.hash && !ICI.test(location.hash)) {
+    const r = q.get('retour') || ACCUEIL[APP];
+    if (!r.includes('#')) q.set('retour', r + location.hash);
+    history.replaceState(null, '', location.pathname + '?' + q);
+  }
   const E = { prenom: '', club: '', rejoint: false, mail: '' };
 
   const esc = s =>
@@ -41,7 +49,7 @@
       const u = new URL(r, location.origin);
       if (
         u.origin === location.origin ||
-        /^https:\/\/(buvette|club|dojo|coach|pista|ja)\.riseandmove\.fr$/.test(u.origin)
+        /^https:\/\/(buvette|club|dojo|coach|pista|ja|vestiaire)\.riseandmove\.fr$/.test(u.origin)
       )
         return u.href;
     } catch (e) {
@@ -160,7 +168,7 @@
           throw e;
         }
         E.prenom = v('first');
-        aller(APP === 'vestiaire' ? '#/bienvenue' : '#/club'); // le vestiaire ne dépend d'aucun club
+        aller(APP === 'vestiaire' ? '#/bienvenue' : '#/code-club'); // le vestiaire ne dépend d'aucun club
       }
     }),
     club: () => ({
@@ -168,7 +176,12 @@
       corps: `<form class="ac-champs" id="f" novalidate>${entete('Créer un compte', 'Étape 2 sur 2', '#/bienvenue')}${champ(
         'code',
         'Code du club',
-        { requis: false, auto: 'off', aide: 'Ton club te l’a donné, ou il est affiché au club-house.' }
+        {
+          requis: false,
+          auto: 'off',
+          valeur: q.get('code') || '',
+          aide: 'Ton club te l’a donné, ou il est affiché au club-house.'
+        }
       )}<h2 class="ac-section">Ou cherche-le</h2><label class="recherche">${P(
         'recherche'
       )}<input type="search" name="cherche" placeholder="Nom du club" autocomplete="off" aria-label="Nom du club"></label><ul class="ac-clubs" id="ac-clubs"></ul>${action(
@@ -274,7 +287,7 @@
   const ROUTES = {
     '': 'connexion',
     creer: 'creer',
-    club: 'club',
+    'code-club': 'club',
     bienvenue: 'bienvenue',
     oubli: 'oubli',
     envoye: 'envoye'

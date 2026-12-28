@@ -23,4 +23,4 @@
 .ko-grille [aria-pressed="true"] { background: var(--c-primary); }
 .ko-grille { display: grid; grid-template-columns: repeat(auto-fill, minmax(5.5rem, 1fr)); gap: var(--space-2); }
 .ko-grille button { min-width: 0; padding: 0.375rem; border: 0; border-radius: var(--radius-inner); background: none; cursor: pointer; transition: transform var(--duree-courte) var(--ease-vif); }
-.ko-grille button:active { transform: scale(.92); }
+.ko-grille button:is(:active, [data-tenu]) { transform: scale(.92); }

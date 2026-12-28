@@ -122,7 +122,7 @@
   PI.A.appliquerModele = d => {
     const m = modeles().find(x => x.id === d.id);
     if (!m) return;
-    D.agir('template/apply', { template: m }).then(() => {
+    return D.agir('template/apply', { template: m }).then(() => {
       PI.fermerPanneau();
       PI.fait('Modèle appliqué', m.name);
     }, rien);
@@ -228,7 +228,7 @@
 
   /* ---------- les terrains ---------- */
   PI.A.reglerTerrain = d => {
-    const c = D.T.courts.find(x => x.id === d.id);
+    const c = D.T.courts.find(x => x.id === D.vrai(d.id));
     PI.panneau(
       c.name,
       form(
@@ -250,7 +250,7 @@
     }, rien);
   };
   PI.A.retirerTerrain = async d => {
-    const c = D.T.courts.find(x => x.id === d.id),
+    const c = D.T.courts.find(x => x.id === D.vrai(d.id)),
       ms = D.T.matches.filter(m => m.court === c.id);
     if (ms.some(m => M.etat(m) === 'live'))
       return window.Socle.message({
@@ -382,7 +382,7 @@
   };
   PI.A.copierAdresse = d =>
     navigator.clipboard.writeText(d.u).then(
-      () => window.Socle.message({ etat: 'reussi', titre: d.nom || 'Adresse copiée', duree: 2500 }),
+      () => window.Socle.message({ etat: 'reussi', titre: d.nom || 'Adresse copiée', duree: 2500, local: true }),
       () => window.Socle.message({ etat: 'erreur', titre: 'Copie impossible', detail: d.u })
     );
 })();

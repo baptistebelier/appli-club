@@ -235,7 +235,8 @@
     await window.Socle.occupe(b, () => fetch('/api/auth/logout', { method: 'POST', credentials: 'include' })).then(
       () => {
         D.oublier();
-        location.href = '/vestiaire/';
+        window.Socle.formes.oublier();
+        location.href = D.adresseConnexion();
       },
       () => VE.dire('Pas déconnecté', 'Il faut du réseau pour se déconnecter.', 'erreur')
     );

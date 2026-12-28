@@ -132,9 +132,150 @@
   const SEUIL = 1000,
     LONGTEMPS = 10000;
   const auTravail = new WeakSet();
+  /* Un geste qui attend le serveur répond dès le toucher : l'élément reste enfoncé (data-tenu), la roue vient après 1 s,
+     le mot des longues attentes après 10 s. Un second appui ne part pas. L'écran peut se redessiner entre-temps :
+     le même geste se reconnaît à ses données, et son bouton redevient enfoncé (remettreTenus, à chaque init). */
+  const tenus = new Map();
+  const signe = b => {
+    const f = !b.dataset.a && b.type === 'submit' && b.form,
+      d = Object.assign({}, f ? f.dataset : b.dataset);
+    ['tenu', 'etat', 'envoye'].forEach(k => delete d[k]);
+    return b.dataset.a || (f && (f.id || f.dataset.form || f.dataset.garde)) ? JSON.stringify([f ? f.id : '', d]) : b;
+  };
+  const tenu = b => tenus.has(signe(b));
+  function marquer(b, t) {
+    b.dataset.tenu = '';
+    if (t.roue && !auTravail.has(b)) b.setAttribute('aria-busy', 'true');
+  }
+  function remettreTenus(el) {
+    bascules.forEach((b, cle) =>
+      casesDe(cle, el).forEach(i => {
+        i.checked = b.voulu;
+        if (b.roue) i.closest('.interrupteur')?.setAttribute('aria-busy', 'true');
+      })
+    );
+    if (tenus.size)
+      $$('[data-a], button[type="submit"]', el).forEach(b => {
+        const t = tenus.get(signe(b));
+        if (t) marquer(b, t);
+        else if (b.dataset.tenu !== undefined && !auTravail.has(b)) lacher(b);
+      });
+  }
+  const lacher = b => {
+    delete b.dataset.tenu;
+    if (!auTravail.has(b)) b.removeAttribute('aria-busy');
+  };
+  /* la personne est en train de répondre à une question : ce n'est pas le serveur qu'on attend */
+  let partage = 0;
+  const question = () => partage || doc.querySelector('dialog.fenetre[open]');
+  /* la feuille de partage du téléphone : même chose, c'est la personne qui prend son temps */
+  const partager = async o => {
+    partage++;
+    try {
+      return await navigator.share(o);
+    } finally {
+      partage--;
+    }
+  };
+  const quand = (delai, faire) => {
+    let t;
+    const essai = () => (question() ? (t = setTimeout(essai, 400)) : faire());
+    t = setTimeout(essai, delai);
+    return () => clearTimeout(t);
+  };
+  function tenir(btn, travail) {
+    const cle = signe(btn),
+      t = { roue: false },
+      tous = () =>
+        [btn].concat(
+          typeof cle === 'string' ? $$('[data-a], button[type="submit"]').filter(b => signe(b) === cle) : []
+        );
+    let mot = null;
+    tenus.set(cle, t);
+    marquer(btn, t);
+    const roue = quand(SEUIL, () => {
+        t.roue = true;
+        tous().forEach(b => marquer(b, t));
+      }),
+      long = quand(LONGTEMPS, () => {
+        if (!auTravail.has(btn))
+          mot = message({
+            etat: 'en-cours',
+            titre: 'En cours…',
+            detail: 'C’est plus long que d’habitude, ça continue.'
+          });
+      }),
+      fin = () => {
+        roue();
+        long();
+        mot?.fermer();
+        tenus.delete(cle);
+        tous().forEach(lacher);
+      };
+    return travail.then(
+      r => (fin(), r),
+      e => {
+        fin();
+        throw e;
+      }
+    );
+  }
+  /* lance le geste d'un bouton ; s'il rend une promesse, le bouton est tenu jusqu'à sa fin */
+  let ferme = null; // le panneau que ce clic même vient de fermer : son bouton agit quand même
+  function lancerGeste(btn, faire) {
+    // déjà parti, ou le second appui d'un double toucher sur un panneau qui se ferme
+    const d = btn.closest('dialog[data-sortie]');
+    if (tenu(btn) || (d && d !== ferme)) return;
+    const r = faire();
+    if (r && typeof r.then === 'function') tenir(btn, r);
+    return r;
+  }
+  /* un formulaire qui part au serveur : son bouton est tenu, et il ne part qu'une fois */
+  function envoyerForm(f, faire) {
+    const b = envoi(f);
+    return b ? lancerGeste(b, faire) : faire();
+  }
+  /* Un interrupteur enregistré par le serveur : il bascule tout de suite et le reste, même si la page se redessine.
+     Touché plusieurs fois, seul le dernier choix compte ; un refus le ramène là où le serveur l'a laissé.
+     Rend vrai quand c'est enregistré, rien si un choix plus récent a pris la suite. */
+  const bascules = new Map(),
+    signeCase = i => JSON.stringify([i.name, Object.assign({}, i.dataset)]);
+  const casesDe = (cle, el = doc) => $$('input[type="checkbox"]', el).filter(i => signeCase(i) === cle);
+  async function bascule(i, travail) {
+    const cle = signeCase(i),
+      b = bascules.get(cle) || { n: 0, file: Promise.resolve(), sur: !i.checked };
+    bascules.set(cle, b);
+    const n = ++b.n,
+      voulu = (b.voulu = i.checked),
+      roue = setTimeout(() => {
+        b.roue = true;
+        remettreTenus(doc);
+      }, SEUIL),
+      tour = b.file.then(async () => {
+        if (n !== b.n) return;
+        await travail(voulu);
+        b.sur = voulu;
+      });
+    b.file = tour.catch(() => {});
+    try {
+      await tour;
+      return n === b.n || undefined;
+    } catch (e) {
+      if (n !== b.n) return;
+      casesDe(cle).forEach(x => (x.checked = b.sur));
+      throw e;
+    } finally {
+      clearTimeout(roue);
+      if (n === b.n) {
+        bascules.delete(cle);
+        casesDe(cle).forEach(x => x.closest('.interrupteur')?.removeAttribute('aria-busy'));
+      }
+    }
+  }
   async function occupe(btn, travail, textes = {}) {
     if (auTravail.has(btn)) return;
     auTravail.add(btn);
+    btn.dataset.tenu = ''; // enfoncé dès le toucher
     const nom = btn.querySelector('.bouton__nom') || btn;
     const avant = nom.textContent;
     const largeur = btn.offsetWidth;
@@ -148,6 +289,7 @@
       clearTimeout(montre);
       suivi.fin();
       auTravail.delete(btn);
+      if (!tenu(btn)) delete btn.dataset.tenu;
       btn.removeAttribute('aria-busy');
     };
     try {
@@ -450,7 +592,78 @@
       /[&<>"']/g,
       c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]
     );
+  /* « C'est fait » seulement quand le serveur l'a dit. L'appli qui enregistre derrière l'écran ouvre un guichet :
+     guichet(enCours) rend la fonction à appeler à chaque issue, 'ok', 'refus' ou 'attente' (gardé, pas encore parti). */
+  let confirmation = null,
+    dernier = null;
+  function guichet(enCours) {
+    const l = [];
+    confirmation = () => (enCours() ? new Promise(ok => l.push(ok)) : null);
+    return issue => l.splice(0).forEach(f => f(issue));
+  }
   function message(o) {
+    const p = o.etat === 'reussi' && !o.local && confirmation && confirmation();
+    return p ? messageConfirme(o, p) : poserMessage(o);
+  }
+  /* rien sous 1 s (l'écran, lui, a déjà changé), puis « Enregistrement… », puis la réussite ou ce qui l'empêche */
+  function messageConfirme(o, p) {
+    const moi = (dernier = {}),
+      dire = x => (h = poserMessage(Object.assign({}, o, action, x))),
+      h0 = {
+        el: null,
+        maj: n => message(Object.assign({}, o, n)),
+        fermer: () => (dernier = null),
+        pause() {},
+        reprend() {}
+      },
+      action = o.action && { action: { nom: o.action.nom, faire: x => ((dernier = null), o.action.faire?.(x)) } };
+    let h = h0;
+    const attente = setTimeout(
+        () => dernier === moi && dire({ etat: 'en-cours', titre: 'Enregistrement…', detail: o.titre, duree: 0 }),
+        SEUIL
+      ),
+      long = setTimeout(
+        () =>
+          dernier === moi &&
+          h !== h0 &&
+          courant === h &&
+          dire({
+            etat: 'en-cours',
+            titre: 'Enregistrement…',
+            detail: 'C’est plus long que d’habitude, ça continue.',
+            duree: 0
+          }),
+        LONGTEMPS
+      );
+    p.then(issue => {
+      clearTimeout(attente);
+      clearTimeout(long);
+      if (dernier !== moi) return; // annulé, ou un message plus récent a pris sa place
+      dernier = null;
+      if (issue === 'ok') dire({});
+      else if (issue === 'attente')
+        dire({
+          etat: 'hors-ligne',
+          titre: 'Pas encore enregistré',
+          detail: 'Gardé sur cet appareil : ça partira tout seul.',
+          duree: 5000
+        });
+      else h.fermer();
+    });
+    return {
+      get el() {
+        return h.el;
+      },
+      maj: n => h.maj(n),
+      fermer: () => {
+        if (dernier === moi) dernier = null;
+        h.fermer();
+      },
+      pause: () => h.pause(),
+      reprend: () => h.reprend()
+    };
+  }
+  function poserMessage(o) {
     const z = zoneMessages();
     let el = courant?.el;
     const neuf = !el;
@@ -722,7 +935,14 @@
     const ouv = t.closest('[data-ouvrir]');
     if (ouv) ouvrir(ouv.dataset.ouvrir);
     const fe = t.closest('[data-fermer]');
-    if (fe) fermer(fe.closest('dialog'));
+    if (fe) {
+      const d = fe.closest('dialog');
+      if (d && d.open && d.dataset.sortie === undefined) {
+        ferme = d;
+        setTimeout(() => (ferme = null));
+      }
+      fermer(d);
+    }
     if (t.tagName === 'DIALOG' && t.open) {
       // clic sur le voile, hors du panneau
       const r = t.getBoundingClientRect();
@@ -1117,7 +1337,7 @@
      Mêmes boîtes, mêmes hauteurs, mêmes colonnes que le vrai contenu : rien ne saute quand il se pose. Un squelette ne se
      voit qu'après 1 s d'attente ; redessiné entre-temps, il garde son heure de départ. Au-delà de 10 s, un mot rassure. */
   let attenteDepuis = 0;
-  function squelette(forme = 'page') {
+  function squelette(forme = 'page', { html = '', liste = false } = {}) {
     if (!doc.querySelector('.squelette')) attenteDepuis = performance.now();
     const ecoule = performance.now() - attenteDepuis,
       apres = ms => `animation-delay:${Math.round(ms - ecoule)}ms`,
@@ -1171,7 +1391,7 @@
         choix: () => titre + lignes(4),
         page: () => carte('8rem') + lignes(4)
       };
-    return `<div class="squelette" role="status" aria-label="Chargement" style="${apres(SEUIL)}">${(corps[forme] || corps.page)()}<p class="squelette__long" style="${apres(LONGTEMPS)}">C’est plus long que d’habitude, ça continue.</p></div>`;
+    return `<div class="squelette" role="status" aria-label="Chargement" style="${apres(SEUIL)}">${html ? (liste ? cote(chercher + filtres + lignes(8, true), html, 'os-deux--fiche') : html) : (corps[forme] || corps.page)()}<p class="squelette__long" style="${apres(LONGTEMPS)}">C’est plus long que d’habitude, ça continue.</p></div>`;
   }
   /* une seule carte attend : la roue reste dedans, à la place du texte qui arrive */
   function roue(texteAttente) {
@@ -1188,8 +1408,227 @@
     if (b.left < a.left || b.right > a.right) rangee.scrollLeft += b.left - a.left - (a.width - b.width) / 2;
   }
 
+  /* ---------- Empreintes : le squelette reprend la vraie mise en page ----------
+     Chaque page affichée laisse sur l'appareil la place de ses blocs (position, taille, arrondi : aucun texte) et la
+     hauteur de son en-tête : un sous-titre qui arrive ne pousse pas la page. Au
+     chargement suivant, le squelette les repose au même endroit. Jamais venu ici : les empreintes livrées avec l'appli
+     (formes-<appli>.js, relevées sur la démonstration par ecrans/formes-releve.mjs) prennent la place, et à défaut la
+     forme générale de Socle.squelette. L'écran se nomme par data-ecran, posé sur la page par la coque de l'appli. */
+  const ICI = doc.currentScript ? doc.currentScript.src : '',
+    RANGES = [768, 1100], // téléphone, tablette, ordinateur
+    range = l => RANGES.filter(x => l >= x).length,
+    PLACE = 'socle-empreintes',
+    TONS = { s: '--c-surface', c: '--c-sunken', f: '--c-structure', g: '--c-structure-raised' };
+  let livrees = null, // null : pas demandées ; {} : demandées, ou rien pour cette appli
+    empreintes = null;
+  const lireEmpreintes = () => {
+    if (!empreintes)
+      try {
+        empreintes = JSON.parse(localStorage.getItem(PLACE)) || {};
+      } catch (e) {
+        empreintes = {};
+      }
+    return empreintes;
+  };
+  const appli = page => page.id.replace('-page', '');
+  const nomEmpreinte = page => `${appli(page)}/${page.dataset.ecran}/${range(innerWidth)}`;
+  const visible = c => {
+    const m = /rgba?\(([^)]+)\)/.exec(c),
+      a = m && m[1].split(/[\s,/]+/);
+    return m ? a.length < 4 || +a[3] > 0.04 : !/transparent|\/ 0\)/.test(c);
+  };
+  /* la zone utile d'une page, sans ses marges */
+  function cadreDe(page) {
+    const r = page.getBoundingClientRect(),
+      c = getComputedStyle(page),
+      g = parseFloat(c.paddingLeft);
+    return { x: r.left + g, y: r.top + parseFloat(c.paddingTop), w: r.width - g - parseFloat(c.paddingRight) };
+  }
+  /* l'en-tête juste au-dessus de la page : sa hauteur sans ses marges (l'encoche change d'un appareil à l'autre) */
+  const teteDe = page => page.previousElementSibling?.matches('.entete') && page.previousElementSibling;
+  const hautTete = t => {
+    const c = getComputedStyle(t);
+    return Math.round(t.clientHeight - parseFloat(c.paddingTop) - parseFloat(c.paddingBottom));
+  };
+  function tenirTete(page, haut) {
+    const t = teteDe(page);
+    if (!t) return;
+    t.style.height = '';
+    const d = haut && t.offsetHeight ? haut - hautTete(t) : 0;
+    if (d) t.style.height = `${(getComputedStyle(t).boxSizing === 'border-box' ? t.offsetHeight : hautTete(t)) + d}px`;
+  }
+  /* rend { w, h, t, l } ; t : la hauteur de l'en-tête ; l : [ton, x, y, largeur, hauteur, arrondi] à la suite. Tons : s carte, c creux, f foncé, g creux
+     sur foncé, t texte, u texte sur foncé, o rond, image ou bouton de couleur */
+  function relever(page) {
+    const o = cadreDe(page),
+      limite = Math.max(1100, innerHeight * 1.5),
+      sonde = doc.createElement('i'),
+      tons = {},
+      l = [];
+    page.append(sonde);
+    Object.keys(TONS).forEach(t => {
+      sonde.style.background = `var(${TONS[t]})`;
+      tons[getComputedStyle(sonde).backgroundColor] ??= t;
+    });
+    sonde.remove();
+    let bas = 0,
+      n = 0;
+    const poser = (ton, r, coupe, rayon = 0) => {
+      const x = Math.max(r.left, coupe.left),
+        y = Math.max(r.top, coupe.top),
+        w = Math.min(r.right, coupe.right) - x,
+        h = Math.min(r.bottom, coupe.bottom) - y;
+      if (w < 3 || h < 3 || y - o.y > limite || n > 220) return;
+      n++;
+      l.push(ton, ...[x - o.x, y - o.y, w, h, Math.min(rayon, h / 2)].map(Math.round));
+    };
+    const voir = (el, coupe, fonce) => {
+      if (el.matches('script, style, template, dialog, .squelette, .bandeau, .ve-hors')) return;
+      const c = getComputedStyle(el);
+      if (c.display === 'none' || c.visibility === 'hidden' || c.position === 'fixed' || +c.opacity < 0.05) return;
+      // un bouton collé au bas de l'écran dépend de sa hauteur : la page le montre elle-même pendant l'attente
+      if (c.position === 'sticky' && el.hasAttribute('data-hors-forme')) return;
+      const r = el.getBoundingClientRect(),
+        boite = c.display !== 'contents';
+      if (boite && r.width && r.height) {
+        if (r.top - o.y > limite || r.left >= coupe.right || r.right <= coupe.left) return;
+        bas = Math.max(bas, Math.min(r.bottom, coupe.bottom) - o.y);
+        const rayon = parseFloat(c.borderTopLeftRadius) || 0,
+          peint = visible(c.backgroundColor) || c.backgroundImage !== 'none',
+          bord = parseFloat(c.borderTopWidth) > 0 && visible(c.borderTopColor),
+          image = el.matches('svg, img, canvas, video, iframe, input, textarea, select');
+        if (peint || bord || image) {
+          let ton = tons[c.backgroundColor] || (r.height > 120 && peint ? 's' : 'o');
+          if (image && !peint) ton = fonce ? 'u' : 't';
+          if (fonce && ton !== 'f') ton = 'g';
+          poser(ton, r, coupe, /%/.test(c.borderTopLeftRadius) ? r.height / 2 : rayon);
+          if (ton === 'f') fonce = true;
+          // un bouton, une image, une pastille : une seule forme, sans détail dedans
+          if (image || (r.height < 60 && !el.matches('.ligne, .carte') && !el.querySelector('.ligne'))) return;
+        }
+        if (c.overflowX !== 'visible' || c.overflowY !== 'visible')
+          coupe = {
+            left: Math.max(coupe.left, r.left),
+            right: Math.min(coupe.right, r.right),
+            top: Math.max(coupe.top, r.top),
+            bottom: Math.min(coupe.bottom, r.bottom)
+          };
+      }
+      for (const e of el.childNodes) {
+        if (e.nodeType === 1) voir(e, coupe, fonce);
+        else if (e.nodeType === 3 && e.data.trim()) {
+          const p = doc.createRange();
+          p.selectNodeContents(e);
+          [...p.getClientRects()].slice(0, 4).forEach(q => {
+            const h = Math.max(6, q.height * 0.55),
+              y = q.top + (q.height - h) / 2;
+            poser(fonce ? 'u' : 't', { left: q.left, right: q.right, top: y, bottom: y + h }, coupe, h / 2);
+          });
+        }
+      }
+    };
+    const tout = { left: o.x - 40, right: o.x + o.w + 40, top: -1e6, bottom: 1e6 };
+    // un bandeau au-dessus de la page (hors ligne, démonstration) n'est pas sa mise en page
+    const tete = [...page.children].filter(e => e.matches('.bandeau, .ve-hors'));
+    if (tete.length) {
+      const suite = [...page.children].find(e => !tete.includes(e) && e.getBoundingClientRect().height);
+      if (suite) o.y = suite.getBoundingClientRect().top;
+    }
+    [...page.children].forEach(e => voir(e, tout, false));
+    const t = teteDe(page);
+    return { w: Math.round(o.w), h: Math.round(Math.min(bas, limite)), t: t ? hautTete(t) : 0, l };
+  }
+  /* pose l'empreinte dans un squelette déjà en place. Il peut n'occuper que le bas de la page (une liste sous ses
+     onglets) : seuls les blocs qui commencent plus bas que lui sont repris. */
+  function habiller(sq) {
+    const page = sq.closest('[data-ecran]');
+    if (!page || sq.dataset.pose === nomEmpreinte(page)) return;
+    const nom = nomEmpreinte(page),
+      e = lireEmpreintes()[nom] || (livrees && livrees[nom]);
+    if (!e) return livrees || demanderFormes(page);
+    tenirTete(page, e.t);
+    const o = cadreDe(page),
+      r = sq.getBoundingClientRect(),
+      seul = [...page.children].every(x => x === sq || x.matches('.bandeau, .ve-hors')),
+      dy = seul ? 0 : Math.round(r.top - o.y),
+      k = o.w / e.w,
+      long = sq.querySelector('.squelette__long');
+    let html = '';
+    for (let i = 0; i < e.l.length; i += 6) {
+      const [ton, x, y, w, h, a] = e.l.slice(i, i + 6);
+      if (y < dy - 4) continue;
+      html += `<i class="em em--${ton}" style="left:${Math.round(x * k)}px;top:${y - dy}px;width:${Math.round(w * k)}px;height:${h}px;border-radius:${a}px"></i>`;
+    }
+    if (!html) return;
+    sq.dataset.pose = nom;
+    sq.classList.add('squelette--pose');
+    sq.innerHTML = `<div class="em-cadre" aria-hidden="true" style="height:${Math.max(0, e.h - dy)}px">${html}</div>`;
+    if (long) sq.append(long);
+  }
+  /* les formes livrées ne sont lues que si l'appareil ne connaît pas encore la page : le squelette n'est montré qu'après
+     1 s, elles ont le temps d'arriver */
+  function demanderFormes(page) {
+    livrees = {};
+    if (!ICI) return;
+    const s = doc.createElement('script');
+    s.src = new URL(`formes-${appli(page)}.js`, ICI).href;
+    s.onload = () => {
+      livrees = window.SocleFormes || {};
+      $$('.squelette').forEach(habiller);
+    };
+    doc.head.append(s);
+  }
+  let aRelever = 0;
+  function retenirForme(page, essais = 0) {
+    clearTimeout(aRelever);
+    aRelever = setTimeout(() => {
+      const nom = nomEmpreinte(page);
+      if (!page.isConnected || page.querySelector('.squelette, .attente, .etat--erreur') || !page.childElementCount)
+        return;
+      // une entrée en cours déplace les blocs : on attend qu'ils soient posés
+      if (
+        page
+          .getAnimations({ subtree: true })
+          .some(a => a.playState === 'running' && a.effect.getComputedTiming().iterations !== Infinity)
+      )
+        return essais < 5 && retenirForme(page, essais + 1);
+      const e = relever(page),
+        t = lireEmpreintes(),
+        a = t[nom];
+      if (!e.l.length || (a && a.w === e.w && a.h === e.h && a.t === e.t && a.l.join() === e.l.join())) return;
+      delete t[nom];
+      t[nom] = e; // le plus récent en dernier
+      Object.keys(t)
+        .slice(0, -60)
+        .forEach(x => delete t[x]);
+      try {
+        localStorage.setItem(PLACE, JSON.stringify(t));
+      } catch (x) {
+        /* stockage plein ou interdit : la forme livrée servira */
+      }
+    }, 900);
+  }
+  function suivreForme(el) {
+    const page = el.matches?.('[data-ecran]') ? el : el.querySelector('[data-ecran]');
+    if (!page) return;
+    const sq = $$('.squelette', page);
+    if (sq.length) return sq.forEach(habiller);
+    tenirTete(page);
+    retenirForme(page);
+  }
+  const oublierFormes = () => {
+    empreintes = {};
+    try {
+      localStorage.removeItem(PLACE);
+    } catch (e) {
+      /* stockage interdit */
+    }
+  };
+
   function init(el = doc) {
     pictos(el);
+    remettreTenus(el);
+    suivreForme(el);
     $$('.filtres, .etapes', el).forEach(montrerChoisi);
     $$('.segments', el).forEach(majSegments);
     $$('.barre-bas', el).forEach(b => majBarre(b, false));
@@ -1238,6 +1677,13 @@
     pictos,
     mode,
     occupe,
+    tenir,
+    tenu,
+    geste: lancerGeste,
+    guichet,
+    bascule,
+    envoyerForm,
+    partager,
     erreur,
     valide,
     message,
@@ -1253,6 +1699,7 @@
     avantDessin,
     dessinerApres,
     squelette,
+    formes: { relever, nom: nomEmpreinte, oublier: oublierFormes },
     roue,
     ko,
     jourNuit,

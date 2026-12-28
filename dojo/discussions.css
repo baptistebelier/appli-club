@@ -21,7 +21,6 @@
 .dj-epingle b { font: var(--t-carte); color: var(--c-on-structure); }
 
 /* un mot cité hors d'une discussion : contenu d'une séance, réponse à un rétroplanning */
-.dj-echanges { display: flex; flex-direction: column; gap: 0.625rem; }
 .dj-bulle { max-width: 34rem; padding: 0.625rem 0.875rem; border-radius: var(--radius-control); background: var(--c-surface); box-shadow: var(--elevation-1); overflow-wrap: anywhere; }
 .dossier__panneau .dj-bulle { background: var(--c-surface-elevated, var(--c-surface)); }
 .dj-bulle p { margin: 0; font: var(--t-corps); white-space: pre-line; }

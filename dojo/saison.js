@@ -20,62 +20,120 @@
     D.liste('retro')
       .filter(r => r.to === k)
       .sort((a, b) => String(b.debut).localeCompare(String(a.debut)))[0];
-  const periode = x => `${DJ.jourCourt(x.debut)} – ${DJ.jourCourt(x.fin)}`;
-  const part = (r, d) =>
-    Math.max(
-      0,
-      Math.min(100, ((DJ.date(d) - DJ.date(r.debut)) / Math.max(1, DJ.date(r.fin) - DJ.date(r.debut))) * 100)
-    );
-
-  DJ.ongletSaison = k => {
+  const periode = x => `Du ${DJ.jourMois(x.debut)} au ${DJ.jourMois(x.fin)}`;
+  /* où en est l'accord de l'élève : [couleur, mot], ou rien s'il n'a pas de saison */
+  const etat = r =>
+    !r.v
+      ? ['neutre', 'Brouillon']
+      : r.pub && JSON.stringify(copie(r)) !== JSON.stringify(r.pub)
+        ? ['attention', 'À proposer']
+        : r.etat === 'accepte'
+          ? ['reussi', 'Acceptée']
+          : r.etat === 'modif'
+            ? ['attention', 'Changement demandé']
+            : ['neutre', 'En attente'];
+  DJ.etatSaison = k => {
     const r = de(k);
+    return r ? etat(r) : null;
+  };
+  const etiquette = r => {
+    const [genre, mot] = etat(r);
+    return `<span class="etiquette etiquette--${genre}">${genre === 'reussi' ? P('cocher') : genre === 'attention' ? P('attention') : ''}${mot}</span>`;
+  };
+  const tri = (l, c) => (l || []).slice().sort((a, b) => String(a[c]).localeCompare(String(b[c])));
+  const encours = m => DJ.auj() >= m.debut && DJ.auj() <= m.fin;
+
+  /* ---------- la partie « Saison » de la fiche ---------- */
+  DJ.ongletSaison = k => {
+    const r = de(k),
+      B = DJ.B;
     if (!r)
       return DJ.etat(
         'agenda',
         'Pas encore de saison',
         'Pose les grandes périodes, les objectifs et les tournois de l’année.',
-        `<button class="bouton bouton--principal" type="button" data-a="saison" data-id="${esc(k)}">${P('plus')}<span class="bouton__nom">Préparer sa saison</span></button>`
+        `<button class="bouton bouton--discret" type="button" data-a="saison" data-id="${esc(k)}">${P('plus')}<span class="bouton__nom">Préparer sa saison</span></button>`
       );
-    const change = r.pub && JSON.stringify(copie(r)) !== JSON.stringify(r.pub),
-      rep = r.rep && r.rep.v === r.v ? r.rep : null;
-    const etat = !r.v
-      ? ['neutre', 'Brouillon']
-      : change
-        ? ['attention', 'Modifiée, à proposer']
-        : r.etat === 'accepte'
-          ? ['reussi', 'Acceptée']
-          : r.etat === 'modif'
-            ? ['attention', 'Changement demandé']
-            : ['neutre', 'En attente de réponse'];
-    const bloc = (sorte, titre, l) =>
-      `<div class="dj-offres__tete"><h3 class="dj-sous-titre">${titre}</h3><button class="bouton bouton--surface bouton--petit" type="button" data-a="etape" data-r="${esc(r.id)}" data-sorte="${sorte}">${P('plus')}<span class="bouton__nom">Ajouter</span></button></div>${l.length ? `<div class="liste">${l.map(([x, t, d]) => `<button class="ligne" type="button" data-a="etape" data-r="${esc(r.id)}" data-sorte="${sorte}" data-id="${esc(x.id)}"><span class="ligne__textes"><span class="ligne__titre">${esc(t)}</span><span class="ligne__detail">${esc(d)}</span></span>${P('droite', 'ligne__chevron')}</button>`).join('')}</div>` : '<p class="t-petit t-second">Rien pour l’instant.</p>'}`;
-    const tri = (l, c) => (l || []).slice().sort((a, b) => String(a[c]).localeCompare(String(b[c])));
-    const mesos = tri(r.mesos, 'debut'),
+    const rep = r.rep && r.rep.v === r.v ? r.rep : null,
+      mesos = tri(r.mesos, 'debut'),
       tournois = tri(r.tournois, 'date');
-    return `<div class="dj-objectif__tete"><span class="t-carte">${esc(r.titre)}</span><span class="etiquette etiquette--${etat[0]}">${etat[1]}</span></div>
-      <p class="t-petit t-second">${esc(periode(r))}</p>
-      <div class="dj-frise" role="img" aria-label="${esc(mesos.map(m => `${m.nom}, ${periode(m)}`).join(' ; ') || 'Aucune période')}">${mesos.map((m, i) => `<span class="dj-frise__meso" data-rang="${i % 3}" style="left:${part(r, m.debut)}%;width:${Math.max(2, part(r, m.fin) - part(r, m.debut))}%">${esc(m.nom)}</span>`).join('')}${tournois.map(t => `<span class="dj-frise__tournoi" style="left:${part(r, t.date)}%">${P('trophee')}</span>`).join('')}${DJ.auj() >= r.debut && DJ.auj() <= r.fin ? `<span class="dj-frise__auj" style="left:${part(r, DJ.auj())}%"></span>` : ''}</div>
+    /* l : [élément, titre, détail] */
+    const bloc = (sorte, titre, picto, l) => {
+      const attrs = `data-a="etape" data-r="${esc(r.id)}" data-sorte="${sorte}"`;
+      return (
+        B.partie(titre, { nom: 'Ajouter', attrs }) +
+        (l.length
+          ? B.lignes(
+              l
+                .map(([x, t, d]) =>
+                  B.ligne({
+                    attrs: `${attrs} data-id="${esc(x.id)}"`,
+                    gauche: P(picto),
+                    titre: t,
+                    detail: d.filter(Boolean).join(', ')
+                  })
+                )
+                .join('')
+            )
+          : B.dit('Rien pour l’instant.'))
+      );
+    };
+    return `${B.partie(r.titre, { etiquette: etiquette(r) })}
+      ${B.dit(periode(r))}
+      ${mesos.length ? `<div class="dj-frise" role="img" aria-label="${esc(mesos.map(m => `${m.nom}, ${periode(m)}${encours(m) ? ', en cours' : ''}`).join(' ; '))}">${mesos.map(m => `<span${encours(m) ? ' data-ici' : ''}>${esc(m.nom)}</span>`).join('')}</div>` : ''}
       ${rep && rep.txt ? `<div class="dj-bulle"><span class="t-petit-fort">${esc(DJ.prenom(M.nom(rep.by || k)))}</span><p>${esc(rep.txt)}</p></div>` : ''}
       ${bloc(
         'mesos',
         'Périodes',
-        mesos.map(m => [m, m.nom, [periode(m), m.but].filter(Boolean).join(' · ')])
+        'agenda',
+        mesos.map(m => [m, m.nom, [periode(m), m.but]])
       )}
       ${bloc(
         'objectifs',
         'Objectifs',
-        (r.objectifs || []).map(o => [
-          o,
-          o.txt,
-          [TYPES[o.type], (mesos.find(m => m.id === o.meso) || {}).nom].filter(Boolean).join(' · ')
-        ])
+        'etoile',
+        (r.objectifs || []).map(o => [o, o.txt, [TYPES[o.type], (mesos.find(m => m.id === o.meso) || {}).nom]])
       )}
       ${bloc(
         'tournois',
         'Tournois',
-        tournois.map(t => [t, t.nom, [DJ.jourCourt(t.date), t.lieu, ROLES[t.type]].filter(Boolean).join(' · ')])
+        'trophee',
+        tournois.map(t => [t, t.nom, [DJ.jourLong(t.date), t.lieu, ROLES[t.type]]])
       )}
-      <div class="dj-pied" style="margin-top:var(--space-4)"><button class="bouton bouton--surface" type="button" data-a="saison" data-id="${esc(k)}" data-r="${esc(r.id)}">${P('crayon')}<span class="bouton__nom">Dates et titre</span></button>${!r.v || change || r.etat === 'modif' ? `<button class="bouton bouton--principal" type="button" data-a="proposerSaison" data-r="${esc(r.id)}">${P('envoyer')}<span class="bouton__nom">Proposer</span></button>` : ''}</div>`;
+      <div class="dj-pied"><button class="bouton bouton--discret" type="button" data-a="saison" data-id="${esc(k)}" data-r="${esc(r.id)}">${P('crayon')}<span class="bouton__nom">Dates et titre</span></button>${['Acceptée', 'En attente'].includes(etat(r)[1]) ? '' : `<button class="bouton bouton--discret" type="button" data-a="proposerSaison" data-r="${esc(r.id)}">${P('envoyer')}<span class="bouton__nom">Proposer</span></button>`}</div>`;
+  };
+  /* en résumé : la période en cours et le prochain tournoi */
+  DJ.resumeSaison = k => {
+    const r = de(k),
+      B = DJ.B;
+    if (!r)
+      return (
+        B.partie('Saison', { nom: 'Préparer', attrs: `data-a="saison" data-id="${esc(k)}"` }) + B.dit('Rien de prévu.')
+      );
+    const attrs = 'data-a="ficheEntiere" data-id="saison"',
+      m = (r.mesos || []).find(encours),
+      t = tri(r.tournois, 'date').find(x => x.date >= DJ.auj());
+    return (
+      B.partie('Saison', { etiquette: etiquette(r) }) +
+      B.lignes(
+        (m || !t
+          ? B.ligne({
+              attrs,
+              gauche: P('agenda'),
+              titre: m ? m.nom : r.titre,
+              detail: m ? [`Jusqu’au ${DJ.jourMois(m.fin)}`, m.but].filter(Boolean).join(', ') : periode(r)
+            })
+          : '') +
+          (t
+            ? B.ligne({
+                attrs,
+                gauche: P('trophee'),
+                titre: t.nom,
+                detail: [DJ.jourLong(t.date), t.lieu].filter(Boolean).join(', ')
+              })
+            : '')
+      )
+    );
   };
 
   const valider = `<button class="bouton bouton--principal bouton--plein" type="submit">${P('cocher')}<span class="bouton__nom">Enregistrer</span></button>`;

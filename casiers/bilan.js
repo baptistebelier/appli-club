@@ -35,7 +35,7 @@
               titre: c.nom,
               detail: `${VE.pluriel(x, 'jour')}, ${e ? `${Math.abs(e)} de ${e > 0 ? 'plus' : 'moins'}` : 'autant qu’avant'}`,
               a: 'voirCasier',
-              data: `data-id="${c.id}"`,
+              data: `data-id="${c.id}" data-rang="${c.id}"`,
               fin: VE.puce(`${x} sur ${c.jours.length}`)
             });
           })
@@ -110,7 +110,7 @@
               detail: base ? `${VE.pluriel(n, 'jour')} sur ${base}` : 'Rien de prévu',
               plus: VE.jauge(base ? n / base : 0, c.c),
               a: 'voirCasier',
-              data: `data-id="${c.id}"`,
+              data: `data-id="${c.id}" data-rang="${c.id}"`,
               chevron: false
             });
           })
@@ -137,7 +137,8 @@
           ],
           vue,
           'vueBilan'
-        ) + (vue === 'semaine' ? semaine : mois)(D.auj())
+        ) +
+        `<div class="ve-pile" data-periode="${vue}" data-genre="${vue}">${(vue === 'semaine' ? semaine : mois)(D.auj())}</div>`
       );
     }
   };

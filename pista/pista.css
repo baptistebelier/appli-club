@@ -759,8 +759,8 @@ button.pi-terrain:focus-visible {
   gap: var(--space-2);
 }
 
-/* au téléphone, les outils de l'en-tête du tournoi ne gardent que leur dessin */
-@media (max-width: 767px) {
+/* au téléphone et sur iPad, les outils de l'en-tête ne gardent que leur dessin : le titre a besoin de la place */
+@media (max-width: 1099px) {
   .pi-entete__outils .bouton .bouton__nom {
     position: absolute;
     width: 1px;
@@ -847,15 +847,53 @@ button.pi-terrain:focus-visible {
   color: var(--c-text);
   font: var(--t-petit);
   cursor: default;
-  animation: pi-retourne 0.25s ease-out;
 }
 .pi-carte--vue b {
   font: var(--t-corps-fort);
 }
-@keyframes pi-retourne {
-  from {
-    transform: rotateY(80deg);
-  }
+/* où vont les paires tirées : le premier tour, ou les poules */
+.pi-premiers {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr));
+  gap: var(--space-2);
+}
+.pi-premiers__un {
+  display: grid;
+  align-content: start;
+  gap: var(--space-1);
+  min-width: 0;
+  padding: var(--space-2) var(--space-4);
+  border-radius: var(--radius-inner);
+  background: var(--c-surface);
+  box-shadow: var(--elevation-1);
+}
+.pi-placee {
+  display: block;
+  min-width: 0;
+  font: var(--t-corps-fort);
+  overflow-wrap: anywhere;
+}
+.pi-placee[data-vide] {
+  font: var(--t-corps);
+  color: var(--c-text-secondary);
+}
+/* le trait du vainqueur, dessiné par-dessus le tableau le temps de son passage (pista/mouvements.js) */
+.pi-trait {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.pi-trait path {
+  fill: none;
+  stroke: var(--c-primary);
+  stroke-width: 3;
+  stroke-dasharray: 1;
+}
+.pi-nom-vole {
+  display: block;
+  font: var(--t-petit-fort);
+  color: var(--c-text);
+  white-space: nowrap;
 }
 .pi-tirage__pied {
   display: flex;
@@ -1124,11 +1162,6 @@ button.pi-boite:focus-visible,
   .pi-arbre__tour {
     flex: 1 1 0;
     min-width: 0;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .pi-carte--vue {
-    animation: none;
   }
 }
 /* cartes de chiffres : côte à côte, deux par ligne au téléphone */

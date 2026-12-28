@@ -67,7 +67,7 @@
 @media (hover: hover) {
   .bouton:hover:not(:disabled, [aria-busy="true"]) { background: color-mix(in srgb, var(--fond) 92%, var(--c-text)); }
 }
-.bouton:active:not(:disabled, [aria-busy="true"]) {
+.bouton:is(:active, [data-tenu]):not(:disabled, [aria-busy="true"]) {
   transform: scale(0.97);
   background: color-mix(in srgb, var(--fond) 84%, var(--c-text));
 }
@@ -78,7 +78,7 @@
   --encre: var(--c-on-primary);
   box-shadow: inset 0 0 0 2px var(--c-relief), var(--relief);
 }
-.bouton--principal:active:not(:disabled, [aria-busy="true"]) {
+.bouton--principal:is(:active, [data-tenu]):not(:disabled, [aria-busy="true"]) {
   transform: translate(4px, 4px);
   background: var(--fond);
   box-shadow: inset 0 0 0 2px var(--c-relief);
@@ -110,6 +110,18 @@
   mask-image: var(--m-chargement);
   animation: socle-tourne 0.8s linear infinite;
 }
+/* Une ligne ou un pictogramme qui attend le serveur depuis plus d'une seconde : la même roue */
+:is(.ligne, .action-panneau, .action-menu, .menu-tel__ligne)[aria-busy="true"]::after, .bouton-picto[aria-busy="true"]::before {
+  content: '';
+  width: var(--size-icon);
+  height: var(--size-icon);
+  flex: none;
+  background: currentColor;
+  -webkit-mask: var(--m-chargement) center / contain no-repeat;
+  mask: var(--m-chargement) center / contain no-repeat;
+  animation: socle-tourne 0.8s linear infinite;
+}
+.ligne[aria-busy="true"] > .ligne__chevron, .bouton-picto[aria-busy="true"] > * { display: none; }
 /* Réussi : vert, coche */
 .bouton[data-etat="reussi"] { --fond: var(--c-success); --encre: var(--c-surface); }
 .bouton[data-etat="reussi"] > .picto { display: none; }
@@ -145,7 +157,7 @@
 .bouton-picto--plat { box-shadow: none; background: transparent; }
 .bouton-picto--creux { box-shadow: none; background: var(--c-sunken); }
 @media (hover: hover) { .bouton-picto:hover:not(:disabled) { background: color-mix(in srgb, var(--c-surface) 90%, var(--c-text)); } }
-.bouton-picto:active:not(:disabled) { transform: scale(0.91); box-shadow: none; }
+.bouton-picto:is(:active, [data-tenu]):not(:disabled) { transform: scale(0.91); box-shadow: none; }
 .bouton-picto[aria-pressed="true"] { background: var(--c-primary); color: var(--c-on-primary); box-shadow: none; }
 .bouton-picto:disabled { background: transparent; color: var(--c-text-secondary); box-shadow: inset 0 0 0 2px var(--c-border); cursor: not-allowed; }
 .nombre {
@@ -341,7 +353,7 @@ textarea.champ__saisie { resize: vertical; min-height: 4.5rem; }
   font-variant-numeric: tabular-nums;
   transition: transform var(--duree-courte) var(--ease-vif), background-color var(--duree-courte) var(--ease-vif);
 }
-.creneau:active:not(:disabled) { transform: scale(0.96); }
+.creneau:is(:active, [data-tenu]):not(:disabled) { transform: scale(0.96); }
 .creneau[aria-pressed="true"] { background: var(--c-primary); color: var(--c-on-primary); box-shadow: none; }
 .creneau:disabled { color: var(--c-text-secondary); box-shadow: none; cursor: not-allowed; }
 
@@ -843,7 +855,7 @@ html { scroll-padding-top: var(--entete, 0px); }
 .ligne__chevron { width: var(--size-icon-small); height: var(--size-icon-small); color: var(--c-text-secondary); }
 @media (hover: hover) { a.ligne:hover, button.ligne:hover { background: var(--c-sunken); } }
 /* au doigt, le toucher a la même teinte que le survol : jamais une troisième couleur le temps du clic */
-a.ligne:active, button.ligne:active { background: var(--c-sunken); }
+a.ligne:is(:active, [data-tenu]), button.ligne:is(:active, [data-tenu]) { background: var(--c-sunken); }
 /* La ligne ouverte a la couleur du menu : pleine et foncée, impossible à confondre avec le survol */
 .ligne.ligne[aria-selected="true"] { background: var(--c-structure-raised); color: var(--c-on-structure); }
 .ligne[aria-selected="true"] :is(.ligne__detail, .ligne__chevron, .t-second) { color: inherit; opacity: 0.8; }
@@ -889,7 +901,7 @@ a.ligne:active, button.ligne:active { background: var(--c-sunken); }
 .tri-bouton, .tri-sens { corner-shape: round; }
 .tri-bouton { position: relative; flex: none; display: inline-flex; align-items: center; gap: var(--space-2); min-height: var(--size-button); padding: 0 var(--space-4) 0 0.875rem; border: 0; border-radius: var(--radius-pill); background: var(--c-structure-raised); color: var(--c-on-structure); font: var(--t-petit-fort); white-space: nowrap; transition: transform var(--duree-courte) var(--ease-vif); }
 .tri-bouton > .picto { width: 1.125rem; height: 1.125rem; color: var(--c-structure-accent); }
-.tri-bouton:active { transform: scale(0.97); }
+.tri-bouton:is(:active, [data-tenu]) { transform: scale(0.97); }
 .recherche input { text-overflow: ellipsis; }
 .tri-sens { flex: none; display: inline-flex; align-items: center; gap: var(--space-1); min-height: 2rem; padding: 0 0.75rem 0 0.5rem; border-radius: var(--radius-pill); background: var(--c-structure-accent); color: var(--c-structure); font: var(--t-petit-fort); white-space: nowrap; }
 .tri-sens .picto { width: 1rem; height: 1rem; }
@@ -975,7 +987,7 @@ a.ligne:active, button.ligne:active { background: var(--c-sunken); }
 .avis__point { width: 0.625rem; height: 0.625rem; border-radius: 50%; corner-shape: round; background: var(--c-primary); box-shadow: 0 0 0 1px var(--c-text); }
 button.avis__ligne { cursor: pointer; }
 button.avis__ligne:focus-visible { outline-offset: -3px; border-radius: var(--radius-control); }
-button.avis__ligne:active { background: var(--c-sunken); }
+button.avis__ligne:is(:active, [data-tenu]) { background: var(--c-sunken); }
 @media (hover: hover) { button.avis__ligne:hover { background: var(--c-sunken); } }
 .panneau__corps:has(> .menu-tel) { gap: 0; max-height: 94dvh; padding-bottom: calc(var(--space-6) + var(--safe-bas)); }
 /* le compte prend la ligne du titre, à gauche de la croix ; « Menu » reste lu par les lecteurs d'écran */
@@ -996,7 +1008,7 @@ button.avis__ligne:active { background: var(--c-sunken); }
 .menu-tel__info { min-width: 0; font: var(--t-petit); color: var(--c-text-secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .menu-tel__chevron { width: var(--size-icon-small); height: var(--size-icon-small); color: var(--c-text-secondary); }
 .menu-tel__ligne:focus-visible { outline-offset: -3px; border-radius: var(--radius-control); }
-.menu-tel__ligne:active { background: var(--c-sunken); }
+.menu-tel__ligne:is(:active, [data-tenu]) { background: var(--c-sunken); }
 @media (hover: hover) { .menu-tel__ligne:hover { background: var(--c-sunken); } }
 .menu-tel .menu-tel__ligne[aria-current] { background: var(--c-structure-raised); color: var(--c-on-structure); box-shadow: none; }
 .menu-tel__ligne[aria-current] :is(.menu-tel__info, .menu-tel__chevron) { color: var(--c-on-structure-secondary); }
@@ -1209,7 +1221,7 @@ dialog[data-sortie]::backdrop { animation: socle-fondu 200ms var(--ease-sortie) 
   text-decoration: none;
 }
 @media (hover: hover) { .action-panneau:hover, .action-menu:hover { background: var(--c-sunken); } }
-.action-panneau:active, .action-menu:active { background: var(--c-border); }
+.action-panneau:is(:active, [data-tenu]), .action-menu:is(:active, [data-tenu]) { background: var(--c-border); }
 .action-panneau--danger, .action-menu--danger { color: var(--c-error); font: var(--t-corps-fort); }
 
 /* ---------- le modèle commun des volets : des blocs sur le fond de l'appli (24/12/2026) ---------- */
@@ -1227,7 +1239,7 @@ dialog[data-sortie]::backdrop { animation: socle-fondu 200ms var(--ease-sortie) 
 .panneau .liste > .ligne + .ligne, .panneau .panneau__actions > .action-panneau + .action-panneau { box-shadow: inset 0 1px 0 var(--c-border); }
 .panneau .liste > .ligne:focus-visible, .panneau__actions > .action-panneau:focus-visible { outline-offset: -3px; }
 @media (hover: hover) { .panneau .liste > :is(a, button).ligne:hover, .panneau .action-panneau:hover { background: var(--c-sunken); } }
-.panneau .liste > :is(a, button).ligne:active, .panneau .action-panneau:active { background: var(--c-sunken); }
+.panneau .liste > :is(a, button).ligne:is(:active, [data-tenu]), .panneau .action-panneau:is(:active, [data-tenu]) { background: var(--c-sunken); }
 .panneau .liste > .ligne > .avatar { --taille: 2.5rem; background: var(--c-sunken); color: var(--c-text); font-size: 0.8125rem; }
 /* le picto d'une ligne vit dans une case, comme dans les notifications */
 .panneau :is(.liste > .ligne, .action-panneau, .reglages__groupe > .ligne-reglage) > .picto:first-child { box-sizing: content-box; flex: none; width: 1.25rem; height: 1.25rem; padding: 0.625rem; border-radius: calc(var(--radius-card) - 0.75rem); background: var(--c-sunken); }
@@ -1323,6 +1335,19 @@ dialog[data-sortie]::backdrop { animation: socle-fondu 200ms var(--ease-sortie) 
 .squelette { display: flex; flex-direction: column; gap: var(--space-4); animation: socle-fondu 200ms 1s var(--ease-vif) both; }
 .squelette > *, .os-pile > * { flex: none; }
 .squelette__long { position: sticky; bottom: 6.5rem; align-self: center; padding: var(--space-2) var(--space-4); border-radius: var(--radius-control); background: var(--c-surface); box-shadow: var(--elevation-1); text-align: center; font: var(--t-petit); color: var(--c-text-secondary); animation: socle-fondu 200ms 10s var(--ease-vif) both; }
+/* le squelette aux vraies places : des blocs posés d'après la dernière visite, ou la démonstration (Socle.formes) */
+.squelette--pose { display: block; }
+.em-cadre { position: relative; }
+.em { position: absolute; display: block; background: var(--c-surface); }
+.em--c { background: var(--c-sunken); }
+.em--f { background: var(--c-structure); }
+.em--g, .em--u { background: var(--c-structure-raised); }
+.em--o { background: color-mix(in srgb, var(--c-text) 11%, var(--c-surface)); }
+.em--t {
+  --os: color-mix(in srgb, var(--c-text) 11%, var(--c-surface));
+  background: linear-gradient(90deg, var(--os) 0 40%, color-mix(in srgb, var(--os) 50%, var(--c-surface)) 50%, var(--os) 60% 100%) 0 0 / 200% 100%;
+  animation: socle-reflet 1.4s linear infinite;
+}
 .os {
   display: block;
   flex: none;
@@ -1459,6 +1484,12 @@ dialog[data-sortie]::backdrop { animation: socle-fondu 200ms var(--ease-sortie) 
 .eclat { z-index: 60; width: 0; height: 0; }
 .eclat i { position: absolute; width: 8px; height: 8px; margin: -4px; border-radius: 50%; background: var(--c-primary); border: 1px solid var(--c-text); }
 .fantome { z-index: 4; margin: 0; overflow: hidden; }
+.fantome--vol { z-index: 45; }
+/* Une période qui glisse (socle/transitions.js) : le doigt la pousse de côté, la page garde le défilement et le zoom */
+[data-periode] { touch-action: pan-y pinch-zoom; }
+.glisse-periode { overflow-x: clip; }
+/* « Réduire les animations » : ce qui vient de changer reste éclairé une seconde, sans bouger */
+.allumee { box-shadow: inset 0 0 0 2px var(--c-primary) !important; }
 .depliee { z-index: 40; left: 0; right: 0; bottom: 0; background: var(--c-surface); }
 .progression { display: flex; flex-direction: column; gap: var(--space-1); }
 .progression__tete { display: flex; justify-content: space-between; gap: var(--space-2); font: var(--t-petit-fort); }

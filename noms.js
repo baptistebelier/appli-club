@@ -1,4 +1,4 @@
-/* /RAM — noms de domaine des trois applis : UN SEUL ENDROIT.
+/* /RAM — noms de domaine des quatre applis : UN SEUL ENDROIT.
    Lu par le serveur (require) et par le navigateur (script, variable RAM_NOMS). Baptiste confirme ces noms avant la bascule.
    - « anciens » : les noms actuels (ja., club., coach.). « nouveaux » : les noms provisoires (pista., buvette., dojo.).
    - Les deux familles ouvrent la bonne appli, avec la même connexion (cookie sur .riseandmove.fr).
@@ -14,7 +14,8 @@
   const APPS = {
     ja: { anciens: 'ja', nouveaux: 'pista' }, // /Pista
     club: { anciens: 'club', nouveaux: 'buvette' }, // /Buvette
-    coach: { anciens: 'coach', nouveaux: 'dojo' } // /Dojo
+    coach: { anciens: 'coach', nouveaux: 'dojo' }, // /Dojo
+    vestiaire: { anciens: 'vestiaire', nouveaux: 'vestiaire' } // /Vestiaire : un seul nom, il n'en a jamais eu d'autre
   };
   const FAMILLES = ['anciens', 'nouveaux'];
   const premier = h =>
@@ -67,6 +68,6 @@
       .join('\n');
   }
   /* toutes les adresses possibles d'une appli (pour une liste blanche) */
-  const hotes = app => FAMILLES.map(f => nom(app, f) + '.' + DOMAINE);
+  const hotes = app => [...new Set(FAMILLES.map(f => nom(app, f) + '.' + DOMAINE))];
   return { DOMAINE, APPS, FAMILLES, appOf, famille, nom, urlApp, urlDepuis, officiel, versFamille, reecrire, hotes };
 });

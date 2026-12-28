@@ -103,7 +103,7 @@
   VE.interrupteur = (nom, on, a, data = '') =>
     `<label class="interrupteur"><input type="checkbox" aria-label="${esc(nom)}"${on ? ' checked' : ''} data-c="${a}" ${data}><span class="interrupteur__piste"><span class="interrupteur__bouton"></span></span></label>`;
   VE.nav = (titre, a, { avant = true, apres = true } = {}) =>
-    `<div class="ve-nav"><button class="bouton-picto" type="button" data-a="${a}" data-n="-1" aria-label="Avant"${avant ? '' : ' disabled'}>${P('gauche')}</button><h2 class="t-section" aria-live="polite">${esc(titre)}</h2><button class="bouton-picto" type="button" data-a="${a}" data-n="1" aria-label="Après"${apres ? '' : ' disabled'}>${P('droite')}</button></div>`;
+    `<div class="ve-nav"><button class="bouton-picto" type="button" data-a="${a}" data-n="-1" data-pas="-1" aria-label="Avant"${avant ? '' : ' disabled'}>${P('gauche')}</button><h2 class="t-section" aria-live="polite" data-titre-periode>${esc(titre)}</h2><button class="bouton-picto" type="button" data-a="${a}" data-n="1" data-pas="1" aria-label="Après"${apres ? '' : ' disabled'}>${P('droite')}</button></div>`;
   VE.jauge = (part, c) =>
     `<span class="ve-jauge" ${c ? VE.fond(c) : ''}><span style="width:${Math.round(Math.min(1, Math.max(0, part)) * 100)}%"></span></span>`;
   VE.chiffres = l =>
@@ -183,11 +183,8 @@
       return `<div class="carte ve-hors"><div class="ve-hors__tete">${VE.case('horsligne')}<span class="ligne__textes"><span class="t-fort">Tu es hors ligne</span><span class="ligne__detail">Coche quand même : tout partira au retour du réseau.</span></span></div>${VE.bouton('Réessayer', 'reessayer')}</div>`;
     return '';
   }
-  const os = (l, h, r) => `<span class="ve-os" style="width:${l};height:${h}px;border-radius:${r}px"></span>`;
-  const squelette = () =>
-    `<div class="ve-fonce" aria-hidden="true">${os('50%', 20, 8)}${os('70%', 40, 8)}<div class="ve-sem">${os('2.75rem', 68, 12).repeat(7)}</div></div><div class="liste ve-liste" aria-hidden="true">${`<div class="ligne">${os('40px', 40, 12)}<span class="ligne__textes" style="gap:8px">${os('40%', 16, 8)}${os('60%', 12, 6)}</span>${os('44px', 44, 12)}</div>`.repeat(3)}</div><p class="lecteur" role="status">Chargement</p>`;
   function corps(e) {
-    if (D.mode === 'chargement') return squelette();
+    if (D.mode === 'chargement') return window.Socle.squelette('jour');
     if (D.mode === 'erreur')
       return `<div class="carte ve-pile"><h2 class="t-section">Ton vestiaire ne s’ouvre pas</h2><p class="t-petit t-second">${esc(D.erreur)}</p>${VE.bouton('Réessayer', 'recharger', { genre: 'principal' })}</div>`;
     try {
@@ -206,7 +203,17 @@
       VE.dessiner(false);
     });
   };
+  /* les animations du socle : la page est retouchée sur place, l'ancienne se copie quand il le faut */
+  const vueLa = () => VE.S.vue + '/' + (VE.S.id || '');
+  let vueAvant = '';
   VE.dessiner = nouvel => {
+    const T = window.Socle.transitions,
+      note = T.avant($('ve-page'), vueAvant, { cloner: true });
+    peindre(nouvel);
+    vueAvant = vueLa();
+    T.apres($('ve-page'), note, vueAvant);
+  };
+  const peindre = nouvel => {
     let e = VE.ECRANS[VE.S.vue];
     // un casier supprimé, un lien ancien : retour à l'accueil plutôt qu'une page vide
     if (e.existe && !['chargement', 'erreur'].includes(D.mode) && !e.existe(VE.S.id)) {
@@ -227,6 +234,7 @@
           ? e.pied(VE.S.id)
           : '';
     racine.dataset.vue = VE.S.vue;
+    page.dataset.ecran = premier ? 'premier' : VE.S.vue + (VE.S.vue === 'calendrier' ? VE.F.vue : '');
     racine.classList.toggle('ve--sous-page', !!e.parent || premier);
     racine.classList.toggle('ve--pied', !!pied);
     $('ve-entete').hidden = !!premier;
@@ -238,7 +246,10 @@
       $('ve-pied').innerHTML = pied;
     } else {
       // sur place : la saisie, le défilement et les petits mouvements continuent
-      window.Socle.accorder(page, '<main class="ve-page" id="ve-page" tabindex="-1">' + html + '</main>');
+      window.Socle.accorder(
+        page,
+        '<main class="ve-page" id="ve-page" tabindex="-1" data-ecran="' + page.dataset.ecran + '">' + html + '</main>'
+      );
       window.Socle.accorder($('ve-pied'), '<div class="ve-pied" id="ve-pied">' + pied + '</div>');
       page.querySelectorAll('input[type="checkbox"]').forEach(i => (i.checked = i.hasAttribute('checked')));
     }
@@ -277,7 +288,7 @@
     if (!b || !A[b.dataset.a] || b.disabled) return;
     if (VE.appuiLong && performance.now() - VE.appuiLong < 700) return; // le doigt vient d'ouvrir le détail d'un jour
     ev.preventDefault();
-    A[b.dataset.a](b.dataset, b, ev);
+    window.Socle.geste(b, () => A[b.dataset.a](b.dataset, b, ev));
   });
   document.addEventListener('change', ev => {
     const i = ev.target.closest('[data-c]');

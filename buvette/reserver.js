@@ -177,6 +177,8 @@
     ((!x.fin || d <= x.fin) &&
       (x.t !== 'abo' || (d >= x.semaines.du && d <= x.semaines.au && !(x.semaines.prises || []).includes(lundi(d)))));
   const attr = (y, id) => `data-a="resa" data-n="f" data-y="${y}" data-v="${esc(id)}"`;
+  /* ce qu'il restera une fois les dates choisies réservées */
+  const resteDe = (d, x) => Math.max(0, d.reste - (d === x ? E.pris.length : 0));
   /* ce qu'on choisit : la formule en cours d'abord, puis les mêmes cartes que sur la page publique de l'enseignant */
   const quoi = (o, l, x) => {
     const sorte = x.y === 'd' ? 'f' : x.y,
@@ -190,7 +192,7 @@
     return `${siennes
       .map(
         d =>
-          `<button class="co-carte co-pack" type="button" aria-pressed="${d === x}" aria-checked="${d === x}" role="radio" ${attr('d', d.id)}><span class="co-tete"><span class="co-textes"><span class="co-nom">${esc(d.nom)}</span><span class="co-detail">${esc(`${d.pour === D.moi ? '' : BV.prenom(M.nom(d.pour)) + ', '}avec ${prof}`)}</span></span><span class="co-prix">${d.reste}<small>${d.t === 'abo' ? (d.reste > 1 ? 'semaines' : 'semaine') : d.reste > 1 ? 'restantes' : 'restante'}</small></span></span>${d.total ? C.ronds(d.total, d.total - d.reste, d === x ? E.pris.length : 0) : ''}<span class="co-pied"><span>${d.src === 'achat' ? 'Le prochain cours est déjà payé' : `À régler avec ${esc(prof)}`}</span></span></button>`
+          `<button class="co-carte co-pack" type="button" aria-pressed="${d === x}" aria-checked="${d === x}" role="radio" ${attr('d', d.id)}><span class="co-tete"><span class="co-textes"><span class="co-nom">${esc(d.nom)}</span><span class="co-detail">${esc(`${d.pour === D.moi ? '' : BV.prenom(M.nom(d.pour)) + ', '}avec ${prof}`)}</span></span><span class="co-prix"><span data-compte>${resteDe(d, x)}</span><small>${d.t === 'abo' ? (resteDe(d, x) > 1 ? 'semaines' : 'semaine') : resteDe(d, x) > 1 ? 'restantes' : 'restante'}</small></span></span>${d.total ? C.ronds(d.total, d.total - d.reste, d === x ? E.pris : 0) : ''}<span class="co-pied"><span>${d.src === 'achat' ? 'Le prochain cours est déjà payé' : `À régler avec ${esc(prof)}`}</span></span></button>`
       )
       .join(
         ''
@@ -198,7 +200,7 @@
       sorte === 'f'
         ? C.formules(f, x.y === 'f' ? x.id : '', attr, neuve)
         : sorte === 'p'
-          ? C.packs(v.packs, o.tarifs || f, x.id, attr)
+          ? C.packs(v.packs, o.tarifs || f, x.id, attr, false, E.pris)
           : C.abos(v.abos, x.id, attr, o.tarifs || f)
     }`;
   };
@@ -469,7 +471,7 @@
       objectif: v.objectif
     });
     oublier();
-    await D.synchroniser(true).catch(() => {});
+    D.synchroniser(true).catch(() => {}); // accepté : la page se complète derrière
     BV.dire(BV.pluriel(n, 'séance réservée', 'séances réservées'), BV.net(fo.nom));
     BV.aller('cours');
   });
@@ -522,7 +524,7 @@
       await D.api('/api/reservation/reserver', { ...base, objectif: v.objectif });
     }
     oublier();
-    await D.synchroniser(true).catch(() => {});
+    D.synchroniser(true).catch(() => {});
     BV.dire(fo.joueurs > 1 ? 'Séance proposée' : 'Cours réservé', `${BV.quand(base.d)} à ${BV.heure(base.t)}`);
     BV.aller('cours');
   });
@@ -550,9 +552,9 @@
     try {
       await D.api('/api/reservation/annuler', { c: D.club, id: d.id });
       oublier();
+      BV.dire('Cours annulé');
       await D.synchroniser(true).catch(() => {});
       BV.redessiner();
-      BV.dire('Cours annulé');
     } catch (e) {
       BV.dire('Pas annulé', e.message, 'erreur');
     }

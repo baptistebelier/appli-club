@@ -1,4 +1,4 @@
-/* Nouvelle /Dojo — dojo/affichages.js : trois affichages par page (maquettes Figma 124:2, validées le 24/12/2026).
+/* Nouvelle /Dojo — dojo/affichages.js : trois affichages par page (maquettes Figma 124:2, et 271:2 pour les fiches).
    Aujourd'hui, Planning, Messages, la fiche d'un élève, celle d'un groupe et Statistiques s'ouvrent sur l'affichage A ;
    le bouton « Affichage » propose les deux autres. Le choix est retenu page par page, sur l'appareil.
    Puis les briques communes à ces pages : ligne, séance, bloc, tuile, tirets d'une formule. */
@@ -8,6 +8,11 @@
     P = DJ.P,
     esc = DJ.esc,
     Tris = window.Tris;
+  const FICHE = [
+    ['a', 'document', 'Le dossier', 'Un intercalaire par partie'],
+    ['b', 'tableau', 'Tout sur une page', 'Chaque partie en résumé, sans onglet'],
+    ['c', 'menu', 'Le sommaire à côté', 'Le menu reste sous les yeux']
+  ];
   const PAGES = {
     aujourdhui: [
       ['a', 'agenda', 'Le prochain cours en grand', 'Puis ce qu’il reste à faire'],
@@ -29,16 +34,9 @@
       ['b', 'agenda', 'Avec le prochain cours', 'Il reste en haut de la discussion'],
       ['c', 'coeur', 'Mes messages en couleur', 'Pour les retrouver d’un regard']
     ],
-    eleve: [
-      ['a', 'cours', 'La formule en grand', 'Où en est le pack, puis les séances'],
-      ['b', 'etoile', 'Le suivi d’abord', 'Son objectif et ce qu’on travaille'],
-      ['c', 'horloge', 'L’histoire complète', 'Séances, paiements et bilans sur un seul fil']
-    ],
-    groupe: [
-      ['a', 'document', 'Tout sur une page', 'La formule, les dates, les élèves'],
-      ['b', 'tableau', 'Le carnet', 'Une case par séance, avec sa date'],
-      ['c', 'joueur', 'Élève par élève', 'Qui est venu, qui a payé']
-    ],
+    // les fiches ont changé d'affichages le 27/12/2026 : un nom neuf, pour que tout le monde reparte de A
+    ficheEleve: FICHE,
+    ficheGroupe: FICHE,
     profil: [
       ['a', 'oeil', 'Ta fiche, telle qu’on la voit', 'Touche un crayon pour changer un bloc'],
       ['b', 'cocher', 'Ce qu’il reste à remplir', 'Ce qui manque en haut, ce qui est fait en bas'],
@@ -59,7 +57,9 @@
     }
   };
   let choisis = lus();
-  DJ.affichage = page => (PAGES[page].some(x => x[0] === choisis[page]) ? choisis[page] : 'a');
+  /* au téléphone, les fiches n'ont que l'affichage A : le choix est gardé pour le grand écran */
+  DJ.affichage = page =>
+    PAGES[page].some(x => x[0] === choisis[page]) && (PAGES[page] !== FICHE || DJ.large()) ? choisis[page] : 'a';
   /* « petit » : le picto seul, même sur grand écran (à côté d'un nom ou d'une recherche) */
   DJ.boutonAffichage = (page, petit) => {
     const nom = PAGES[page].find(x => x[0] === DJ.affichage(page))[2],
@@ -126,17 +126,23 @@
     return code || DJ.initiales(mots.filter(m => !/^(de|du|des|la|le|les|et|d’|l’)$/i.test(m)).join(' '));
   };
   B.vignette = (picto, fort) => `<span class="dj-vignette"${fort ? ' data-fort' : ''}>${P(picto)}</span>`;
-  /* une ligne : { href ou attrs, gauche, titre, detail, alerte, fin, sans, classe } ; « sans » : pas de chevron */
+  /* une ligne : { href ou attrs, gauche, titre, detail, alerte, fin, sans, signe, classe } ; « sans » : pas de chevron ;
+     « signe » : le triangle devant l'alerte */
   B.ligne = o => {
     const [debut, bout] = o.href
       ? [`<a href="${esc(o.href)}"`, '</a>']
       : o.attrs
         ? [`<button type="button" ${o.attrs}`, '</button>']
         : ['<div', '</div>'];
-    return `${debut} class="ligne${o.classe ? ' ' + o.classe : ''}"${o.choisie ? ' aria-selected="true"' : ''}>${o.gauche || ''}<span class="ligne__textes"><span class="ligne__titre">${esc(o.titre)}</span>${o.detail ? `<span class="ligne__detail">${esc(o.detail)}</span>` : ''}${o.alerte ? `<span class="ligne__detail" data-alerte>${esc(o.alerte)}</span>` : ''}</span>${o.fin || ''}${o.sans || !(o.href || o.attrs) ? '' : P('droite', 'ligne__chevron')}${bout}`;
+    return `${debut} class="ligne${o.classe ? ' ' + o.classe : ''}"${o.choisie ? ' aria-selected="true"' : ''}>${o.gauche || ''}<span class="ligne__textes"><span class="ligne__titre">${esc(o.titre)}</span>${o.detail ? `<span class="ligne__detail">${esc(o.detail)}</span>` : ''}${o.alerte ? `<span class="ligne__detail" data-alerte>${o.signe ? P('attention') : ''}${esc(o.alerte)}</span>` : ''}</span>${o.fin || ''}${o.sans || !(o.href || o.attrs) ? '' : P('droite', 'ligne__chevron')}${bout}`;
   };
   B.bloc = (titre, detail, lignes, o = {}) =>
     Tris.bloc({ titre: esc(titre), detail: detail ? esc(detail) : '', lignes, alerte: o.alerte, classe: o.classe });
+  /* une partie d'une fiche : son titre, un nombre, et un bouton discret ; puis ses lignes, à plat */
+  B.partie = (titre, { nombre = '', etiquette = '', nom, attrs } = {}) =>
+    `<div class="dj-partie__tete"><h3 class="t-carte">${esc(titre)}</h3>${nombre === '' ? '' : `<span class="t-petit t-second">${esc(String(nombre))}</span>`}${etiquette}${nom ? `<button class="bouton bouton--discret" type="button" ${attrs}><span class="bouton__nom">${esc(nom)}</span></button>` : ''}</div>`;
+  B.lignes = html => `<div class="liste dj-lignes">${html}</div>`;
+  B.dit = txt => `<p class="t-petit t-second">${esc(txt)}</p>`;
   /* une séance dans une liste ; sous : ce qui s'écrit sous l'heure */
   B.seance = (x, sous) => {
     const n = M.eleves(x.g).length;
@@ -172,8 +178,7 @@
   B.principalLien = (picto, nom, href) =>
     `<a class="bouton bouton--principal bouton--plein" href="${esc(href)}">${P(picto)}<span class="bouton__nom">${esc(nom)}</span></a>`;
   /* un bouton posé sur une carte foncée */
-  B.surFonce = (picto, nom, attrs) =>
-    `<button class="dj-sur-fonce" type="button" ${attrs}>${P(picto)}<span>${esc(nom)}</span></button>`;
+  B.surFonce = (nom, attrs) => `<button class="dj-sur-fonce" type="button" ${attrs}>${esc(nom)}</button>`;
   B.surFoncePicto = (picto, nom, attrs) =>
     `<button class="dj-sur-fonce dj-sur-fonce--picto" type="button" ${attrs} aria-label="${esc(nom)}" title="${esc(nom)}">${P(picto)}</button>`;
 

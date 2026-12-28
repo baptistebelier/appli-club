@@ -244,7 +244,7 @@ body {
   text-align: left;
   cursor: pointer;
 }
-.ve-double:has(> .ve-double__corps:active) {
+.ve-double:has(> .ve-double__corps:is(:active, [data-tenu])) {
   background: var(--c-sunken);
 }
 @media (hover: hover) {
@@ -302,7 +302,7 @@ body {
   background: var(--k);
   box-shadow: none;
 }
-.ve-coche:active {
+.ve-coche:is(:active, [data-tenu]) {
   transform: scale(0.9);
 }
 .ve-coche .picto {
@@ -539,10 +539,7 @@ body {
   background: transparent;
   box-shadow: inset 0 0 0 2px var(--c-on-structure);
 }
-/* plus on a coché, plus la case se colore ; pleine et cochée seulement quand tout est fait */
-.ve-sem__jour > b {
-  transition: background-color 0.25s;
-}
+/* plus on a coché, plus la case se colore ; pleine et cochée seulement quand tout est fait. La teinte monte : jour.js */
 .ve-sem__jour[data-part='1'] > b {
   background: color-mix(in srgb, var(--c-structure-accent) 24%, #fff);
 }
@@ -555,11 +552,6 @@ body {
 .ve-sem__jour[data-part='4'] > b {
   background: var(--c-structure-accent);
   color: var(--c-structure);
-}
-@media (prefers-reduced-motion: reduce) {
-  .ve-sem__jour > b {
-    transition: none;
-  }
 }
 .ve-sem__jour[data-genre='futur'] > b {
   background: transparent;
@@ -607,8 +599,8 @@ body {
   font-weight: 400;
   cursor: default;
 }
-.ve-jour:active:not(:disabled),
-.ve-jourprevu:active {
+.ve-jour:is(:active, [data-tenu]):not(:disabled),
+.ve-jourprevu:is(:active, [data-tenu]) {
   transform: scale(0.92);
 }
 .ve-jour .picto {
@@ -829,7 +821,7 @@ body {
   color: var(--c-on-structure);
   box-shadow: none;
 }
-.ve-plaque:active b {
+.ve-plaque:is(:active, [data-tenu]) b {
   transform: scale(0.96);
 }
 .ve-themes {
@@ -1219,7 +1211,7 @@ body {
   font: var(--t-petit);
   overflow-wrap: anywhere;
 }
-.ve-carte:active {
+.ve-carte:is(:active, [data-tenu]) {
   transform: scale(0.99);
 }
 .ve-coche--ronde {
@@ -1360,7 +1352,7 @@ body {
   color: var(--c-text);
   text-align: center;
 }
-.ve-dos:active {
+.ve-dos:is(:active, [data-tenu]) {
   transform: scale(0.98);
 }
 .ve-anneau {

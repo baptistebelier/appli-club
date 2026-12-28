@@ -6,7 +6,7 @@
   // le mode hors connexion de /Pista est servi à la racine de son adresse (pas depuis celle de /Dojo ou de /Buvette)
   window.Appareil.demarrer({
     app: 'ja',
-    sw: /^https?:$/.test(location.protocol) && location.pathname.startsWith('/club/') ? '/sw.js' : '',
+    sw: /^https?:$/.test(location.protocol) && /^\/(club\/.*)?$/.test(location.pathname) ? '/sw.js' : '',
     connecte: () => PI.D.mode === 'live' && !(PI.D.moi && PI.D.moi.guest),
     ouvrir: url => (location.href = url),
     redessiner: PI.redessiner

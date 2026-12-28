@@ -183,7 +183,7 @@
           ? `<div class="carte ve-pile"><p class="t-petit t-second">En pause ${esc(depuisPause(c).toLowerCase())}. Tes jours cochés sont gardés.</p>${VE.bouton('Reprendre', 'reprendre', { data: `data-id="${id}"` })}</div>`
           : '') +
         (c.obj ? barres(c, auj) : '') +
-        `<section class="carte ve-pile">${VE.nav(VE.date.mois(m), 'moisCasier', { apres: V.finMois(m) < auj })}${VE.mois(c, m, auj)}<p class="t-petit t-second">Touche un jour pour le cocher. Appui long pour noter le détail.</p></section>` +
+        `<section class="carte ve-pile">${VE.nav(VE.date.mois(m), 'moisCasier', { apres: V.finMois(m) < auj })}<div data-periode="${m.slice(0, 7)}">${VE.mois(c, m, auj)}</div><p class="t-petit t-second">Touche un jour pour le cocher. Appui long pour noter le détail.</p></section>` +
         VE.mesHumeurs(c, m) +
         (derniers.length
           ? VE.section(

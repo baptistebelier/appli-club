@@ -158,27 +158,29 @@
     C.appliquerMode();
     C.redessiner();
   });
-  doc.addEventListener('submit', async ev => {
+  doc.addEventListener('submit', ev => {
     const f = ev.target.closest('[data-garde]');
     if (!f) return;
     ev.preventDefault();
-    const nom = f.dataset.garde,
-      b = window.Socle.envoi(f);
-    if (!F[nom] || b.disabled) return;
+    if (F[f.dataset.garde]) window.Socle.envoyerForm(f, () => enregistrer(f));
+  });
+  async function enregistrer(f) {
+    const nom = f.dataset.garde;
     suivre(f);
-    b.disabled = true;
+    const v = Object.assign({}, B[nom].v);
     try {
-      const r = await F[nom](Object.assign({}, B[nom].v));
+      const r = await F[nom](Object.assign({}, v));
       if (r) {
-        delete B[nom];
+        // ce qui a été changé pendant l'envoi reste à enregistrer
+        if (B[nom]) B[nom].depart = v;
+        if (!compter(B[nom])) delete B[nom];
         C.redessiner();
         window.Socle.message(Object.assign({ etat: 'reussi' }, r));
       }
     } catch (e) {
       window.Socle.message({ etat: 'erreur', titre: 'Pas enregistré', detail: e.message });
     }
-    b.disabled = false;
-  });
+  }
 
   /* ---------- apparence ---------- */
   const MODES = { auto: 'Auto', jour: 'Jour', nuit: 'Nuit' };

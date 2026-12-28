@@ -17,15 +17,8 @@
   const visible = r => r.width > 0 && r.bottom > 0 && r.top < innerHeight;
 
   /* ---------- reconnaître la même chose avant et après ---------- */
-  const LIGNES =
-    '.liste > .ligne, .liste > .ligne-glisse, .pi-paires > .pi-paire, .pi-terrains > .pi-terrain, .dj-seance, tbody > tr';
-  function nomDe(el) {
-    if (el.tagName === 'TR') return 'tr ' + (el.cells[1] || el).textContent;
-    const x = el.matches('[data-id], a[href]') ? el : el.querySelector('a[href^="#/"], [data-id]');
-    if (x) return (x.dataset.id || x.getAttribute('href')) + (x.dataset.club || '');
-    const t = el.querySelector('.ligne__titre');
-    return t ? t.textContent : '';
-  }
+  const T = S.transitions,
+    { LIGNES, nomDe, rouler } = T;
   const LIMITE = 300; // au-delà, une liste se redessine sans être suivie ligne à ligne
   function lignesDe(zone) {
     const l = $$(LIGNES, zone),
@@ -47,14 +40,21 @@
   const dire = el => el.textContent.replace(/\d+ min\b/g, '');
 
   const CHIFFRES =
-    '.carte-chiffre__valeur, .pi-score-ligne__valeur, .pi-equipe__jeux > span, .dj-seance__pointes, .entete__sous, .progression__tete > span, .nombre';
+    '.carte-chiffre__valeur, .pi-score-ligne__valeur, .pi-equipe__jeux > span, .dj-seance__pointes, .entete__sous, .progression__tete > span, .graphe__total, .nombre, [data-compte]';
   function chiffresDe(zone) {
     const out = new Map();
     $$(CHIFFRES, zone).forEach(el => {
       if (el.childElementCount && !el.querySelector('.chiffre-roule')) return;
       const carte = el.closest('.carte-chiffre'),
         ligne = !carte && el.closest(LIGNES + ', .pi-score-ligne');
-      const ou = carte ? carte.firstElementChild.textContent : ligne ? nomDe(ligne) : '',
+      const su = el.matches('.nombre, [data-compte]') && el.closest('[data-id], [data-pub]'); // un compte dans un bouton : celui de sa publication
+      const ou = carte
+          ? carte.firstElementChild.textContent
+          : su
+            ? (su.dataset.id || su.dataset.pub) + (su.dataset.a || '')
+            : ligne
+              ? nomDe(ligne) + (ligne.dataset.match || '')
+              : '',
         base = el.classList[0] + '|' + ou;
       let n = 0;
       while (out.has(base + '#' + n)) n++;
@@ -114,47 +114,6 @@
   );
   const recent = (t, ms) => t && performance.now() - t < ms;
 
-  /* ---------- 4. les chiffres roulent ---------- */
-  /* le vrai texte reste en place (lecteurs d'écran, copie) ; les chiffres qui défilent sont dessinés par-dessus */
-  function rouler(el, avant, apres) {
-    if (!/\d/.test(avant) || !/\d/.test(apres) || avant === apres || apres.length > 40) return;
-    const a = avant.match(/\d+/g),
-      b = apres.match(/\d+/g);
-    if (a.length !== b.length || avant.replace(/\d+/g, '#') !== apres.replace(/\d+/g, '#')) return;
-    const encre = getComputedStyle(el).color,
-      cols = [];
-    let i = 0;
-    const frag = doc.createDocumentFragment();
-    apres.split(/(\d+)/).forEach(bout => {
-      if (!/^\d+$/.test(bout)) return bout && frag.append(bout);
-      const vieux = a[i++].padStart(bout.length, '0').slice(-bout.length),
-        monte = +bout >= +a[i - 1];
-      [...bout].forEach((c, j) => {
-        if (c === vieux[j]) return frag.append(c);
-        const suite = [];
-        for (let x = +vieux[j]; ; x = (x + (monte ? 1 : 9)) % 10) {
-          suite.push(x);
-          if (x === +c) break;
-        }
-        if (!monte) suite.reverse();
-        const s = doc.createElement('span');
-        s.className = 'chiffre-roule';
-        s.textContent = c;
-        s.dataset.suite = suite.join('\n');
-        s.style.setProperty('--encre', encre);
-        cols.push([s, `translateY(${(-100 * (suite.length - 1)) / suite.length}%)`, monte]);
-        frag.append(s);
-      });
-    });
-    el.replaceChildren(frag);
-    const fin = () => el.querySelector('.chiffre-roule') && (el.textContent = apres);
-    cols.forEach(([s, bas, monte], k) => {
-      const l = [{ transform: 'none' }, { transform: bas }];
-      const x = anime(s, monte ? l : l.reverse(), 420, { pseudoElement: '::after', fill: 'both' });
-      if (!k) x.finished.then(fin, fin);
-    });
-  }
-
   /* ---------- 5. un choix prend sa place, un appel complet le dit ---------- */
   function eclat(el) {
     const r = el.getBoundingClientRect();
@@ -206,7 +165,7 @@
   };
 
   /* même écran : lignes parties, arrivées, déplacées (7 et 9) */
-  function suivreLignes(avant, zone) {
+  function suivreLignes(avant, zone, pris) {
     if (!avant.size) return;
     const apres = lignesDe(zone),
       partis = [...avant].filter(([k]) => !apres.has(k)),
@@ -225,7 +184,7 @@
     if (!peu && !(ordre && !partis.length && !venus.length)) return;
     if (peu) {
       // un même geste retire et ajoute (une ligne change de nom) : elle ne part pas, elle a changé
-      if (!venus.length) partis.forEach(([, x]) => partir(x));
+      if (!venus.length) partis.forEach(([, x]) => pris?.has(x.el.dataset.id) || partir(x));
       if (!partis.length)
         venus.forEach(
           ([, x]) =>
@@ -359,7 +318,7 @@
     };
   }
   /* o.nouvel : un autre écran ; o.sens : 1 on entre plus loin, -1 on revient, 0 à côté */
-  function apres(racine, a, vue, o = {}) {
+  function apres(racine, a, vue, o = {}, fait = {}) {
     if (!a || reduit()) return;
     const zone = racine.querySelector(PAGE) || racine,
       panneau = zone === racine;
@@ -372,6 +331,7 @@
     squeletteDepuis = 0;
     const premiere = !panneau && !visites.has(vue);
     if (!panneau) visites.add(vue);
+    if (fait.fiche && a.rempli) return void (arrivee = depart = null); // la liste n'a pas bougé, la fiche est entrée
     if (!panneau && (o.nouvel || !a.rempli)) {
       const d = depart && recent(depart.t, 900) ? depart.r : null;
       depart = null;
@@ -389,6 +349,8 @@
     }
     if (a.vue !== vue) return;
     // redessiné pendant son arrivée : elle continue
+    const range = fait.periode || fait.filtre || fait.deplier; // la liste a déjà son mouvement
+    if (range) arrivee = null;
     if (!panneau && arrivee && arrivee.vue === vue) {
       const dt = performance.now() - arrivee.t,
         e = ENTREES[arrivee.sorte];
@@ -417,7 +379,7 @@
             )
           );
       });
-    suivreLignes(a.lignes, zone);
+    if (!range) suivreLignes(a.lignes, zone, fait.terrain && fait.terrain.pris);
     if (!recent(tri, 700) || zone.querySelector('.carte-chiffre'))
       chiffresDe(racine).forEach((x, k) => {
         const v = a.chiffres.get(k);
@@ -501,11 +463,13 @@
   const base = S.avantDessin;
   S.avantDessin = (racine, vue) => {
     const finir = base(racine, vue),
-      a = avant(racine, vue);
+      a = avant(racine, vue),
+      page = racine.querySelector(PAGE),
+      t = page && T.avant(page, vue);
     return (v, o) => {
       finir(v);
       try {
-        apres(racine, a, v, o);
+        apres(racine, a, v, o, page ? T.apres(page, t, v, o) : {});
       } catch (e) {
         console.error(e); // un mouvement raté ne gêne jamais l'écran
       }

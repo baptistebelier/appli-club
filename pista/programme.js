@@ -244,11 +244,14 @@
         : ''
     }`;
   };
-  let glisse = null;
+  let glisse = null,
+    prise = { x: 0, y: 0 }; // où la souris tient la carte
   document.addEventListener('dragstart', ev => {
     const c = ev.target.closest('[data-glisser]');
     if (!c || c.getAttribute('draggable') !== 'true') return;
     glisse = c.dataset.glisser;
+    const r0 = c.getBoundingClientRect();
+    prise = { x: ev.clientX - r0.left, y: ev.clientY - r0.top, width: r0.width, height: r0.height };
     ev.dataTransfer.effectAllowed = 'move';
     ev.dataTransfer.setData('text/plain', glisse);
     c.classList.add('pi-match--glisse');
@@ -276,6 +279,15 @@
       autre = c.querySelector('[data-glisser]');
     glisse = null;
     if (autre && autre.dataset.glisser === m.id) return;
+    // la carte finit son chemin depuis la souris ; l'autre match d'un échange la croise
+    const carte = id => `.pi-grille [data-glisser="${CSS.escape(id)}"]`;
+    window.Socle.transitions.deplacer([
+      {
+        sel: carte(m.id),
+        r: { left: ev.clientX - prise.x, top: ev.clientY - prise.y, width: prise.width, height: prise.height }
+      },
+      ...(autre ? [{ sel: carte(autre.dataset.glisser) }] : [])
+    ]);
     if (autre) {
       const b = M.match(autre.dataset.glisser);
       return D.agir('schedule/swap', { a: m.id, b: b.id }).then(

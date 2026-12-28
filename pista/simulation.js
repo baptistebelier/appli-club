@@ -47,7 +47,7 @@
       }))
     )
       return;
-    D.agir('pairs/fictifs', {}).then(
+    return D.agir('pairs/fictifs', {}).then(
       () => PI.fait(`${PI.pluriel(n, 'paire fictive', 'paires fictives')} en plus`, ''),
       rien
     );
@@ -280,7 +280,6 @@
           continue;
         }
         await D.agir('court/add', { name: c.name });
-        await D.confirme(); // le serveur donne son numéro au terrain : on l'attend avant de régler son heure
         const neuf = D.T.courts.find(x => !connus.has(x.id));
         if (!neuf) continue;
         connus.add(neuf.id);

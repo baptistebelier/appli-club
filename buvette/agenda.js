@@ -23,7 +23,9 @@
     return `Du ${BV.date(l).getDate()} ${BV.moisCourt(BV.date(l).getMonth())} au ${BV.date(BV.plus(l, 6)).getDate()} ${BV.moisCourt(BV.date(BV.plus(l, 6)).getMonth())}`;
   };
   const semaine = (l, lignes) =>
-    `<div class="bv-semaine">${Array.from({ length: 7 }, (x, i) => BV.plus(l, i))
+    `<div class="bv-semaine" data-periode="${l}" data-genre="semaine">${Array.from({ length: 7 }, (x, i) =>
+      BV.plus(l, i)
+    )
       .map(
         d =>
           `<section class="bv-semaine__jour"${d === BV.auj() ? ' data-auj' : ''}><h3>${BV.maj(BV.JOURS[BV.date(d).getDay()].slice(0, 3))}. <b>${BV.date(d).getDate()}</b></h3>${lignes
@@ -40,7 +42,7 @@
   /* sur ordinateur, la semaine entière au-dessus de la liste ; lire(du, au) : l'agenda déjà filtré */
   BV.semaineAgenda = lire => {
     const l = BV.lundi(jour || BV.auj());
-    return `<div class="bv-semaine-nav"><button class="bouton-picto" type="button" data-a="semaine" data-v="-7" aria-label="Semaine d’avant">${P('gauche')}</button><h2 class="bv-section">${esc(titreSemaine(l))}</h2><button class="bouton-picto" type="button" data-a="semaine" data-v="7" aria-label="Semaine d’après">${P('droite')}</button>${l !== BV.lundi(BV.auj()) ? BV.bouton('Aujourd’hui', 'semaine', { attr: ' data-v="0"' }) : ''}</div>${semaine(l, lire(l, BV.plus(l, 6)))}`;
+    return `<div class="bv-semaine-nav"><button class="bouton-picto" type="button" data-a="semaine" data-v="-7" data-pas="-1" aria-label="Semaine d’avant">${P('gauche')}</button><h2 class="bv-section" data-titre-periode>${esc(titreSemaine(l))}</h2><button class="bouton-picto" type="button" data-a="semaine" data-v="7" data-pas="1" aria-label="Semaine d’après">${P('droite')}</button>${l !== BV.lundi(BV.auj()) ? BV.bouton('Aujourd’hui', 'semaine', { attr: ' data-v="0"' }) : ''}</div>${semaine(l, lire(l, BV.plus(l, 6)))}`;
   };
   BV.ECRANS.agenda = {
     titre: () => ['Agenda', M.nomClub()],

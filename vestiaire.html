@@ -11,7 +11,7 @@
 <link rel="manifest" href="vestiaire.webmanifest">
 <link rel="apple-touch-icon" href="vestiaire-icon-180.png">
 <link rel="icon" type="image/png" href="img/vestiaire-favicon.png">
-<!-- /Vestiaire (26/12/2026) : des habitudes à cocher, un casier pour chacune. Servie à /vestiaire/ sur tous les domaines.
+<!-- /Vestiaire (26/12/2026) : des habitudes à cocher, un casier pour chacune. Servie à la racine de vestiaire.riseandmove.fr, et à /vestiaire/ sur les autres domaines.
      Elle ne charge que le socle commun et son propre code (casiers/). Les données : /api/vestiaire (lib/vestiaire.js).
      Seul le compte est commun avec les autres applis. -->
 <link rel="preload" href="fonts/Anton-400-latin.woff2" as="font" type="font/woff2" crossorigin>
@@ -29,7 +29,7 @@ try { const t = localStorage.getItem('vestiaire-theme'); if (t) document.documen
 </head>
 <body>
 <div class="lancement" id="lancement" aria-hidden="true"><svg viewBox="0 0 40 40"><path fill-rule="evenodd" d="M13 4H27A5 5 0 0 1 32 9V31A5 5 0 0 1 27 36H13A5 5 0 0 1 8 31V9A5 5 0 0 1 13 4ZM14 10V12.5H26V10ZM14 15.500V18H26V15.500ZM23 22V28.500H26V22Z"/></svg><span class="lancement__nom">/Vestiaire</span></div>
-<div class="ve" id="ve">
+<div class="ve" id="ve" data-fantomes>
   <div class="ve-zone">
     <header class="entete ve-entete" id="ve-entete"></header>
     <main class="ve-page" id="ve-page" tabindex="-1"></main>
@@ -43,6 +43,7 @@ try { const t = localStorage.getItem('vestiaire-theme'); if (t) document.documen
 <script src="socle/logos.js"></script>
 <script src="socle/textes.js"></script>
 <script src="socle/socle.js"></script>
+<script src="socle/transitions.js"></script>
 <script src="socle/barre-glissee.js"></script>
 <script src="socle/appareil.js"></script>
 <script src="casiers/regles.js"></script>

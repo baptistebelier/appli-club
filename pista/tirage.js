@@ -119,6 +119,33 @@
     }, rien);
 
   /* ---------- le tirage carte par carte ---------- */
+  /* les places à remplir : les matchs du premier tour, ou les poules */
+  function places(session) {
+    const place = pos => {
+      const t = session.fill[pos];
+      return `<span class="pi-placee"${t == null ? ' data-vide' : ''}><span data-place="${esc(session.key + '/' + pos)}">${t == null ? 'Paire à tirer' : t === 'BYE' ? 'Exempt' : esc(nomJeton(t))}</span></span>`;
+    };
+    const groupes =
+      session.kind === 'poules'
+        ? session.sizes.map((n, i) => [
+            'Poule ' + session.letters[i],
+            Array.from({ length: n }, (_, r) => session.letters[i] + ':' + r)
+          ])
+        : Array.from({ length: session.size / 2 }, (_, i) => ['', [2 * i, 2 * i + 1]]);
+    return `<h3 class="pi-section">${session.kind === 'poules' ? 'Les poules' : 'Premier tour'}</h3><div class="pi-premiers">${groupes
+      .map(
+        ([nom, l]) => `<div class="pi-premiers__un">${nom ? `<b>${esc(nom)}</b>` : ''}${l.map(place).join('')}</div>`
+      )
+      .join('')}</div>`;
+  }
+  /* la carte tirée en dernier : son chapeau et son numéro, la place où elle va, la paire */
+  const marqueCarte = () => {
+    const der = D.T.draw.last,
+      s = der && D.T.draw.sessions.find(x => x.key === der.session);
+    return s
+      ? ` data-derniere="${esc(`${der.session}:${s.pots.findIndex(p => p.label === der.potLabel)}:${der.n}`)}" data-va="${esc(der.session + '/' + der.pos)}" data-nom="${esc(nomJeton(der.token))}"`
+      : '';
+  };
   function cartes(cur) {
     const { session, pot, index } = cur,
       cle = session.key + ':' + index,
@@ -128,18 +155,18 @@
       <div class="pi-cartes" role="group" aria-label="Cartes à tirer">${pot.cards
         .map(c =>
           c.pos == null
-            ? `<button class="pi-carte" type="button" data-a="carte" data-n="${c.n}" data-pot="${esc(cle)}" aria-label="Retourner la carte ${c.n}">${c.n}</button>`
-            : `<div class="pi-carte pi-carte--vue"><b>${esc(nomJeton(c.token))}</b><span>${esc(E.posLabel(session, c.pos))}</span></div>`
+            ? `<button class="pi-carte" type="button" data-carte="${esc(cle)}:${c.n}" data-a="carte" data-n="${c.n}" data-pot="${esc(cle)}" aria-label="Retourner la carte ${c.n}">${c.n}</button>`
+            : `<div class="pi-carte pi-carte--vue" data-carte="${esc(cle)}:${c.n}" data-vue><b>${esc(nomJeton(c.token))}</b><span>${esc(E.posLabel(session, c.pos))}</span></div>`
         )
         .join('')}</div>
-      ${der ? `<p class="t-corps" role="status"><b>${esc(nomJeton(der.token))}</b> : ${esc(E.posLabel(D.T.draw.sessions.find(s => s.key === der.session) || session, der.pos).toLowerCase())}</p>` : ''}
-      <div class="pi-tirage__pied"><button class="bouton bouton--principal" type="button" data-a="carteHasard" data-pot="${esc(cle)}">Tirer une carte au hasard</button><button class="bouton bouton--surface" type="button" data-a="toutTirer">Tout tirer · ${esc(PI.pluriel(restent, 'carte'))} ici</button><button class="bouton bouton--discret" type="button" data-a="annulerTirage">Annuler le tirage</button></div>`;
+      ${der ? `<p class="t-corps" role="status"${marqueCarte()}><b>${esc(nomJeton(der.token))}</b> : ${esc(E.posLabel(D.T.draw.sessions.find(s => s.key === der.session) || session, der.pos).toLowerCase())}</p>` : ''}
+      <div class="pi-tirage__pied"><button class="bouton bouton--principal" type="button" data-a="carteHasard" data-pot="${esc(cle)}">Tirer une carte au hasard</button><button class="bouton bouton--surface" type="button" data-a="toutTirer">Tout tirer · ${esc(PI.pluriel(restent, 'carte'))} ici</button><button class="bouton bouton--discret" type="button" data-a="annulerTirage">Annuler le tirage</button></div>${places(session)}`;
   }
   function tirage() {
     const cur = D.T.draw && !tire() ? E.currentPot(D.T.draw) : null;
     if (cur) return cartes(cur);
     if (tire())
-      return `<p class="t-corps">Le tirage est fait : ${esc(PI.pluriel(M.compte().total, 'match', 'matchs'))}.</p><a class="bouton bouton--surface bouton--plein" href="#/programme">${P('agenda')}<span class="bouton__nom">Voir le programme</span></a><button class="bouton bouton--discret bouton--plein" type="button" data-a="annulerTirage">Annuler le tirage</button>`;
+      return `<p class="t-corps"${marqueCarte()}>Le tirage est fait : ${esc(PI.pluriel(M.compte().total, 'match', 'matchs'))}.</p><a class="bouton bouton--surface bouton--plein" href="#/programme">${P('agenda')}<span class="bouton__nom">Voir le programme</span></a><button class="bouton bouton--discret bouton--plein" type="button" data-a="annulerTirage">Annuler le tirage</button>`;
     const n = E.selection(D.T).main.length;
     if (n < 2) return `<p class="t-corps t-second">Il faut au moins 2 paires inscrites.</p>`;
     const sansConvoc = !poules() && (D.T.tournament.formula || 'tf') === 'tf' && !D.T.convoc;
@@ -236,11 +263,11 @@
               ? 'Forfait'
               : ''
             : '';
-        return `<span class="pi-boite__cote${v ? ' pi-boite__cote--gagne' : ''}"><span>${esc(M.cote(m, s))}</span><b>${esc(jeux)}</b></span>`;
+        return `<span class="pi-boite__cote${v ? ' pi-boite__cote--gagne' : ''}" data-cote="${s}" data-paire="${esc(E.isPair(r[s]) ? r[s] : '')}"${v ? ' data-gagne' : ''}><span>${esc(M.cote(m, s))}</span><b>${esc(jeux)}</b></span>`;
       };
     if (r.staticBye)
       return `<div class="pi-boite pi-boite--exempt"><span class="pi-boite__cote"><span>${esc(M.cote(m, r.A === 'BYE' ? 'B' : 'A'))}</span><b>Exempt</b></span></div>`;
-    return `<button class="pi-boite" type="button" data-a="ouvrirMatch" data-id="${esc(m.id)}" aria-label="Match ${m.num}"><span class="pi-boite__tete">M${m.num}${m.court ? ' · ' + esc(M.sigleTerrain(m.court)) : ''}</span>${cote('A')}${cote('B')}</button>`;
+    return `<button class="pi-boite" type="button" data-match="${esc(m.id)}" data-a="ouvrirMatch" data-id="${esc(m.id)}" aria-label="Match ${m.num}"><span class="pi-boite__tete">M${m.num}${m.court ? ' · ' + esc(M.sigleTerrain(m.court)) : ''}</span>${cote('A')}${cote('B')}</button>`;
   };
   const colonnes = (l, nom) => {
     const t = [...new Set(l.map(m => m.size))].sort((a, b) => b - a);

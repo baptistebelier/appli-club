@@ -139,7 +139,7 @@
     const n = o.choisies.length,
       reste = o.f.max - n;
     return n
-      ? B.groupe(
+      ? `<div class="bv-aff__col" data-poses>${B.groupe(
           'Tes dates',
           `<div class="liste">${o.choisies
             .map(p =>
@@ -160,8 +160,8 @@
                 })
               : ''
           }${BV.bouton(`Continuer avec ${BV.pluriel(n, 'date', 'dates')}`, 'resaSuite', { genre: 'principal', plein: true })}`,
-          `<span>${n} sur ${o.f.max}</span>`
-        )
+          `<span>${BV.defile(n)} sur ${o.f.max}</span>`
+        )}</div>`
       : '<p class="bv-libre">Touche une heure pour poser ta première date.</p>';
   };
   const recap = o =>

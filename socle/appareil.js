@@ -109,10 +109,11 @@
           ? dire('erreur', 'Notifications bloquées', 'Autorise-les dans les réglages de ton appareil, puis réessaie.')
           : dire('erreur', 'Les notifications ne sont pas activées', 'Réessaie dans un instant.');
 
-  document.addEventListener('click', async ev => {
+  document.addEventListener('click', ev => {
     const b = ev.target.closest('[data-appareil]');
-    if (!b || !C || b.disabled) return;
-    b.disabled = true;
+    if (b && C && !window.Socle.tenu(b)) window.Socle.tenir(b, activer(b));
+  });
+  async function activer(b) {
     try {
       const ab = await abonner(true);
       if (!ab) refus();
@@ -125,23 +126,22 @@
     } catch (e) {
       dire('erreur', 'Les notifications ne sont pas activées', e.message);
     }
-    b.disabled = false;
-  });
+  }
   document.addEventListener('change', async ev => {
     const i = ev.target.closest('[data-notif]');
     if (!i || !C) return;
     const k = i.dataset.notif;
     try {
-      if (k === 'calme') {
-        R.calme = await lire('calme', { on: i.checked });
-        C.redessiner();
-      } else {
-        await lire('reglages', { app: C.app, k, on: i.checked });
-        const c = (R.categories || []).find(x => x.k === k);
-        if (c) c.on = i.checked;
-      }
+      await window.Socle.bascule(i, async on => {
+        if (k === 'calme') R.calme = await lire('calme', { on });
+        else {
+          await lire('reglages', { app: C.app, k, on });
+          const c = (R.categories || []).find(x => x.k === k);
+          if (c) c.on = on;
+        }
+      });
+      if (k === 'calme') C.redessiner();
     } catch (e) {
-      i.checked = !i.checked;
       dire('erreur', 'Réglage non enregistré', e.message);
     }
   });
@@ -296,7 +296,10 @@
   const memoire = {
     lire: cle => ranger('readonly', m => m.get(cle)),
     ecrire: (cle, valeur) => ranger('readwrite', m => m.put(valeur, cle)),
-    vider: () => ranger('readwrite', m => m.clear())
+    vider: () => {
+      window.Socle.formes.oublier();
+      return ranger('readwrite', m => m.clear());
+    }
   };
 
   window.Appareil = {

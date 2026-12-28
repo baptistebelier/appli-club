@@ -268,7 +268,7 @@
       return (
         filtres() +
         B.page(
-          `<div class="bv-mois"><div class="bv-semaine-nav"><button class="bouton-picto bouton-picto--plat" type="button" data-a="moisAgenda" data-v="-1" aria-label="Mois d’avant">${P('gauche')}</button><h2 class="bv-section">${BV.MOIS[n]} ${mois.slice(0, 4)}</h2><button class="bouton-picto bouton-picto--plat" type="button" data-a="moisAgenda" data-v="1" aria-label="Mois d’après">${P('droite')}</button></div><div class="bv-mois__jours">${[1, 2, 3, 4, 5, 6, 0].map(j => `<span aria-hidden="true">${BV.JOURS[j][0].toUpperCase()}</span>`).join('')}${jours
+          `<div class="bv-mois"><div class="bv-semaine-nav"><button class="bouton-picto bouton-picto--plat" type="button" data-a="moisAgenda" data-v="-1" data-pas="-1" aria-label="Mois d’avant">${P('gauche')}</button><h2 class="bv-section" data-titre-periode>${BV.MOIS[n]} ${mois.slice(0, 4)}</h2><button class="bouton-picto bouton-picto--plat" type="button" data-a="moisAgenda" data-v="1" data-pas="1" aria-label="Mois d’après">${P('droite')}</button></div><div class="bv-mois__jours" data-periode="${mois}" data-genre="mois">${[1, 2, 3, 4, 5, 6, 0].map(j => `<span aria-hidden="true">${BV.JOURS[j][0].toUpperCase()}</span>`).join('')}${jours
             .map(d => {
               const x = l.filter(y => y.d === d),
                 moi = x.some(y => (y.seance || y.moi) && y.moi !== 'no' && !y.annule);

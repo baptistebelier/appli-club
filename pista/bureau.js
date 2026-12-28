@@ -249,7 +249,7 @@
         f = M.finEstimee();
       return `${
         l.length
-          ? `<div class="liste">${l
+          ? `<div class="liste pi-file">${l
               .map(
                 (m, i) =>
                   `<button class="ligne" type="button" data-a="ouvrirMatch" data-id="${esc(m.id)}"><span class="pi-rang">${i + 1}</span><span class="ligne__textes"><span class="ligne__titre">M${m.num} · ${esc(M.sigleTerrain(m.court))} · ${esc(PI.heure((tl[m.id] || {}).start))}</span><span class="ligne__detail">${esc(M.cote(m, 'A'))} / ${esc(M.cote(m, 'B'))}</span></span>${
@@ -297,7 +297,11 @@
 
   PI.A.ajouterTerrain = () =>
     D.agir('court/add', {}).then(() => PI.fait('Terrain ajouté', D.T.courts[D.T.courts.length - 1].name));
-  PI.A.preparerConvoc = () => D.agir('convoc/prepare', {}).then(() => PI.fait('Convocations calculées', ''));
+  PI.A.preparerConvoc = () =>
+    D.agir('convoc/prepare', {}).then(
+      () => PI.fait('Convocations calculées', ''),
+      () => {}
+    );
   PI.A.tirage = async () => {
     if (
       !(await PI.confirmer({
@@ -308,7 +312,7 @@
       }))
     )
       return;
-    await D.agir('draw/create', {});
+    if (!(await D.agir('draw/create', {}).catch(() => null))) return; // le refus est déjà dit
     await D.agir('schedule/auto', {}).catch(() => {});
     SE.etape = 'jourj';
     PI.redessiner();
@@ -323,7 +327,7 @@
       }))
     )
       return;
-    PI.cloture(true);
+    return PI.cloture(true);
   };
   PI.A.fichePaire = d => {
     const p = M.paire(d.id);

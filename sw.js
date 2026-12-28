@@ -1,6 +1,6 @@
 /* ---------- Service worker de l'appli du club : hors connexion + notifications push ----------
    Changer VERSION à chaque mise en ligne : l'ancien cache est supprimé à l'activation. */
-const VERSION = '2027-01-26-formule-en-ligne';
+const VERSION = '2027-01-28-fiches-et-adresses';
 /* /Dojo et /Vestiaire enregistrent ce même fichier avec « ?app=coach » et « ?app=vestiaire » : leur page et leurs fichiers à eux */
 const APPS = { coach: ['dojo', '/Dojo'], vestiaire: ['vestiaire', '/Vestiaire'], club: ['buvette', '/Buvette'] };
 const voulue = new URL(location.href).searchParams.get('app'),
@@ -18,7 +18,9 @@ const CORE = [
   'fonts/Anton-400-latin.woff2',
   'fonts/WorkSans-400-latin.woff2',
   'fonts/WorkSans-500-latin.woff2',
-  'fonts/WorkSans-600-latin.woff2'
+  'fonts/WorkSans-600-latin.woff2',
+  // la forme des écrans pour le squelette : demandée par socle.js, jamais citée dans la page
+  'socle/formes-' + { coach: 'dj', vestiaire: 've', club: 'bv' }[APP] + '.js'
 ].concat(
   APP === 'coach'
     ? ['coach.webmanifest', 'dojo-icon-180.png', 'dojo-icon-192.png', 'dojo-icon-512.png', 'img/dojo-favicon.png']
@@ -160,9 +162,7 @@ self.addEventListener('notificationclick', e => {
         win.postMessage({ type: 'open', url: target });
         return win.focus();
       }
-      return self.clients.openWindow(
-        new URL(SHELL + (target.startsWith('#') ? target : ''), self.registration.scope).href
-      );
+      return self.clients.openWindow(new URL(target.startsWith('#') ? target : '', self.registration.scope).href);
     })
   );
 });

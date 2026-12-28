@@ -168,11 +168,13 @@
   const copier = (txt, titre) =>
     navigator.clipboard
       .writeText(txt)
-      .then(() => dire('reussi', titre))
+      .then(() => window.Socle.message({ etat: 'reussi', titre, local: true }))
       .catch(() => dire('erreur', 'Copie impossible', txt));
   const demo = () => D.mode !== 'live' && (dire('info', 'Démonstration', 'Connecte-toi pour relier un agenda.'), true);
 
-  DJ.A.relireAgendas = () => {
+  /* le serveur relit les agendas qu'il a gardés : on attend qu'il les ait */
+  DJ.A.relireAgendas = async () => {
+    await D.offresPosees();
     E.charge = false;
     charger();
   };
@@ -221,7 +223,11 @@
     if (ev.target.name !== 'agendaCalendly') return;
     const oui = ev.target.checked;
     try {
-      E.google = await D.api(GOOGLE, { calendly: oui }, 'PATCH');
+      const fait = await window.Socle.bascule(
+        ev.target,
+        async on => (E.google = await D.api(GOOGLE, { calendly: on }, 'PATCH'))
+      );
+      if (!fait) return;
       dire('reussi', oui ? 'Cours Calendly envoyés aussi' : 'Cours Calendly retirés de l’agenda');
     } catch (e) {
       rate(e);
@@ -244,19 +250,18 @@
       DJ.A.relireAgendas();
     }
   };
-  document.addEventListener('submit', async ev => {
+  document.addEventListener('submit', ev => {
     const f = ev.target,
       faire = FORMS[f.dataset.form];
     if (!faire) return;
     ev.preventDefault();
-    const b = window.Socle.envoi(f);
-    if (b.disabled || demo()) return;
-    b.disabled = true;
-    try {
-      await faire(f);
-    } catch (e) {
-      dire('erreur', 'Agenda pas relié', e.status ? e.message : 'Vérifie ta connexion, puis réessaie.');
-    }
-    b.disabled = false;
+    if (demo()) return;
+    window.Socle.envoyerForm(f, async () => {
+      try {
+        await faire(f);
+      } catch (e) {
+        dire('erreur', 'Agenda pas relié', e.status ? e.message : 'Vérifie ta connexion, puis réessaie.');
+      }
+    });
   });
 })();

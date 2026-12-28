@@ -29,13 +29,13 @@
     if (x.live) {
       const m = x.live,
         min = m.startedAt ? PI.minutes(Date.now() - m.startedAt) : 0;
-      return `<button class="pi-terrain pi-terrain--direct" type="button" data-a="saisir" data-id="${esc(m.id)}" aria-label="Saisir le score du match ${m.num} sur ${esc(x.c.name)}">${sig}<span class="pi-terrain__corps"><span class="pi-terrain__etat pi-rouge">Match ${m.num} · ${min} min</span>${lignesScore(m, M.score(m))}</span></button>`;
+      return `<button class="pi-terrain pi-terrain--direct" type="button" data-court="${esc(x.c.id)}" data-ligne="t:${esc(x.c.id)}" data-match="${esc(m.id)}" data-direct data-a="saisir" data-id="${esc(m.id)}" aria-label="Saisir le score du match ${m.num} sur ${esc(x.c.name)}">${sig}<span class="pi-terrain__corps"><span class="pi-terrain__etat pi-rouge">Match ${m.num} · ${min} min</span>${lignesScore(m, M.score(m))}</span></button>`;
     }
     if (x.pret) {
       const m = x.suivant;
-      return `<div class="pi-terrain">${sig}<span class="pi-terrain__corps"><span class="pi-terrain__etat">Match ${m.num} · à suivre</span>${lignesScore(m, null)}<button class="bouton bouton--principal bouton--plein pi-lancer" type="button" data-a="lancer" data-id="${esc(m.id)}">${P('jouer')}<span class="bouton__nom">Lancer le match</span></button></span></div>`;
+      return `<div class="pi-terrain" data-court="${esc(x.c.id)}" data-ligne="t:${esc(x.c.id)}" data-match="${esc(m.id)}">${sig}<span class="pi-terrain__corps"><span class="pi-terrain__etat">Match ${m.num} · à suivre</span>${lignesScore(m, null)}<button class="bouton bouton--principal bouton--plein pi-lancer" type="button" data-a="lancer" data-id="${esc(m.id)}">${P('jouer')}<span class="bouton__nom">Lancer le match</span></button></span></div>`;
     }
-    return `<div class="pi-terrain pi-terrain--libre">${sig}<span class="pi-terrain__corps"><span class="pi-terrain__etat">Libre</span><span class="t-corps">${
+    return `<div class="pi-terrain pi-terrain--libre" data-court="${esc(x.c.id)}" data-ligne="t:${esc(x.c.id)}">${sig}<span class="pi-terrain__corps"><span class="pi-terrain__etat">Libre</span><span class="t-corps">${
       x.suivant ? `Match ${x.suivant.num} prévu à ${esc(PI.heure(x.heure))}` : 'Plus de match prévu'
     }</span></span></div>`;
   };

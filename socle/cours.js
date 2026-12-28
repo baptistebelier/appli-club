@@ -122,16 +122,32 @@
   }
 
   /* ---------- la carte à poinçonner ---------- */
-  function ronds(total, faits, neufs = 0) {
-    const n = Math.min(total, 20);
-    return `<span class="co-ronds" aria-hidden="true">${Array.from({ length: n }, (_, i) => `<span class="co-rond"${i < faits ? ' data-fait' : i < faits + neufs ? ' data-neuf' : ''} style="--i:${Math.max(0, i - faits)}">${i < faits + neufs ? P('cocher') : i + 1}</span>`).join('')}${total > n ? `<span class="co-rond co-rond--plus">+${total - n}</span>` : ''}</span>`;
+  const MOIS = 'jfmamjjasond';
+  /* neufs : un nombre, ou les dates choisies [{ d, t }] ; chacune s'inscrit alors dans son rond */
+  function ronds(total, faits, choix = 0) {
+    const n = Math.min(total, 20),
+      poses = Array.isArray(choix) ? choix : [],
+      neufs = Array.isArray(choix) ? choix.length : choix;
+    const dedans = i => {
+      const p = poses[i - faits];
+      return i >= faits && p
+        ? `${+p.d.slice(8)} ${MOIS[+p.d.slice(5, 7) - 1]}.`
+        : i < faits + neufs
+          ? P('cocher')
+          : i + 1;
+    };
+    const pose = i => {
+      const p = i >= faits && poses[i - faits];
+      return p ? ` data-pose="${esc(p.d + '@' + p.t)}"` : '';
+    };
+    return `<span class="co-ronds" aria-hidden="true">${Array.from({ length: n }, (_, i) => `<span class="co-rond"${i < faits ? ' data-fait' : i < faits + neufs ? ' data-neuf' : ''}${pose(i)} style="--i:${Math.max(0, i - faits)}">${dedans(i)}</span>`).join('')}${total > n ? `<span class="co-rond co-rond--plus">+${total - n}</span>` : ''}</span>`;
   }
-  function packs(l, toutes, choisi, attr, simple) {
+  function packs(l, toutes, choisi, attr, simple, dates = []) {
     return `<div class="co-cartes"${simple ? '' : ' role="radiogroup" aria-label="Packs"'}>${l
       .map(p => {
         const f = toutes.find(x => x.id === p.formule),
           gain = f ? Math.round(f.prix * p.seances - p.prix) : 0;
-        return `<button class="co-carte co-pack" type="button"${simple ? '' : ` role="radio" aria-checked="${p.id === choisi}"`} ${attr('p', p.id)}><span class="co-tete"><span class="co-textes"><span class="co-nom">${esc(p.nom)}</span><span class="co-detail">${esc([f && f.joueurs > 1 ? 'À ' + f.joueurs : '', duree(p.duree), p.stage ? 'sur une semaine' : p.validite ? `valable ${p.validite} mois` : ''].filter(Boolean).join(', '))}</span></span><span class="co-prix">${esc(euros(p.prix))}</span></span>${ronds(p.seances, 0)}<span class="co-pied"><span>${esc(euros(p.prix / p.seances))} la séance</span>${gain >= 1 ? `<span class="co-gain">${esc(euros(gain))} de moins</span>` : ''}</span></button>`;
+        return `<button class="co-carte co-pack" type="button"${simple ? '' : ` role="radio" aria-checked="${p.id === choisi}"`} ${attr('p', p.id)}><span class="co-tete"><span class="co-textes"><span class="co-nom">${esc(p.nom)}</span><span class="co-detail">${esc([f && f.joueurs > 1 ? 'À ' + f.joueurs : '', duree(p.duree), p.stage ? 'sur une semaine' : p.validite ? `valable ${p.validite} mois` : ''].filter(Boolean).join(', '))}</span></span><span class="co-prix">${esc(euros(p.prix))}</span></span>${ronds(p.seances, 0, p.id === choisi ? dates : 0)}<span class="co-pied"><span>${esc(euros(p.prix / p.seances))} la séance</span>${gain >= 1 ? `<span class="co-gain">${esc(euros(gain))} de moins</span>` : ''}</span></button>`;
       })
       .join('')}</div>`;
   }

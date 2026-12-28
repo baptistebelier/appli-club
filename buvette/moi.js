@@ -126,9 +126,12 @@
     BV.suivreNom(v.n);
     return { titre: 'Tes infos sont à jour' };
   });
-  document.addEventListener('change', async ev => {
-    const i = ev.target.closest('[data-photo-de]');
-    if (!i || !i.files[0]) return;
+  document.addEventListener('change', ev => {
+    const i = ev.target.closest('[data-photo-de]'),
+      b = i && i.closest('label');
+    if (i && i.files[0] && !window.Socle.tenu(b)) window.Socle.tenir(b, envoyerPhoto(i));
+  });
+  async function envoyerPhoto(i) {
     try {
       const u = await BV.envoyerMedia(i.files[0], { carre: 320 });
       D.modifier('member', i.dataset.photoDe, m => (m.photo = u));
@@ -136,7 +139,7 @@
     } catch (e) {
       BV.dire('Photo pas enregistrée', e.message, 'erreur');
     }
-  });
+  }
   BV.A.retirerPhoto = () => D.modifier('member', D.moi, m => delete m.photo);
 
   /* ---------- ma famille ---------- */
@@ -293,7 +296,7 @@
       return;
     await window.Appareil.memoire.vider();
     await fetch('/api/auth/logout', { method: 'POST', credentials: 'include' }).catch(() => {});
-    location.reload();
+    location.href = D.adresseConnexion();
   };
 
   /* ---------- l'index et les pages ---------- */

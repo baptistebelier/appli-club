@@ -115,14 +115,16 @@
     const d = await PI.appel('/api/t/' + encodeURIComponent(D.tid) + '/membres').catch(() => ({ membres: [] }));
     S.membres = d.membres || [];
   }
-  PI.A.ajouterInt = async () => {
-    await chargerMembres();
+  PI.A.ajouterInt = () => {
     S.q = '';
-    PI.panneau(
+    const attend = D.mode === 'live' && !S.membres;
+    const p = PI.panneau(
       'Ajouter un participant',
-      `${PI.form(PI.champ('n', I().simple ? 'Nom, ou recherche d’un adhérent' : 'Nom de l’équipe, ou recherche', '') + PI.champ('cl', 'Classement', '', { max: 5, aide: 'NC, 30/1, 15/4… Laisse vide pour non classé.' }))}<div data-membres-int>${listeMembres()}</div>`,
+      `${PI.form(PI.champ('n', I().simple ? 'Nom, ou recherche d’un adhérent' : 'Nom de l’équipe, ou recherche', '') + PI.champ('cl', 'Classement', '', { max: 5, aide: 'NC, 30/1, 15/4… Laisse vide pour non classé.' }))}<div data-membres-int>${attend ? window.Socle.roue('Lecture des adhérents…') : listeMembres()}</div>`,
       PI.pied('garderInt', 'Ajouter ce nom')
     );
+    const zone = p.querySelector('[data-membres-int]');
+    if (attend) chargerMembres().then(() => zone.isConnected && (zone.innerHTML = listeMembres()));
   };
   function listeMembres() {
     const deja = new Set(I().players.flatMap(p => p.ks || [])),
@@ -665,7 +667,7 @@
         oui: 'Terminer'
       })
     )
-      PI.cloture(true);
+      return PI.cloture(true);
   };
   PI.A.rouvrirInt = () => PI.cloture(false);
 })();

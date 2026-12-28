@@ -87,17 +87,6 @@
 
   /* ---------- sur la carte de l'achat ---------- */
   const lien = (k, id) => ` data-id="${esc(k)}" data-achat="${esc(id)}"`;
-  const noms = l => l.map(M.nom).join(', ');
-  DJ.elevesPack = (k, id) => {
-    const p = M.elevesPack(k, id);
-    if (!p) return '';
-    const tous = [k].concat(p.autres),
-      libres = Math.max(0, p.places - tous.length);
-    return `<button class="dj-pack" type="button" data-a="elevesPack"${lien(k, id)} aria-label="${esc(`Élèves du pack : ${noms(tous)}`)}">
-      <span class="dj-pack__avatars">${tous.map(e => DJ.avatar(M.nom(e), '32')).join('')}${`<span class="dj-pack__libre">${P('plus')}</span>`.repeat(libres)}</span>
-      <span class="ligne__textes"><span class="dj-pack__noms">${esc(tous.map(e => DJ.nomCourt(M.nom(e))).join(', '))}</span><span class="t-petit t-second">${libres ? DJ.pluriel(libres, 'élève à associer', 'élèves à associer') : DJ.pluriel(tous.length, 'élève')}</span></span>${P('droite', 'ligne__chevron')}</button>`;
-  };
-
   /* ---------- le panneau ---------- */
   DJ.A.elevesPack = d => {
     const k = d.id,

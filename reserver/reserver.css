@@ -886,10 +886,10 @@ button.rs-repeter {
     max-width: 34rem;
     padding: var(--space-4) var(--space-6);
   }
-  .rs:has(.rs-grille) {
+  .rs:has(.rs-grille, [data-ecran='formule']) {
     max-width: 76rem;
   }
-  .rs:has(.rs-grille) .rs-entete {
+  .rs:has(.rs-grille, [data-ecran='formule']) .rs-entete {
     padding-inline: 0;
   }
   .rs-page {
@@ -1068,6 +1068,48 @@ button.rs-prof__qui:focus-visible::after {
   .rs-prof__cote {
     flex-direction: row-reverse;
     gap: var(--space-4);
+  }
+}
+/* en attendant le serveur : l'affiche tient sa place, et se devine après une seconde (comme .squelette) */
+.rs-prof--attend {
+  box-sizing: border-box;
+  overflow: hidden;
+  animation: socle-fondu 200ms 1s var(--ease-vif) both;
+}
+.rs-os {
+  display: inline-block;
+  max-width: 100%;
+  width: var(--l);
+  border-radius: var(--radius-pill);
+  background: color-mix(in srgb, currentColor 26%, transparent);
+  background-clip: content-box;
+  padding-block: 0.2em;
+  line-height: 0.8;
+}
+.rs-prof--attend .rs-avatar,
+.rs-prof--attend .rs-prof__geste {
+  background: color-mix(in srgb, currentColor 26%, transparent);
+  color: inherit;
+}
+.rs-compte--attend {
+  visibility: hidden;
+}
+.rs-action--attend {
+  animation: socle-fondu 200ms 1s var(--ease-vif) both;
+}
+.rs-action--attend .os {
+  --h: 3rem;
+  border-radius: var(--radius-control);
+}
+.rs-action--attend .os + .os {
+  margin-top: var(--space-2);
+}
+.rs-prof--attend .rs-prof__avis {
+  min-height: 1.25rem;
+}
+@media (min-width: 768px) {
+  .rs-action--attend {
+    display: none;
   }
 }
 .rs-fiche {
