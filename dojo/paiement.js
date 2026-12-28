@@ -184,7 +184,9 @@
         m => m[0] !== 'mois' || a.t !== 'seance'
       );
       const puces = (nom, actif, max) =>
-        `<div class="filtres dj-regler__fois" role="group" aria-label="Nombre de paiements">${FOIS.filter(n => n <= max)
+        `<div data-un-seul class="filtres dj-regler__fois" role="group" aria-label="Nombre de paiements">${FOIS.filter(
+          n => n <= max
+        )
           .map(
             n =>
               `<button class="filtre" type="button" data-a="${nom}"${lien(id)} data-n="${n}" aria-pressed="${n === actif}">${n} fois</button>`

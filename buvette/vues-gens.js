@@ -102,11 +102,12 @@
     `<a href="${href}"${ici ? ' aria-selected="true"' : ''}><b>${esc(v)}</b><span>${nom}</span></a>`;
   const carteMoi = suite => {
     const eq = M.mesEquipes()[0];
-    return `<section class="bv-fonce"><div class="bv-fonce__moi">${BV.visage(D.moi)}<div class="ligne__textes"><h2>${esc(M.nom(D.moi))}</h2><span class="ligne__detail">${esc([D.valide ? 'Adhésion à jour' : 'Adhésion à valider', eq ? BV.net(eq.name) : ''].filter(Boolean).join(', '))}</span></div><a class="bouton-picto" href="#/reglage/infos" aria-label="Modifier mes infos">${P('crayon')}</a></div>${suite}</section>`;
+    return `<section class="bv-fonce"><div class="bv-fonce__moi">${BV.visage(D.moi)}<div class="ligne__textes"><h2>${esc(M.nom(D.moi))}</h2><span class="ligne__detail">${esc([D.valide ? 'Adhésion à jour' : 'Adhésion à valider', eq ? BV.net(eq.name) : ''].filter(Boolean).join(', '))}</span>${window.MaFormule.admin() ? window.Reglages.etiquetteAdmin() : ''}</div><a class="bouton-picto" href="#/reglage/infos" aria-label="Modifier mes infos">${P('crayon')}</a></div>${suite}</section>`;
   };
   const lignes = (o, l) => l.map(o.ligne);
   const clubDe = o =>
-    B.bloc('Mon club', lignes(o, ['jeu', 'famille', 'cotisation', 'favoris', 'infos']).concat(o.raccourcis));
+    B.bloc('Mon club', lignes(o, ['jeu', 'famille', 'cotisation', 'formule', 'favoris', 'infos']).concat(o.raccourcis));
+  const administrer = o => (o.admin ? B.bloc('Administrateur', o.admin) : '');
   const appli = o => B.bloc('L’appli', lignes(o, ['notifications', 'apparence', 'compte']));
   const avance = x => x.v / x.s[Math.min(x.n, 3)];
   V.moi = {
@@ -114,7 +115,7 @@
       const m = M.fiche(D.moi);
       return `<div class="tri repertoire bv-aff__col">${carteMoi(
         `<div class="bv-fonce__chiffres">${chiffre('Padel', m.pl ? String(m.pl) : '–', '#/reglage/jeu')}${chiffre('Tennis', BV.net(m.r) || 'NC', '#/reglage/jeu')}${chiffre('Trophées', String(o.trophees.filter(x => x.n).length), '#/reglage/trophees', o.ici === 'trophees')}</div>`
-      )}${clubDe(o)}${appli(o)}</div>`;
+      )}${clubDe(o)}${administrer(o)}${appli(o)}</div>`;
     },
     b: o => {
       const g = o.trophees.filter(x => x.n),
@@ -147,7 +148,7 @@
           const but = x.s[Math.min(x.n, 3)];
           return `<a class="ligne" href="#/trophee/${x.id}">${BV.autocollant(x, x.n, 48)}<span class="ligne__textes"><span class="ligne__titre">${esc(x.nom)}</span><span class="ligne__detail">${x.v} sur ${but} pour ${o.paliers[x.n]}</span>${window.Tris.barre(100 * avance(x))}</span></a>`;
         })
-      )}${B.bloc('Réglages', lignes(o, ['trophees', 'jeu', 'famille', 'cotisation', 'favoris', 'infos', 'notifications', 'apparence', 'compte']).concat(o.raccourcis))}</div>`;
+      )}${B.bloc('Réglages', lignes(o, ['trophees', 'jeu', 'famille', 'cotisation', 'formule', 'favoris', 'infos', 'notifications', 'apparence', 'compte']).concat(o.raccourcis))}${administrer(o)}</div>`;
     },
     c: o => {
       const l = M.mes(),
@@ -196,7 +197,7 @@
             ? o.ligne('jeu')
             : BV.ligne({ a: 'enfant', id: k, picto: 'crayon', titre: 'Sa fiche', detail: 'Nom, naissance, photos' })
         ]
-      )}${BV.bouton('Ajouter un enfant', 'enfant', { picto: 'plus', plein: true })}${B.bloc('Mes réglages', lignes(o, ['trophees', 'famille', 'favoris', 'infos', 'notifications', 'apparence', 'compte'].concat(moi ? [] : ['jeu'])).concat(o.raccourcis))}</div>`;
+      )}${BV.bouton('Ajouter un enfant', 'enfant', { picto: 'plus', plein: true })}${B.bloc('Mes réglages', lignes(o, ['trophees', 'famille', 'formule', 'favoris', 'infos', 'notifications', 'apparence', 'compte'].concat(moi ? [] : ['jeu'])).concat(o.raccourcis))}${administrer(o)}</div>`;
     }
   };
   BV.A.quiMoi = d => {
@@ -210,6 +211,7 @@
     `<div class="ligne">${BV.visage(m.id)}<span class="ligne__textes"><span class="ligne__titre">${esc(BV.net(m.n))}</span><span class="ligne__detail">${BV.t(m.via ? 'Par ' + m.via : 'Demande à rejoindre le club')}</span></span><span class="bv-ouinon"><button type="button" data-a="adhOui" data-id="${esc(m.id)}">Accepter</button><button type="button" data-a="adhNon" data-id="${esc(m.id)}">Refuser</button></span></div>`;
   const geste = (a, picto, titre, detail, attr = '') => BV.ligne({ a, picto, titre, detail, attr });
   const publier = () =>
+    BV.ouvreGestion('publications') &&
     BV.bouton('Publier une annonce', 'nouvellePub', {
       genre: 'principal',
       picto: 'plus',
@@ -223,9 +225,12 @@
       titre: BV.net(f.title),
       detail: `${BV.pluriel(reponses(f).length, 'réponse')}${f.fin ? ', jusqu’au ' + BV.jourCourt(f.fin).toLowerCase() : ''}`
     });
-  const versPage = (id, picto, titre, detail) => BV.ligne({ href: '#/gestion/' + id, picto, titre, detail });
+  /* une page que mon rôle n'ouvre pas ne se propose pas */
+  const versPage = (id, picto, titre, detail) =>
+    BV.ouvreGestion(id) ? BV.ligne({ href: '#/gestion/' + id, picto, titre, detail }) : '';
   const TOUTES = [
     'adherents',
+    'roles',
     'etiquettes',
     'publications',
     'bar',
@@ -276,37 +281,41 @@
             ? versPage('adherents', 'joueur', `${BV.pluriel(o.aValider, 'adhésion')} à valider`, 'Pour cette saison')
             : []
         );
-      return `<div class="tri repertoire bv-aff__col">${B.bloc('À traiter', l) || B.groupe('À traiter', '<p class="bv-libre">Tout est à jour.</p>')}${publier()}${B.bloc('Le club', lignes(o, TOUTES))}</div>`;
+      return `<div class="tri repertoire bv-aff__col">${B.bloc('À traiter', l) || B.groupe('À traiter', '<p class="bv-libre">Tout est à jour.</p>')}${publier() || ''}${B.bloc('Le club', lignes(o, TOUTES.filter(BV.ouvreGestion)))}</div>`;
     },
     b: o => {
       const f = o.forms[0];
       return `<div class="tri repertoire bv-aff__col">${B.tuiles([
-        B.tuile({
-          href: '#/gestion/adherents',
-          fonce: !!o.demandes.length,
-          sur: 'Demandes',
-          valeur: String(o.demandes.length),
-          detail: o.demandes.length ? 'À accepter' : 'Rien à traiter'
-        }),
-        B.tuile({
-          href: '#/gestion/adherents',
-          sur: 'Adhérents',
-          valeur: String(M.adherents().length),
-          detail: o.aValider ? `${o.aValider} à valider` : 'Tous à jour'
-        }),
-        B.tuile({
-          href: f ? '#/reponses/' + f.id : '#/gestion/formulaires',
-          sur: 'Réponses',
-          valeur: String(f ? reponses(f).length : 0),
-          detail: f ? BV.net(f.title) : 'Aucun questionnaire'
-        }),
-        B.tuile({
-          href: '#/gestion/bar',
-          sur: 'Repas',
-          valeur: String(o.repas.length),
-          detail: prochainRepas(o) || 'Aucun réservé'
-        })
-      ])}${B.bloc('Demandes', o.demandes.map(demande))}${f ? barres(f) : ''}${publier()}${B.bloc('Le reste', lignes(o, TOUTES))}</div>`;
+        M.peut('adhesions') &&
+          B.tuile({
+            href: '#/gestion/adherents',
+            fonce: !!o.demandes.length,
+            sur: 'Demandes',
+            valeur: String(o.demandes.length),
+            detail: o.demandes.length ? 'À accepter' : 'Rien à traiter'
+          }),
+        BV.ouvreGestion('adherents') &&
+          B.tuile({
+            href: '#/gestion/adherents',
+            sur: 'Adhérents',
+            valeur: String(M.adherents().length),
+            detail: o.aValider ? `${o.aValider} à valider` : 'Tous à jour'
+          }),
+        BV.ouvreGestion('formulaires') &&
+          B.tuile({
+            href: f ? '#/reponses/' + f.id : '#/gestion/formulaires',
+            sur: 'Réponses',
+            valeur: String(f ? reponses(f).length : 0),
+            detail: f ? BV.net(f.title) : 'Aucun questionnaire'
+          }),
+        BV.ouvreGestion('bar') &&
+          B.tuile({
+            href: '#/gestion/bar',
+            sur: 'Repas',
+            valeur: String(o.repas.length),
+            detail: prochainRepas(o) || 'Aucun réservé'
+          })
+      ])}${B.bloc('Demandes', o.demandes.map(demande))}${f ? barres(f) : ''}${publier() || ''}${B.bloc('Le reste', lignes(o, TOUTES.filter(BV.ouvreGestion)))}</div>`;
     },
     c: o =>
       `<div class="tri repertoire bv-aff__col">${B.bloc('Les gens', [
@@ -317,13 +326,17 @@
           'Suivre les adhésions',
           o.aValider ? `${o.aValider} à valider` : 'Tout est à jour'
         ),
-        versPage('adherents', 'cadenas', 'Donner un rôle', 'Bureau, enseignant, animateur'),
+        versPage('roles', 'cadenas', 'Donner un rôle', 'Secrétaire, enseignant, capitaine…'),
         versPage('etiquettes', 'etoile', 'Donner une étiquette', 'Bénévole, capitaine…'),
         versPage('commissions', 'groupe', 'Organiser les commissions', 'Membres et responsables')
       ])}${B.bloc('La vie du club', [
-        geste('nouvellePub', 'message', 'Publier une annonce', 'Elle arrive sur le mur', ' data-v="annonce"'),
-        geste('ecrireActu', 'crayon', 'Écrire une actu', 'Avec une photo'),
-        geste('creerForm', 'document', 'Poser des questions', 'Un questionnaire aux adhérents'),
+        ...(BV.ouvreGestion('publications')
+          ? [
+              geste('nouvellePub', 'message', 'Publier une annonce', 'Elle arrive sur le mur', ' data-v="annonce"'),
+              geste('ecrireActu', 'crayon', 'Écrire une actu', 'Avec une photo'),
+              geste('creerForm', 'document', 'Poser des questions', 'Un questionnaire aux adhérents')
+            ]
+          : []),
         ...o.forms.map(versForm),
         versPage('formulaires', 'document', 'Voir les questionnaires', 'Réponses et réglages'),
         versPage(

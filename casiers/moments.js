@@ -70,7 +70,7 @@
     const d = document.getElementById('ve-moment');
     VE.fermer();
     d.dataset.texte = `${t.cible} jours de suite dans mon /Vestiaire`;
-    d.innerHTML = `<div class="ve-moment__corps">${ko('trop-content', 200)}<p class="ve-moment__nombre">${t.cible}</p><h1 class="t-ecran">jours de suite</h1><p class="t-petit t-second">${esc(GRANDS[t.id])}. Tu gagnes la plaque ${t.cible}.</p></div><div class="ve-moment__pied"><button class="bouton bouton--principal bouton--plein" type="button" data-a="finMoment">Continuer</button>${navigator.share ? VE.bouton('Partager', 'partagerMoment', { picto: 'partager' }) : ''}</div>`;
+    d.innerHTML = `<i class="ve-rayons"></i><div class="ve-moment__corps">${ko('trop-content', 200)}<p class="ve-moment__nombre">${t.cible}</p><h1 class="t-ecran">jours de suite</h1><p class="t-petit t-second">${esc(GRANDS[t.id])}. Tu gagnes la plaque ${t.cible}.</p></div><div class="ve-moment__pied"><button class="bouton bouton--principal bouton--plein" type="button" data-a="finMoment">Continuer</button>${navigator.share ? VE.bouton('Partager', 'partagerMoment', { picto: 'partager' }) : ''}</div>`;
     d.showModal();
   }
   /* ce qui attend la fin du moment à l'écran : une autre fête, puis l'humeur */
@@ -92,7 +92,7 @@
         d = document.getElementById('ve-moment');
       VE.fermer();
       d.dataset.texte = `${o.nom} : objectif atteint dans mon /Vestiaire`;
-      d.innerHTML = `<div class="ve-moment__corps ve-pile">${ko('emoji-confettis', 180)}<p class="t-petit-fort t-second">${esc(p.nom)}</p><h1 class="ve-gros">${esc(tout && n > 1 ? 'Projet terminé\u00a0!' : `${o.nom}, c’est\u00a0fini\u00a0!`)}</h1><p>${esc(VE.pourcent(o) ? '100 %' : VE.qte(o.total, o))}${j ? ` en ${VE.pluriel(j, 'jour')}` : ''}.</p><div class="carte ve-pile ve-pile--serree">${VE.rail(p)}<p class="t-petit t-second">${VE.pluriel(n, 'objectif atteint', 'objectifs atteints')} sur ${p.objs.length}</p></div></div><div class="ve-moment__pied"><button class="bouton bouton--principal bouton--plein" type="button" data-a="finMoment">Continuer</button>${VE.bouton('Choisir la suite', 'suiteObjectif', { data: `data-id="${p.id}"` })}</div>`;
+      d.innerHTML = `<div class="ve-moment__corps ve-pile">${ko('emoji-confettis', 180)}<p class="t-petit-fort t-second">${esc(p.nom)}</p><h1 class="ve-gros">${esc(tout && n > 1 ? 'Projet terminé\u00a0!' : `${o.nom}, c’est\u00a0fini\u00a0!`)}</h1><p>${esc(VE.pourcent(o) ? '100 %' : VE.qte(o.total, o))}${j ? ` en ${VE.pluriel(j, 'jour')}` : ''}.</p><div class="carte ve-pile ve-pile--serree"><div class="ve-entre"><p class="t-petit t-second">${VE.pluriel(n, 'objectif atteint', 'objectifs atteints')} sur ${p.objs.length}</p>${VE.pile(p)}</div>${VE.rail(p)}</div></div><div class="ve-moment__pied"><button class="bouton bouton--principal bouton--plein" type="button" data-a="finMoment">Continuer</button>${VE.bouton('Choisir la suite', 'suiteObjectif', { data: `data-id="${p.id}"` })}</div>`;
       d.showModal();
     });
   A.suiteObjectif = d => {

@@ -30,7 +30,7 @@
     const el = ecran();
     if (!el || 'parti' in el.dataset) return;
     el.dataset.parti = '';
-    setTimeout(() => el.remove(), 200);
+    setTimeout(() => el.remove(), appli === 'vestiaire' ? 540 : 200); // là, il s'ouvre comme une porte (casiers/vivant.css)
   }
   window.Lancement = { fini, bientot: () => setTimeout(fini, 1000) };
 

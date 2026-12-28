@@ -24,6 +24,16 @@
   };
   DJ.appliquerMode();
   R.brancher({ redessiner: () => DJ.redessiner(), appliquerMode: DJ.appliquerMode });
+  window.MaFormule.brancher({
+    appli: 'dojo',
+    connecte: () => D.mode === 'live',
+    qui: () => D.moi,
+    connexion: () => D.adresseConnexion(),
+    club: () => D.club,
+    page: id => '#/reglage/' + id,
+    aller: (vue, id) => DJ.aller(vue, id),
+    redessiner: () => DJ.redessiner()
+  });
 
   /* ---------- ma page de réservation ---------- */
   /* l'adresse personnalisée si elle est choisie, sinon celle du club et de l'enseignant */
@@ -240,7 +250,9 @@
     ),
     notifications: ['Notifications', () => window.Appareil.reglages()],
     apparence: ['Apparence', R.apparence],
-    compte: ['Compte', compte]
+    compte: ['Compte', compte],
+    ...window.MaFormule.PAGES('dojo'),
+    ...window.Administration.PAGES
   };
   const index = choisi => {
     const publiee = DJ.fichePubliee(),
@@ -248,6 +260,7 @@
     return {
       nom: M.nom(D.moi),
       photo: DJ.maPhoto(),
+      admin: window.MaFormule.admin(),
       sous: [DJ.clubResa().name || (D.get('conf', 'main') || {}).name, publiee ? 'Fiche publiée' : '']
         .filter(Boolean)
         .join(' · '),
@@ -256,9 +269,11 @@
           'Moi',
           [
             ['profil', 'joueur', 'Profil et fiche', publiee ? { reussi: 'Publiée' } : 'Non publiée'],
-            ['clubs', 'maison', 'Mes clubs', DJ.pluriel(D.clubs.length || 1, 'club')]
+            ['clubs', 'maison', 'Mes clubs', DJ.pluriel(D.clubs.length || 1, 'club')],
+            ['formule', 'etoile', 'Ma formule', window.MaFormule.valeur()]
           ]
         ],
+        ...R.groupeAdmin(),
         [
           'Mes cours',
           [
@@ -295,9 +310,7 @@
         index(),
         dessus || id,
         PAGES[id][0],
-        (dessus
-          ? `<a class="bouton bouton--discret reglages__retour" href="#/reglage/${dessus}">${P('gauche')}<span class="bouton__nom">${PAGES[dessus][0]}</span></a>`
-          : '') + PAGES[id][1]()
+        (dessus ? R.retour(dessus, PAGES[dessus][0]) : '') + PAGES[id][1]()
       );
     }
   };
@@ -310,6 +323,8 @@
     outils: id => (id === 'profil' ? DJ.boutonAffichage('profil') : ''),
     corps: id => (PAGES[id] ? R.seul(PAGES[id][1]()) : DJ.etat('reglages', 'Réglage introuvable', ''))
   };
+
+  DJ.ECRANS.acces = window.Administration.ecran('reglages');
 
   /* ---------- gestes ---------- */
   DJ.A.voirFormules = () => {

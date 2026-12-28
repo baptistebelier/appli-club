@@ -13,6 +13,7 @@
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
   const COULEURS = ['bleu', 'peche', 'lilas', 'lagon', 'indigo', 'vert'];
+  /* les six proposés d'abord pour un casier ; il accepte tout picto de la bibliothèque (pictos.js) */
   const PICTOS = ['sport', 'repas', 'livre', 'eau', 'lune', 'etirement'];
   const UNITES = {
     repas: { un: 'repas', des: 'des repas', nom: 'Repas', premier: 'Dès le premier repas', pas: [1, 2], n: 3 },
@@ -397,7 +398,7 @@
       id: c.id,
       nom,
       c: COULEURS.includes(c.c) ? c.c : COULEURS[0],
-      p: PICTOS.includes(c.p) ? c.p : PICTOS[0],
+      p: picto(c.p, PICTOS[0]),
       obj: o
         ? {
             u: o.u,
@@ -428,7 +429,7 @@
     return j.f || j.n || j.s || j.m || j.x || j.h ? j : null;
   }
   const mot = (s, n) => court(s, n).replace(/\s+/g, ' ');
-  const picto = p => (/^[a-z]{2,16}$/.test(p) ? p : 'dossier');
+  const picto = (p, sinon = 'dossier') => (typeof p === 'string' && /^[a-z]{2,16}$/.test(p) ? p : sinon);
   const jourOuRien = d => (estJour(d) ? d : null);
   function propreObjectif(o) {
     const nom = mot(o.nom, 40),

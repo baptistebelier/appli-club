@@ -1,6 +1,6 @@
 /* ---------- Service worker de l'appli du club : hors connexion + notifications push ----------
    Changer VERSION à chaque mise en ligne : l'ancien cache est supprimé à l'activation. */
-const VERSION = '2027-01-28-fiches-et-adresses';
+const VERSION = '2027-02-08-calendrier-au-lacher';
 /* /Dojo et /Vestiaire enregistrent ce même fichier avec « ?app=coach » et « ?app=vestiaire » : leur page et leurs fichiers à eux */
 const APPS = { coach: ['dojo', '/Dojo'], vestiaire: ['vestiaire', '/Vestiaire'], club: ['buvette', '/Buvette'] };
 const voulue = new URL(location.href).searchParams.get('app'),
@@ -130,8 +130,28 @@ self.addEventListener('push', e => {
   }
   e.waitUntil(montrer(d));
 });
+/* le club ouvert dans l'appli (socle/appareil.js) ; vide : tous réunis, ou pas encore su */
+async function clubOuvert() {
+  try {
+    const r = await (await caches.open('club-ouvert')).match('/club-ouvert-' + APP);
+    return r ? await r.text() : '';
+  } catch (_) {
+    return '';
+  }
+}
 /* une discussion : la notification encore affichée est remplacée (« 5 nouveaux messages dans Équipe 1 »), voir fil-notif.js */
 async function montrer(d) {
+  // un autre de mes clubs que celui qui est ouvert : une petite notification par club, sans le détail (une urgence passe entière)
+  const club = (/[?&]club=([\w-]+)/.exec(d.url || '') || [])[1],
+    ici = club && !d.urgent ? await clubOuvert() : '';
+  if (ici && ici !== club)
+    return self.registration.showNotification(d.title || NOM, {
+      body: 'Il y a du nouveau dans ton autre club.',
+      icon: ICONE,
+      badge: ICONE,
+      tag: 'autre-' + club,
+      data: { url: '#/notifs?club=' + club }
+    });
   let prev = null;
   if (d.fil && d.tag && self.registration.getNotifications)
     try {

@@ -418,4 +418,8 @@
     `<span class="ac-cote__logo">${window.SocleLogos.svg(APP, 72)}</span><p class="ac-cote__titre">${esc(slogan)}</p><p class="ac-cote__texte">${esc(sous)}</p>`;
   addEventListener('hashchange', dessiner);
   dessiner();
+
+  // l'icône de l'onglet suit l'appli d'où l'on vient (/club/img/favicon.png est celle de /Buvette)
+  const icone = document.querySelector('link[rel="icon"]');
+  if (APP !== 'buvette') icone.href = icone.href.replace('/favicon.png', '/' + APP + '-favicon.png');
 })();

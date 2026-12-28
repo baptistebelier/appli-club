@@ -9,7 +9,7 @@
     esc = BV.esc,
     t = BV.t;
 
-  /* ================= Adhérent ================= o : { k, m, moi, role, equipes, voit, res, pres, suivi } ============ */
+  /* ================= Adhérent ================= o : { k, m, moi, equipes, voit, res, pres, suivi } ============ */
   const photo = (o, taille) => BV.visage(o.k, taille);
   const contacts = (o, fonce) =>
     o.contacts
@@ -75,7 +75,12 @@
         })
       )
     );
-  const sous = o => [o.role, ...o.equipes.slice(0, 2).map(g => BV.net(g.name))].filter(Boolean).join(' · ');
+  const sous = o =>
+    o.equipes
+      .slice(0, 2)
+      .map(g => BV.net(g.name))
+      .filter(Boolean)
+      .join(' · ');
   const tuiles = (o, f) => `<div class="bv-fonce__chiffres">${chiffres(o).map(f).join('')}</div>`;
   V.adherent = {
     a: o =>

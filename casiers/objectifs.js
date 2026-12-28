@@ -203,7 +203,7 @@
   const neuf = pid => {
     const p = V.projet(D.etat, pid),
       c = V.casierDe(D.etat, p),
-      [un, pl, v, total, pic] = DEPART[c && c.p] || ['fois', 'fois', 0, 10, 'cible'];
+      [un, pl, v, total, pic] = DEPART[c && c.p] || ['fois', 'fois', 0, 10, c ? c.p : 'cible'];
     B = { id: VE.idNeuf('o'), pid, nom: '', p: pic, un, pl, v, total, deja: 0, mode: 'a', fini: null, neuf: true };
   };
   const pied = () => VE.bouton(B.neuf ? 'Ajouter cet objectif' : 'Enregistrer', 'garderObj', { genre: 'principal' });
@@ -232,7 +232,7 @@
   const lire = id => VE.lireNombre(id, 9999999);
   A.nomObj = d => (B.nom = d.valeur);
   A.pictoObj = () =>
-    VE.choisirPicto(B.p, couleur(), k => {
+    VE.choisirPicto(B.p, k => {
       B.p = k;
       VE.redessiner();
     });

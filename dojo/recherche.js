@@ -149,7 +149,10 @@
   };
   /* la démonstration montre à quoi ça ressemble ; une vraie connexion la remplace */
   const DEMO = [
-    [0.02, 'Nouvelle réservation : Cours individuel ven. à 14 h avec Paul Girard'],
+    [
+      0.02,
+      'Nouvelle réservation : Cycle individuel, 10 séances avec Paul, dès mardi 5 janvier à 14 h · 300 € à encaisser'
+    ],
     [2, 'Camille a utilisé toutes ses séances : Cours individuel'],
     [6, 'Demain : 3 séances, la première à 9 h'],
     [8, 'Inès sera absent : Adultes compétition, mardi à 19 h'],
@@ -162,22 +165,31 @@
     if (!lus) return;
     const signe = l => l.length + ' ' + (l[0] ? l[0].id : ''),
       avant = signe(avis);
-    avis = (lus.items || []).filter(x => !/#\/(dm|chan)\//.test(x.url || ''));
+    avis = (lus.items || []).map(x => ({ ...x, club: window.Avis.clubDe(x.url) }));
     if (signe(avis) !== avant) DJ.redessiner();
   };
   setInterval(() => document.visibilityState === 'visible' && DJ.lireAvis(), 60000);
   DJ.A.ouvrirAvis = d => DJ.ouvrirLien(d.url);
-  const notifs = () =>
-    D.reunir(M.notifications)
-      .map(n => Object.assign(n, { a: 'ouvrirConv', d: { club: n.dans, id: n.cid } }))
+  // un seul club ouvert : les siennes, et des autres seulement « il y a du nouveau » ; tous réunis : toutes, avec le nom du club
+  const notifs = () => {
+    const visibles = (D.mode === 'demo' ? DEMO : avis).filter(
+      // les messages sont lus dans les discussions elles-mêmes (M.notifications)
+      x => !/#\/(dm|chan)\//.test(x.url || '') && (D.tous || !x.club || x.club === D.club)
+    );
+    return D.reunir(M.notifications)
+      .map(n => Object.assign(n, { club: n.dans, a: 'ouvrirConv', d: { club: n.dans, id: n.cid } }))
       .concat(
-        (D.mode === 'demo' ? DEMO : avis).map(x =>
-          Object.assign(
-            { at: x.at, cle: 'n' + x.id, a: x.url && 'ouvrirAvis', d: { url: x.url } },
-            DJ.sujetAvis(x.body)
-          )
-        )
+        visibles.map(x => {
+          const s = DJ.sujetAvis(x.body);
+          if (D.tous && x.club) s.detail = [s.detail, D.nomDe(x.club)].filter(Boolean).join(' · ');
+          return Object.assign(
+            { at: x.at, cle: 'n' + x.id, club: x.club, a: x.url && 'ouvrirAvis', d: { url: x.url } },
+            s
+          );
+        }),
+        D.mode === 'live' && !D.tous ? AV.autres(avis, D.club, D.clubs) : []
       );
+  };
   DJ.nNotifs = () => AV.nouvelles(notifs());
   DJ.A.notifications = () => {
     const l = notifs(),
@@ -226,7 +238,7 @@
     DJ.panneau(
       'Nouvelle séance',
       `${d.id ? '' : DJ.ouCreer('nouvelleSeance', d)}<form class="dj-feuille" data-form="seancePonctuelle">
-        ${eleves.length ? `<p class="t-petit-fort">Élèves</p><div class="filtres dj-eleves-choix" data-coche-nom="eleves">${eleves.map(e => `<button class="filtre" type="button" aria-pressed="${e.k === d.id}" data-v="${esc(e.k)}">${e.k === d.id ? P('cocher') : ''}${esc(e.n)}</button>`).join('')}</div>` : ''}
+        ${eleves.length ? `<p class="t-petit-fort">Élèves</p><div class="filtres dj-eleves-choix" data-coche-nom="eleves">${eleves.map(e => `<button class="filtre" type="button" aria-pressed="${e.k === d.id}" data-v="${esc(e.k)}">${P('cocher')}${esc(e.n)}</button>`).join('')}</div>` : ''}
         ${DJ.champ('nouveau', eleves.length ? 'Ou un nouvel élève (prénom et nom)' : 'Élève (prénom et nom)', '', { max: 60 })}
         <div class="dj-champs-2">${DJ.champ('date', 'Date', d.jour || DJ.plus(DJ.auj(), 1), { type: 'date', requis: true })}${DJ.choix('h', 'Heure', heures(), d.h || '18 h')}</div>
         <div class="dj-champs-2">${DJ.choix(

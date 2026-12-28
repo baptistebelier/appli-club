@@ -49,7 +49,7 @@
     ]
       .map(
         ([v, t]) =>
-          `<button class="filtre" type="button" aria-pressed="${S.tab === v}" data-a="tableauTab" data-id="${v}">${S.tab === v ? P('cocher') : ''}${t}</button>`
+          `<button class="filtre" type="button" aria-pressed="${S.tab === v}" data-a="tableauTab" data-id="${v}">${P('cocher')}${t}</button>`
       )
       .join(
         ''

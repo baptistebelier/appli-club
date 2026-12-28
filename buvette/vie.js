@@ -18,7 +18,8 @@
     titre: () => ['Vie du club', M.nomClub()],
     outilsTel: true,
     outils: () =>
-      BV.boutonAffichage('vie') + (M.equipe() ? BV.bouton('Écrire une actu', 'ecrireActu', { picto: 'crayon' }) : ''),
+      BV.boutonAffichage('vie') +
+      (M.auNomDuClub() ? BV.bouton('Écrire une actu', 'ecrireActu', { picto: 'crayon' }) : ''),
     corps: () =>
       BV.vue('vie', {
         actus: actus(),
@@ -45,7 +46,7 @@
         .map(p => `<p class="t-corps">${BV.texte(p)}</p>`)
         .join(
           ''
-        )}${M.equipe() ? `<div class="bv-boutons">${BV.bouton('Modifier', 'ecrireActu', { id, picto: 'crayon' })}${BV.bouton('Supprimer', 'oterActu', { id, picto: 'corbeille' })}</div>` : ''}</article>`;
+        )}${M.auNomDuClub() ? `<div class="bv-boutons">${BV.bouton('Modifier', 'ecrireActu', { id, picto: 'crayon' })}${BV.bouton('Supprimer', 'oterActu', { id, picto: 'corbeille' })}</div>` : ''}</article>`;
     }
   };
   BV.A.ecrireActu = d => {
@@ -114,7 +115,7 @@
       if (!c) return BV.etat('groupe', 'Commission introuvable', 'Elle a peut-être été fermée.');
       const dedans = (c.mem || []).includes(D.moi),
         demande = (c.req || []).includes(D.moi),
-        gere = M.equipe() || c.resp === D.moi,
+        gere = M.enseigne() || c.resp === D.moi,
         posts = M.publications().filter(p => p.kind === 'comm' && p.comm === id);
       return `<div class="bv-deux"><div class="bv-colonne">${c.desc ? `<p class="t-corps">${t(c.desc)}</p>` : ''}${dedans ? '' : BV.bouton(demande ? 'Demande envoyée · Annuler' : 'Rejoindre la commission', 'rejoindreComm', { id, genre: demande ? 'surface' : 'principal', plein: true })}${gere && (c.req || []).length ? BV.section('Demandes', `<div class="liste">${c.req.map(k => `<div class="ligne">${BV.visage(k, 32)}<span class="ligne__textes"><span class="ligne__titre">${esc(M.nom(k))}</span></span>${BV.bouton('Accepter', 'commOui', { id, attr: ` data-k="${esc(k)}"` })}${BV.bouton('Refuser', 'commNon', { id, genre: 'discret', attr: ` data-k="${esc(k)}"` })}</div>`).join('')}</div>`) : ''}${dedans || gere ? BV.bouton('Publier pour la commission', 'commPublier', { id, picto: 'plus', plein: true }) : ''}${posts.length ? BV.section('Ses nouvelles', posts.map(p => BV.publication(p)).join('')) : ''}</div><div class="bv-colonne">${BV.section(BV.pluriel((c.mem || []).length, 'membre'), BV.liste((c.mem || []).filter(k => D.get('member', k)).map(k => BV.ligne({ href: '#/adherent/' + k, avant: BV.visage(k, 32), titre: M.nom(k), detail: k === c.resp ? 'Responsable' : '' }))))}</div></div>`;
     }
@@ -311,7 +312,7 @@
     corps: id => {
       const f = D.get('form', id),
         l = D.liste('rep').filter(r => r.f === id);
-      if (!f || !(M.equipe() || f.by === D.moi)) return BV.etat('cadenas', 'Réponses réservées à l’équipe', '');
+      if (!f || !(M.bureau() || f.by === D.moi)) return BV.etat('cadenas', 'Réponses réservées à l’équipe', '');
       if (!l.length) return BV.etat('document', 'Pas encore de réponse', 'Elles s’afficheront ici au fur et à mesure.');
       return `<div class="bv-lecture"><div class="bv-tete-actions"><p class="t-corps-fort">${BV.pluriel(l.length, 'réponse')}</p>${BV.bouton('Exporter', 'exporterForm', { id, picto: 'telecharger' })}</div>${(
         f.qs || []

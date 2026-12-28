@@ -31,7 +31,7 @@
 
   /* Mouvement : ressort vif spring(380, 26) ≈ 280 ms, ressort doux spring(170, 21) pour les grands déplacements */
   --ease-vif: cubic-bezier(0.22, 1, 0.36, 1);
-  --ease-doux: cubic-bezier(0.32, 1.25, 0.5, 1);
+  --ease-doux: cubic-bezier(0.22, 1, 0.36, 1); /* jamais au-delà de la cible : un retour en arrière se lit comme un tremblement */
   --ease-sortie: cubic-bezier(0.4, 0, 1, 1);
   --duree-entree: 280ms;
   --duree-courte: 160ms;

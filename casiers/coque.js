@@ -83,9 +83,9 @@
   VE.section = (titre, corps, fin = '') =>
     `<section class="ve-section"><div class="ve-section__tete"><h2 class="t-section">${esc(titre)}</h2>${fin}</div>${corps}</section>`;
   VE.liste = l => `<div class="liste ve-liste">${l.filter(Boolean).join('')}</div>`;
-  /* { avant, titre, detail, plus, fin (HTML sûr), a | href, data, danger } */
+  /* { avant, titre, detail, plus, coin (en haut à droite), fin (HTML sûr), a | href, data, danger } */
   VE.ligne = o => {
-    const dedans = `${o.avant || ''}<span class="ligne__textes"><span class="ligne__titre">${esc(o.titre)}</span>${o.detail ? `<span class="ligne__detail">${esc(o.detail)}</span>` : ''}${o.plus || ''}</span>`,
+    const dedans = `${o.avant || ''}<span class="ligne__textes"><span class="ligne__titre">${esc(o.titre)}</span>${o.detail ? `<span class="ligne__detail">${esc(o.detail)}</span>` : ''}${o.plus || ''}</span>${o.coin || ''}`,
       chevron = (o.a || o.href) && !o.fin && o.chevron !== false ? P('droite', 'picto ligne__chevron') : '',
       c = 'ligne' + (o.danger ? ' ve-danger' : '');
     if (o.href) return `<a class="${c}" href="${esc(o.href)}">${dedans}${chevron}${o.fin || ''}</a>`;
@@ -233,8 +233,13 @@
         : e.pied && D.mode !== 'chargement' && D.mode !== 'erreur'
           ? e.pied(VE.S.id)
           : '';
+    const passer = window.Socle.pages.quitter(racine.dataset.vue || '', VE.S.vue, nouvel),
+      finir = window.Socle.avantDessin(racine, vueAvant); // un curseur en route continue sa course
     racine.dataset.vue = VE.S.vue;
-    page.dataset.ecran = premier ? 'premier' : VE.S.vue + (VE.S.vue === 'calendrier' ? VE.F.vue : '');
+    page.dataset.ecran = premier
+      ? 'premier'
+      : VE.S.vue +
+        (VE.S.vue === 'calendrier' ? VE.F.vue : VE.affichage && VE.affichage(VE.S.vue) === 'b' ? 'portes' : '');
     racine.classList.toggle('ve--sous-page', !!e.parent || premier);
     racine.classList.toggle('ve--pied', !!pied);
     $('ve-entete').hidden = !!premier;
@@ -253,18 +258,45 @@
       window.Socle.accorder($('ve-pied'), '<div class="ve-pied" id="ve-pied">' + pied + '</div>');
       page.querySelectorAll('input[type="checkbox"]').forEach(i => (i.checked = i.hasAttribute('checked')));
     }
-    if (!e.parent) $('ve-bas').innerHTML = barre(VE.S.vue);
+    if (!e.parent) window.Socle.poserBarre($('ve-bas'), barre(VE.S.vue));
     document.title = `${e.titre(VE.S.id)[0]} · /Vestiaire`;
     window.Socle.init(racine);
+    finir(vueLa());
     VE.animerKo();
     if (!nouvel) page.querySelectorAll('.filtres').forEach(montrerChoisi);
-    scrollTo(0, haut);
+    if (scrollY !== haut) scrollTo(0, haut); // le redemander coupe l'élan du doigt sur iPhone
     if (cle && !nouvel) {
       // l'élément touché a pu changer de place (casiers rangés) : le clavier le suit
       const i = page.querySelector(`[data-cle="${CSS.escape(cle)}"]`);
       if (i && i !== document.activeElement) i.focus({ preventScroll: true });
     } else if (nouvel) page.focus({ preventScroll: true });
+    passer();
   };
+  /* au téléphone, les pages de la barre se balayent (socle/pages-glissees.js) */
+  window.Socle.pages.brancher({
+    racine: 've',
+    page: 've-page',
+    entete: 've-entete',
+    barre: 've-bas',
+    ecrans: () => MENU.map(m => m[0]),
+    vue: () => VE.S.vue,
+    apercu: v => {
+      const { vue, id, aCote } = VE.S,
+        e = VE.ECRANS[v];
+      Object.assign(VE.S, { vue: v, id: '', aCote: '' });
+      try {
+        return { html: corps(e), entete: entete(e) };
+      } finally {
+        Object.assign(VE.S, { vue, id, aCote });
+      }
+    },
+    aller: v => {
+      history.pushState({ ve: ++rang }, '', '#/' + v);
+      lireAdresse();
+      VE.dessiner(true);
+    }
+  });
+
   const montrerChoisi = f => {
     const o = f.querySelector('[aria-pressed="true"]');
     if (o && f.scrollWidth > f.clientWidth) f.scrollLeft = o.offsetLeft - (f.clientWidth - o.offsetWidth) / 2;

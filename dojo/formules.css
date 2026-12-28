@@ -1,0 +1,80 @@
+/* Nouvelle /Dojo — la carte des prix et le panneau des formules (dojo/formules.js, Figma 303:2, version A). */
+.dj-prix { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-6); }
+.dj-prix__entete { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-4); }
+.dj-prix__entete > p { margin: 0; }
+.dj-prix__gestes { display: flex; gap: var(--space-2); }
+.dj-prix__bloc { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); }
+.dj-prix__titre { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--space-4); }
+.dj-prix__titre h3 { margin: 0; font: var(--t-section); text-transform: uppercase; }
+.dj-prix__grille { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); }
+
+/* une carte par façon de jouer */
+.dj-prix__carte, .dj-prix__abo { background: var(--c-background); border-radius: var(--radius-control); }
+.dj-prix__carte { display: flex; flex-direction: column; gap: var(--space-4); min-width: 0; padding: var(--space-4); }
+.dj-prix__tete { display: flex; align-items: center; gap: var(--space-4); }
+.dj-prix__scene { flex: none; display: grid; place-items: center; box-sizing: border-box; width: 5.75rem; padding: var(--space-2); border-radius: var(--radius-inner); background: var(--c-structure); }
+.dj-prix__scene .co-joueur { r: 11px; }
+.dj-prix__textes { display: flex; flex: 1; flex-direction: column; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
+.dj-prix__nom { margin: 0; font: var(--t-carte); }
+.dj-prix__tuiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 8.25rem), 1fr)); gap: var(--space-2); }
+.dj-prix :is(.dj-prix__tuile, .dj-prix__pack, .dj-prix__abo, .dj-prix__ajout) { border: 0; color: var(--c-text); font: var(--t-petit-fort); text-align: left; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+.dj-prix__tuile { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); min-height: 3.25rem; padding: var(--space-2) 0.75rem; border-radius: var(--radius-inner); background: var(--c-surface); }
+.dj-prix__quoi { display: flex; align-items: center; gap: var(--space-1); min-width: 0; overflow-wrap: anywhere; }
+.dj-prix .picto { flex: none; width: 18px; height: 18px; }
+.dj-prix__tuile b { flex: none; font: var(--t-section); line-height: 1.2; }
+.dj-prix__tuile small { font: var(--t-petit); }
+.dj-prix [data-masque] { color: var(--c-text-secondary); }
+.dj-prix .dj-prix__ajout { display: flex; align-items: center; justify-content: center; gap: var(--space-2); min-height: 3.25rem; padding: var(--space-2) 0.75rem; border: 2px dashed var(--c-border); border-radius: var(--radius-inner); background: none; }
+.dj-prix .dj-prix__ajout--grand { min-height: 3.75rem; border-radius: var(--radius-control); }
+
+/* un pack et ses séances ; un abonnement */
+.dj-prix .dj-prix__pack { display: flex; flex-direction: column; justify-content: space-between; gap: var(--space-4); padding: var(--space-4); border-radius: var(--radius-control); background: var(--c-structure); color: var(--c-on-structure); }
+.dj-prix__haut { display: flex; justify-content: space-between; gap: var(--space-4); }
+.dj-prix__pack .t-petit { color: var(--c-on-structure-secondary); }
+.dj-prix__prix { flex: none; display: flex; flex-direction: column; align-items: flex-end; }
+.dj-prix__prix b { font: var(--t-ecran); line-height: 1.2; }
+.dj-prix__pack .co-ronds { gap: var(--space-1); }
+.dj-prix__pack .co-rond { width: 1.75rem; height: 1.75rem; }
+.dj-prix__pack[data-masque] .t-corps-fort, .dj-prix__pack[data-masque] b { color: var(--c-on-structure-secondary); }
+.dj-prix .t-corps-fort .picto { display: inline-block; margin-right: var(--space-1); vertical-align: -3px; }
+.dj-prix__abo { display: flex; align-items: center; justify-content: space-between; gap: var(--space-4); padding: var(--space-4); }
+.dj-prix button:focus-visible { outline: 3px solid var(--c-text); outline-offset: 2px; }
+@media (hover: hover) {
+  .dj-prix__tuile:hover, .dj-prix .dj-prix__ajout:hover { background: var(--c-structure); color: var(--c-on-structure); }
+  .dj-prix__pack:hover, .dj-prix__abo:hover { box-shadow: var(--elevation-2); }
+}
+@media (prefers-reduced-motion: no-preference) { .dj-prix__tuile, .dj-prix__ajout { transition: background-color 120ms, color 120ms; } }
+@media (max-width: 599px) {
+  .dj-prix__gestes { width: 100%; }
+  .dj-prix__gestes .bouton--principal { flex: 1; }
+}
+@media (min-width: 768px) {
+  .dj-prix__grille { grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr)); }
+  .dj-prix__grille:has(.dj-prix__carte) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .dj-prix__tete { flex-direction: column; align-items: stretch; }
+  .dj-prix__scene { width: 100%; padding: var(--space-4); }
+  .dj-prix__scene .co-terrain { max-width: 12rem; }
+  .dj-prix__scene .co-joueur { r: 9px; }
+  .dj-prix__nom { font: var(--t-ecran); text-transform: uppercase; }
+}
+
+/* ---------- le panneau ---------- */
+.dj-question { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-2); }
+.dj-question > p { margin: 0; }
+.dj-combien { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: var(--space-2); }
+.dj-combien__choix { display: grid; justify-items: center; gap: var(--space-1); min-height: 4.5rem; padding: var(--space-1) var(--space-1) var(--space-2); border: 0; border-radius: var(--radius-inner); background: var(--c-sunken); color: var(--c-text); font: var(--t-petit-fort); cursor: pointer; touch-action: manipulation; }
+.dj-combien .co-terrain { box-sizing: border-box; padding: 6px; border-radius: calc(var(--radius-inner) - var(--space-1)); background: var(--c-structure-raised, var(--c-structure)); }
+.dj-combien .co-joueur { r: 13px; }
+.dj-combien .co-prof { display: none; }
+.dj-combien :is(.co-lignes, .co-filet) { stroke-width: 5; }
+.dj-combien__choix[aria-checked='true'] { background: var(--c-structure); color: var(--c-on-structure); }
+.dj-combien__choix:focus-visible { outline: 3px solid var(--c-text); outline-offset: 2px; }
+.dj-feuille [hidden] { display: none; }
+.dj-nombre { display: flex; align-items: center; gap: var(--space-2); }
+.dj-pas__titre { flex: 1; min-width: 0; font: var(--t-petit-fort); }
+.dj-nombre .bouton-picto { flex: none; background: var(--c-sunken); }
+.dj-nombre .bouton-picto:disabled { opacity: 0.45; cursor: default; }
+.dj-pas__valeur { display: flex; align-items: baseline; justify-content: center; gap: 0.25rem; width: 6rem; min-height: var(--size-tap); border-radius: var(--radius-inner); font: var(--t-ecran); cursor: text; }
+.dj-pas__valeur input { field-sizing: content; min-width: 1ch; max-width: 4.5rem; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: center; outline: 0; }
+.dj-pas__valeur:focus-within { outline: 2px solid var(--c-text); }
+@media (prefers-reduced-motion: no-preference) { .dj-combien__choix { transition: background-color 120ms, color 120ms; } }

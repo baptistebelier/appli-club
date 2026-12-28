@@ -26,7 +26,7 @@
     const k = t && (t.kind || t.type);
     return k === 'animation' || k === 'interne' ? k : 'tournoi';
   };
-  const menuBas = () => (D.moi && D.moi.admin ? [['admin', 'cadenas', 'Administration']] : []).concat(MENU_BAS);
+  const menuBas = () => MENU_BAS;
   const MENU_BAS = [
     ['recherche', 'recherche', 'Recherche'],
     ['reglages', 'reglages', 'Réglages']
@@ -49,7 +49,8 @@
     const p = PI.ECRANS[(PI.ECRANS[PI.S.vue] || {}).parent];
     PI.S.aCote = '';
     if (p && p.choisir && !PI.ECRANS[PI.S.vue].seul && cote.matches) {
-      p.choisir((PI.S.aCote = PI.S.id));
+      const e = PI.ECRANS[PI.S.vue];
+      p.choisir((PI.S.aCote = e.adosse ? e.adosse(PI.S.id) : PI.S.id));
       PI.S.vue = PI.ECRANS[PI.S.vue].parent;
       PI.S.id = '';
     }
@@ -204,6 +205,59 @@
       return ''; // cette page n'a qu'un affichage
     }
   };
+  function contenu(e) {
+    if (D.mode === 'chargement') {
+      return window.Socle.squelette(
+        {
+          accueil: 'bureau',
+          tournois: 'tournois',
+          tournoi: 'tournoi',
+          terrains: 'terrains',
+          joueurs: 'deux',
+          joueur: 'deux',
+          calendrier: 'mois',
+          statistiques: 'chiffres',
+          reglages: 'reglages',
+          reglage: 'reglages'
+        }[PI.S.vue]
+      );
+    } else if (e.tournoi && !D.T && D.tid && D.mode === 'live') {
+      return bandeau() + window.Socle.squelette({ tournoi: 'tournoi', terrains: 'terrains' }[PI.S.vue] || 'liste');
+    } else if (D.mode === 'erreur') {
+      return PI.etat(
+        'attention',
+        '/Pista ne s’ouvre pas',
+        D.erreur || 'Réessaie dans un instant.',
+        `<button class="bouton" type="button" data-a="recharger">Réessayer</button>`,
+        'erreur'
+      );
+    } else if (e.tournoi && !D.T) {
+      return (
+        bandeau() +
+        PI.etat(
+          'trophee',
+          'Aucun tournoi ouvert',
+          'Choisis le tournoi du jour pour voir ses terrains, son programme et le pointage.',
+          `<button class="bouton bouton--principal" type="button" data-a="choisirTournoi">Choisir un tournoi</button>`
+        )
+      );
+    } else {
+      let corps;
+      try {
+        corps = e.corps(PI.S.id);
+      } catch (x) {
+        console.error(x);
+        corps = PI.etat(
+          'attention',
+          'Cet écran ne s’affiche pas',
+          'Une erreur est survenue. Le tournoi, lui, est bien gardé.',
+          '',
+          'erreur'
+        );
+      }
+      return bandeau() + corps;
+    }
+  }
   function dessiner(nouvelEcran) {
     if (!PI.ECRANS[PI.S.vue]) lireAdresse();
     // les écrans du jour J ne connaissent que le tournoi homologué : une animation ouvre le sien
@@ -219,66 +273,17 @@
       finir = window.Socle.avantDessin(racine, venu),
       placer = window.Colonnes.avant(racine, page),
       // un score saisi ne ramène pas le tableau à son premier tour
-      arbres = nouvelEcran ? [] : [...page.querySelectorAll('.pi-arbre')].map(a => a.scrollLeft);
+      arbres = nouvelEcran ? [] : [...page.querySelectorAll('.pi-arbre')].map(a => a.scrollLeft),
+      passer = window.Socle.pages.quitter(venu, PI.S.vue, nouvelEcran);
     racine.dataset.vue = PI.S.vue;
     const aCote = PI.S.aCote && '-' + (PI.S.vue === 'reglages' ? PI.S.aCote : 'fiche');
     page.dataset.ecran = PI.S.vue + sorte(PI.S.vue) + (PI.S.vue === 'reglage' ? '-' + PI.S.id : aCote || '');
     racine.classList.toggle('sans-entree', !nouvelEcran);
     racine.classList.toggle('pi--sous-page', !!e.parent);
     racine.classList.toggle('pi--sans-barre', D.mode === 'chargement' || D.mode === 'erreur');
-    if (D.mode === 'chargement') {
-      page.innerHTML = window.Socle.squelette(
-        {
-          accueil: 'bureau',
-          tournois: 'tournois',
-          tournoi: 'tournoi',
-          terrains: 'terrains',
-          joueurs: 'deux',
-          joueur: 'deux',
-          calendrier: 'mois',
-          statistiques: 'chiffres',
-          reglages: 'reglages',
-          reglage: 'reglages'
-        }[PI.S.vue]
-      );
-    } else if (e.tournoi && !D.T && D.tid && D.mode === 'live') {
-      page.innerHTML =
-        bandeau() + window.Socle.squelette({ tournoi: 'tournoi', terrains: 'terrains' }[PI.S.vue] || 'liste');
-    } else if (D.mode === 'erreur') {
-      page.innerHTML = PI.etat(
-        'attention',
-        '/Pista ne s’ouvre pas',
-        D.erreur || 'Réessaie dans un instant.',
-        `<button class="bouton" type="button" data-a="recharger">Réessayer</button>`,
-        'erreur'
-      );
-    } else if (e.tournoi && !D.T) {
-      page.innerHTML =
-        bandeau() +
-        PI.etat(
-          'trophee',
-          'Aucun tournoi ouvert',
-          'Choisis le tournoi du jour pour voir ses terrains, son programme et le pointage.',
-          `<button class="bouton bouton--principal" type="button" data-a="choisirTournoi">Choisir un tournoi</button>`
-        );
-    } else {
-      let corps;
-      try {
-        corps = e.corps(PI.S.id);
-      } catch (x) {
-        console.error(x);
-        corps = PI.etat(
-          'attention',
-          'Cet écran ne s’affiche pas',
-          'Une erreur est survenue. Le tournoi, lui, est bien gardé.',
-          '',
-          'erreur'
-        );
-      }
-      page.innerHTML = bandeau() + corps;
-    }
+    page.innerHTML = contenu(e);
     document.getElementById('pi-laterale').innerHTML = laterale();
-    document.getElementById('pi-bas').innerHTML = barreBas();
+    window.Socle.poserBarre(document.getElementById('pi-bas'), barreBas());
     const t = document.getElementById('pi-entete');
     t.innerHTML = entete(e);
     t.classList.toggle('entete--sous-page', !!e.parent);
@@ -294,10 +299,40 @@
     scrollTo(0, haut);
     page.querySelectorAll('.pi-arbre').forEach((a, i) => (a.scrollLeft = arbres[i] || 0));
     placer(nouvelEcran);
-    finir(PI.S.vue, { nouvel: nouvelEcran, sens: Math.sign(rang(PI.S.vue) - rang(venu)) });
+    finir(PI.S.vue, {
+      nouvel: nouvelEcran,
+      sens: Math.sign(rang(PI.S.vue) - rang(venu)),
+      glisse: passer.glisse
+    });
+    passer();
     if (nouvelEcran) page.focus({ preventScroll: true });
   }
   PI.dessiner = dessiner;
+
+  /* au téléphone, les pages de la barre se balayent (socle/pages-glissees.js) */
+  window.Socle.pages.brancher({
+    racine: 'pi',
+    page: 'pi-page',
+    entete: 'pi-entete',
+    barre: 'pi-bas',
+    ecrans: () => BARRE.map(b => b[0]),
+    vue: () => PI.S.vue,
+    apercu: v => {
+      const { vue, id, aCote } = PI.S,
+        e = PI.ECRANS[v];
+      Object.assign(PI.S, { vue: v, id: '', aCote: '' });
+      try {
+        return { html: contenu(e), entete: entete(e) };
+      } finally {
+        Object.assign(PI.S, { vue, id, aCote });
+      }
+    },
+    aller: v => {
+      history.pushState(null, '', '#/' + v);
+      lireAdresse();
+      dessiner(true);
+    }
+  });
 
   /* ---------- briques communes ---------- */
   PI.etat = (picto, titre, texte, bouton, genre) =>
@@ -372,6 +407,7 @@
   });
   PI.A.retour = () => {
     const e = PI.ECRANS[PI.S.vue] || {};
+    if (e.retour) return PI.aller(...e.retour(PI.S.id));
     PI.aller(e.parent || accueil(), e.parent === 'tournoi' ? D.tid : '');
   };
   PI.A.recharger = () => location.reload();

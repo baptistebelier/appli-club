@@ -183,7 +183,7 @@
         t = D.T.tournament,
         l = logo(),
         plein = s.some(x => x.lignes.length);
-      return `<div class="filtres pi-filtres" role="radiogroup" aria-label="Document">${liste()
+      return `<div data-un-seul class="filtres pi-filtres" role="radiogroup" aria-label="Document">${liste()
         .map(
           ([k, x]) =>
             `<button class="filtre" type="button" role="radio" aria-checked="${k === SD.doc}" data-a="document" data-v="${k}">${x.nom}</button>`

@@ -92,7 +92,7 @@
     ferme: cid => {
       if (cid[0] === 's') return enseigneA(cid.slice(2)) ? '' : 'Ton enseignant doit t’écrire en premier.';
       const chan = D.get('chan', cid.slice(2));
-      return chan && chan.ro && !M.equipe() ? 'Seule l’équipe du club écrit ici.' : '';
+      return chan && chan.ro && !M.equipe() && !M.auNomDuClub() ? 'Seule l’équipe du club écrit ici.' : '';
     },
     aRecevoir: () =>
       D.liste('chan')
@@ -179,7 +179,7 @@
     const l = M.conversations();
     BV.panneau(
       'À qui veux-tu écrire ?',
-      (M.equipe() ? BV.bouton('Créer une discussion', 'creerConv', { picto: 'plus', plein: true }) : '') +
+      (M.enseigne() ? BV.bouton('Créer une discussion', 'creerConv', { picto: 'plus', plein: true }) : '') +
         BV.liste(
           l.map(c =>
             BV.ligne({

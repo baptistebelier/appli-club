@@ -173,6 +173,57 @@
   doc.addEventListener('input', () => (filtre = 0), true);
 
   /* ---------- 1. la semaine glisse dans le bon sens ---------- */
+  /* La grille passe derrière les bords de sa boîte (Baptiste, 28/12/2026). C'est la boîte qui coupe, sans bouger : animer
+     une coupe en même temps qu'un glissement ne marche pas dans Safari, qui joue le glissement à part et oublie la coupe. */
+  function boiteDe(el) {
+    let b = el.parentElement;
+    while (b && !b.hasAttribute('data-ecran') && b !== doc.body) {
+      const c = getComputedStyle(b);
+      if (c.backgroundImage !== 'none' || !/^(transparent|rgba\(.*, 0\))$/.test(c.backgroundColor)) return b;
+      b = b.parentElement;
+    }
+    return null;
+  }
+  /* coupe la boîte de el pendant ms ; sans boîte, la grille va jusqu'au bord de la page */
+  const coupes = new WeakMap();
+  function couper(el, ms) {
+    const b = boiteDe(el),
+      c = b || el.parentElement;
+    c.classList.add(b ? 'coupe-boite' : 'coupe-page');
+    clearTimeout(coupes.get(c));
+    coupes.set(
+      c,
+      setTimeout(() => c.classList.remove('coupe-boite', 'coupe-page'), ms)
+    );
+  }
+  const decale = x => ({ transform: `translateX(${x}px)` });
+  /* le double de l'ancien mois glisse dans une fenêtre fixe, aux dimensions de la boîte */
+  function fenetre(h, copie, r, el) {
+    const b = boiteDe(el),
+      q = b
+        ? b.getBoundingClientRect()
+        : { left: r.left - 16, top: r.top - 16, width: r.width + 32, height: r.height + 32 };
+    Object.assign(h.style, {
+      left: q.left + 'px',
+      top: q.top + 'px',
+      width: q.width + 'px',
+      height: q.height + 'px',
+      borderRadius: b ? getComputedStyle(b).borderRadius : 0,
+      overflow: 'hidden',
+      isolation: 'isolate',
+      background: 'none', // la carte autour ne bouge pas
+      boxShadow: 'none',
+      border: 0
+    });
+    Object.assign(copie.style, {
+      position: 'absolute',
+      left: r.left - q.left + 'px',
+      top: r.top - q.top + 'px',
+      width: r.width + 'px',
+      height: r.height + 'px',
+      margin: 0
+    });
+  }
   const periode = {
     avant: (zone, { cloner }) => {
       const el = zone.querySelector('[data-periode]');
@@ -197,25 +248,21 @@
       doigt = null;
       if (calme || !visible(a.r)) return true;
       const sens = el.dataset.periode > a.v ? 1 : -1,
-        L = a.r.width + 16,
-        coupe = x => `inset(-8px ${x > 0 ? x - 16 : -8}px -8px ${x < 0 ? -x - 16 : -8}px)`,
-        etape = x => ({ transform: `translateX(${x}px)`, clipPath: coupe(x) });
+        L = a.r.width + 16;
       arreter('periode');
       if (a.el) {
         a.el.style.transform = '';
         const h = fantome('periode', a.el, a.r, a.hote);
-        Object.assign(h.style, { background: 'none', boxShadow: 'none', border: 0 }); // la carte autour ne bouge pas
-        anime(h, [etape(a.dx), etape(-sens * L)], 280, { fill: 'both' });
+        fenetre(h, a.el, a.r, el);
+        anime(a.el, [decale(a.dx), decale(-sens * L)], 280, { fill: 'both' });
         setTimeout(() => effacer('periode', h), 290);
       }
       tenir('periode', zone, 280, (z, dt) => {
         const e = z.querySelector('[data-periode]'),
           t = z.querySelector('[data-titre-periode]') || z.parentElement.querySelector('.entete__titre');
         if (!e) return;
-        const p = e.parentElement;
-        p.classList.add('glisse-periode'); // rien ne dépasse sur le côté le temps du passage
-        setTimeout(() => p.classList.remove('glisse-periode'), 290 - dt);
-        anime(e, [etape(sens * L + a.dx), etape(0)], 280, { delay: -dt });
+        couper(e, 300 - dt);
+        anime(e, [decale(sens * L + a.dx), decale(0)], 280, { delay: -dt });
         if (t)
           anime(
             t,
@@ -242,6 +289,7 @@
   };
   const fleche = sens => doc.querySelector(`[data-pas="${sens}"]:not([disabled])`);
   doc.addEventListener('pointerdown', e => {
+    if (suivi?.pris && !e.isPrimary) return; // un second doigt n'interrompt pas la glissade
     suivi = null;
     const el = e.pointerType === 'touch' && e.isPrimary && e.target.closest?.('[data-periode]');
     if (
@@ -266,7 +314,9 @@
     // rien de ce côté : la grille résiste
     suivi.dx = fleche(dx < 0 ? 1 : -1) ? dx : dx / 4;
     const el = laGrille();
-    if (el && !reduit()) el.style.transform = `translateX(${suivi.dx}px)`;
+    if (!el || reduit()) return;
+    couper(el, 60000); // jusqu'à ce que le doigt se lève
+    Object.assign(el.style, decale(suivi.dx));
   });
   function lacher(e, annule) {
     const s = suivi;
@@ -280,10 +330,11 @@
     const revenir = () => {
       const g = laGrille();
       if (!g || !g.style.transform) return;
-      const de = g.style.transform;
       g.style.transform = '';
-      anime(g, [{ transform: de }, { transform: 'none' }], 200);
+      couper(g, 220);
+      anime(g, [decale(s.dx), decale(0)], 200);
     };
+    if (el) couper(el, 800);
     if (annule || !b || !assez) return revenir();
     doigt = { dx: reduit() ? 0 : s.dx, t: performance.now() };
     b.click();
@@ -664,6 +715,7 @@
     tenir,
     arreter,
     fantome,
+    couper,
     effacer,
     voler,
     deplacer,

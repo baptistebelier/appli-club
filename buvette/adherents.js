@@ -29,7 +29,7 @@
       href: '#/adherent/' + m.id,
       avant: BV.visage(m.id),
       titre: m.id === D.moi ? M.nom(m.id) + ' (toi)' : M.nom(m.id),
-      detail: M.niveau(m.id) || { coach: 'Enseignant', bureau: 'Bureau' }[M.roleDe(m.id)] || '',
+      detail: M.niveau(m.id) || '',
       plus: BV.etiquettesDe(m.id, 2),
       chevron: false,
       choisi: BV.grand() && m.id === choisi
@@ -40,7 +40,9 @@
       l = M.adherents().filter(
         m =>
           (!q ||
-            BV.plat([M.nom(m.id), M.niveau(m.id), ...M.etiquettesDe(m.id).map(x => x.nom)].join(' ')).includes(q)) &&
+            BV.plat(
+              [M.nom(m.id), M.niveau(m.id), ...M.nomsRoles(m.id), ...M.etiquettesDe(m.id).map(x => x.nom)].join(' ')
+            ).includes(q)) &&
           (f === 'niveau'
             ? memeNiveau(m)
             : f === 'suivis'
@@ -61,7 +63,7 @@
   };
   const contacts = m => {
     const c = m.ct || {};
-    return M.equipe() || M.estMien(m.id) || m.ctOk
+    return M.equipe() || M.peut('liste') || M.estMien(m.id) || m.ctOk
       ? [
           c.tel && ['tel:' + BV.net(c.tel).replace(/[^\d+]/g, ''), 'message', 'Appeler'],
           c.mail && ['mailto:' + BV.net(c.mail), 'envoyer', 'E-mail']
@@ -75,7 +77,6 @@
       k,
       m,
       moi: k === D.moi,
-      role: { coach: 'Enseignant', bureau: 'Bureau', anim: 'Animateur' }[M.roleDe(k)] || '',
       suivi: (D.prefs().follow || []).includes(k),
       equipes: M.equipes().filter(g => (g.mem || []).includes(k)),
       voit: (m.resVis || 'club') === 'club' || M.equipe() || M.estMien(k),
@@ -117,14 +118,10 @@
       M.nom(d.id),
       BV.liste([
         M.enseigne() ? BV.ligne({ a: 'niveauAdh', id: d.id, picto: 'statistiques', titre: 'Changer son niveau' }) : '',
-        M.bureau()
-          ? BV.ligne({
-              href: '#/gestion/adherents',
-              attr: ' data-fermer',
-              picto: 'reglages',
-              titre: 'Gérer son adhésion'
-            })
+        M.peut('adhesions')
+          ? BV.ligne({ a: 'gererAdh', id: d.id, picto: 'reglages', titre: 'Gérer son adhésion' })
           : '',
+        M.peut('roles') ? BV.ligne({ a: 'rolesAdh', id: d.id, picto: 'cadenas', titre: 'Changer ses rôles' }) : '',
         BV.ligne({
           a: 'bloquer',
           id: d.id,

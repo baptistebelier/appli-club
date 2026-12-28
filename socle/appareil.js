@@ -210,7 +210,7 @@
   function choix() {
     if (R.etat === 'erreur')
       return '<p class="t-petit t-second">Tes choix ne se chargent pas pour l’instant. Réessaie plus tard.</p>';
-    if (R.etat !== 'lu') return window.Socle.roue('Lecture de tes choix…');
+    if (R.etat !== 'lu') return window.Socle.attendre('Lecture de tes choix…');
     const vues = new Set(),
       ranges = (RANGEMENT[C.app] || []).map(([titre, noms]) => {
         const l = R.categories.filter(c => noms[c.k]);
@@ -302,7 +302,20 @@
     }
   };
 
+  /* le club ouvert dans cette appli, pour le service worker : une notification d'un autre club n'y montre pas son contenu.
+     Vide : tous les clubs réunis (/Dojo). */
+  let ouvert = null;
+  function club(id) {
+    if (!C || !C.sw || !window.caches || ouvert === id) return;
+    ouvert = id;
+    caches
+      .open('club-ouvert')
+      .then(c => c.put('/club-ouvert-' + C.app, new Response(id)))
+      .catch(() => (ouvert = null));
+  }
+
   window.Appareil = {
+    club,
     memoire,
     demarrer(c) {
       C = c;

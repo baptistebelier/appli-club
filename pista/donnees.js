@@ -408,6 +408,7 @@
       garder(l);
       issue = await partir(l, a);
       if (issue === 'refus') rendre('refus');
+      if (issue === 'ok' && PI.joueursPerimes) PI.joueursPerimes();
     }
     l.occupee = false;
     garder(l);
@@ -507,8 +508,10 @@
     l.occupee = false;
     l.envoyees = l.envoyees.filter(a => !a.defaite);
     if (ici(l)) poser();
-    if (r && r.ok) rendre('ok');
-    else {
+    if (r && r.ok) {
+      if (PI.joueursPerimes) PI.joueursPerimes();
+      rendre('ok');
+    } else {
       rendre('refus');
       window.Socle.message({ etat: 'erreur', titre: 'Pas annulé', detail: 'Le serveur n’a pas répondu. Réessaie.' });
     }

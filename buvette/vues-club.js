@@ -203,7 +203,7 @@
       })
       .join('');
   const jours = o =>
-    `<div class="filtres" role="group" aria-label="Pour quand">${o.jours.map(d => `<button class="filtre" type="button" aria-pressed="${d === o.d}" data-a="jourBar" data-v="${d}">${P('cocher')}${esc(B.jour(d))}</button>`).join('')}</div>`;
+    `<div data-un-seul class="filtres" role="group" aria-label="Pour quand">${o.jours.map(d => `<button class="filtre" type="button" aria-pressed="${d === o.d}" data-a="jourBar" data-v="${d}">${P('cocher')}${esc(B.jour(d))}</button>`).join('')}</div>`;
   const moment = o => BV.onglets('moment', o.moments, o.moment, 'momentBar');
   const panier = o =>
     o.combien

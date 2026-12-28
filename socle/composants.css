@@ -423,7 +423,7 @@ textarea.champ__saisie { resize: vertical; min-height: 4.5rem; }
   background: var(--c-surface);
   box-shadow: var(--elevation-1);
   transform: translateX(calc(100% * var(--i)));
-  transition: transform var(--duree-entree) var(--ease-doux), background-color var(--duree-courte) var(--ease-vif);
+  transition: background-color var(--duree-courte) var(--ease-vif); /* le trajet : courirSegment, socle.js */
 }
 .segments:not(:has([aria-checked="true"], :checked))::before { opacity: 0; }
 .segment {
@@ -580,16 +580,31 @@ textarea.champ__saisie { resize: vertical; min-height: 4.5rem; }
 }
 .barre-bas:not(:has(.barre-bas__curseur)) .onglet-bas[aria-current="page"] { background: var(--c-structure-raised); }
 
-/* Barre à pictos seuls, cases égales (/Buvette) : le curseur se glisse au doigt (socle/barre-glissee.js) */
-.barre-bas--pictos { touch-action: none; user-select: none; -webkit-user-select: none; cursor: grab; }
-.barre-bas--pictos .onglet-bas { padding: 0; -webkit-touch-callout: none; transition: color var(--duree-courte) var(--ease-vif); }
+/* le curseur se glisse au doigt (socle/barre-glissee.js) ; il suit aussi la page qu'on balaye (data-suit, pages-glissees.js) */
+.barre-bas { touch-action: none; user-select: none; -webkit-user-select: none; }
+.barre-bas .onglet-bas { -webkit-touch-callout: none; transition: color var(--duree-courte) var(--ease-vif); }
+.barre-bas[data-glisse] { cursor: grabbing; }
+.barre-bas[data-suit] .barre-bas__curseur { transition: none; }
+.barre-bas[data-glisse] .barre-bas__curseur { transition: box-shadow var(--duree-courte) var(--ease-vif); box-shadow: 0 0 0 3px var(--c-structure-raised); }
+.barre-bas[data-glisse] .onglet-bas { color: var(--c-on-structure-secondary); }
+.barre-bas[data-glisse] .onglet-bas[data-vise] { color: var(--c-structure-accent); }
+.barre-bas[data-glisse] .onglet-bas[aria-current="page"] { flex: 1 1 0; padding: 0; }
+.barre-bas[data-glisse] .onglet-bas[aria-current="page"] .onglet-bas__nom { display: none; }
+.barre-bas[data-glisse] .onglet-bas[aria-current="page"] .nombre { left: calc(50% + 0.125rem); }
+@media (max-width: 767px) {
+  /* les pages de la barre se balayent : de côté c'est la page, de haut en bas le défilement ; agrandi, tout est rendu au doigt */
+  :is(.dj, .pi, .bv, .ve):has(> .barre-bas) { touch-action: pan-y pinch-zoom; }
+  html[data-zoome] :is(.dj, .pi, .bv, .ve, [data-periode]) { touch-action: auto; }
+  [data-pages] > :is(.dj-zone, .pi-zone, .bv-zone, .ve-zone) { overflow-x: clip; }
+  /* ce qui est fixé à l'écran ne part pas avec la page */
+  [data-pages] main :is(.dj-flottant, .bv-flottant, .repertoire__alphabet) { visibility: hidden; }
+}
+.page-voisine { position: fixed; z-index: 1; bottom: 0; overflow: hidden; pointer-events: none; contain: strict; }
+
+/* Barre à pictos seuls, cases égales (/Buvette, /Vestiaire) */
+.barre-bas--pictos .onglet-bas { padding: 0; }
 .barre-bas--pictos .onglet-bas[aria-current="page"] { flex: 1 1 0; padding: 0; }
 .barre-bas--pictos .onglet-bas[aria-current="page"] .nombre { left: calc(50% + 0.125rem); }
-.barre-bas--pictos .barre-bas__curseur { transition: transform var(--duree-entree) var(--ease-doux), width var(--duree-entree) var(--ease-doux), box-shadow var(--duree-courte) var(--ease-vif); }
-.barre-bas--pictos[data-glisse] { cursor: grabbing; }
-.barre-bas--pictos[data-glisse] .barre-bas__curseur { transition: box-shadow var(--duree-courte) var(--ease-vif); box-shadow: 0 0 0 3px var(--c-structure-raised); }
-.barre-bas--pictos[data-glisse] .onglet-bas { color: var(--c-on-structure-secondary); }
-.barre-bas--pictos[data-glisse] .onglet-bas[data-vise] { color: var(--c-structure-accent); }
 
 /* Barre latérale (ordinateur et iPad) : le logo en haut ; le bouton qui la réduit est à côté, dans l'en-tête */
 .laterale {
@@ -1186,7 +1201,7 @@ dialog[data-sortie]::backdrop { animation: socle-fondu 200ms var(--ease-sortie) 
 }
 /* le fond continue sous l'écran : le rebond à l'arrivée ne laisse pas voir de vide sous le panneau */
 .panneau::after { content: ''; position: absolute; inset: calc(100% - 1px) 0 auto; height: 50vh; background: inherit; pointer-events: none; }
-.panneau[open] { animation: socle-monte 420ms var(--ease-doux); }
+.panneau[open] { animation: socle-monte var(--duree-entree) var(--ease-doux); }
 .panneau[data-sortie] { animation: socle-descend 240ms var(--ease-sortie) forwards; }
 @keyframes socle-monte { from { transform: translateY(100%); } }
 @keyframes socle-descend { to { transform: translateY(100%); } }
@@ -1333,6 +1348,7 @@ dialog[data-sortie]::backdrop { animation: socle-fondu 200ms var(--ease-sortie) 
 @media (prefers-color-scheme: dark) { :root:not([data-mode]) .ko img { filter: drop-shadow(1px 0 0 #fdf3e0) drop-shadow(-1px 0 0 #fdf3e0) drop-shadow(0 1px 0 #fdf3e0) drop-shadow(0 -1px 0 #fdf3e0); } }
 /* Squelette : la forme et la taille du contenu qui arrive, montré seulement au-delà d'une seconde (délai posé par Socle.squelette) */
 .squelette { display: flex; flex-direction: column; gap: var(--space-4); animation: socle-fondu 200ms 1s var(--ease-vif) both; }
+.squelette--zone { animation-delay: 120ms; }
 .squelette > *, .os-pile > * { flex: none; }
 .squelette__long { position: sticky; bottom: 6.5rem; align-self: center; padding: var(--space-2) var(--space-4); border-radius: var(--radius-control); background: var(--c-surface); box-shadow: var(--elevation-1); text-align: center; font: var(--t-petit); color: var(--c-text-secondary); animation: socle-fondu 200ms 10s var(--ease-vif) both; }
 /* le squelette aux vraies places : des blocs posés d'après la dernière visite, ou la démonstration (Socle.formes) */
@@ -1396,8 +1412,6 @@ dialog[data-sortie]::backdrop { animation: socle-fondu 200ms var(--ease-sortie) 
 /* pendant le chargement, le sous-titre garde sa place sans rien affirmer (« 0 élève » serait faux) */
 .entete__sous[data-attente] { visibility: hidden; }
 /* Une seule carte attend : la roue y reste, sans rien montrer sous 1 s */
-.attente { display: flex; align-items: center; gap: var(--space-2); min-height: 2.75rem; font: var(--t-petit); color: var(--c-text-secondary); animation: socle-fondu 200ms 1s var(--ease-vif) both; }
-.attente .picto { flex: none; width: var(--size-icon); height: var(--size-icon); animation: socle-tourne 0.8s linear infinite; }
 /* Au-delà de 10 s : la barre et le pourcentage, dans le message */
 .message__avance { display: flex; align-items: center; gap: var(--space-2); margin-top: var(--space-1); font: var(--t-petit); font-variant-numeric: tabular-nums; }
 .message__avance .progression__piste { flex: 1; background: var(--c-structure-raised); }
@@ -1487,7 +1501,9 @@ dialog[data-sortie]::backdrop { animation: socle-fondu 200ms var(--ease-sortie) 
 .fantome--vol { z-index: 45; }
 /* Une période qui glisse (socle/transitions.js) : le doigt la pousse de côté, la page garde le défilement et le zoom */
 [data-periode] { touch-action: pan-y pinch-zoom; }
-.glisse-periode { overflow-x: clip; }
+/* c'est la boîte, immobile, qui coupe ce qui glisse dedans */
+.coupe-boite { overflow: hidden; overflow: clip; isolation: isolate; }
+.coupe-page { clip-path: inset(-100vmax -16px); }
 /* « Réduire les animations » : ce qui vient de changer reste éclairé une seconde, sans bouger */
 .allumee { box-shadow: inset 0 0 0 2px var(--c-primary) !important; }
 .depliee { z-index: 40; left: 0; right: 0; bottom: 0; background: var(--c-surface); }

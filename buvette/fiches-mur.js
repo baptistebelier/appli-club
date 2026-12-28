@@ -232,12 +232,12 @@
   const famille = o => (o.qui.length ? B.famille(o.qui, reponse(o)) : '');
   const aide = o => {
     const l = o.p.vol || [];
-    return l.length || M.equipe()
+    return l.length || M.auNomDuClub()
       ? BV.ligne({
           picto: 'coeur',
           titre: 'Coup de main',
           detail: l.map(k => BV.prenom(M.nom(k))).join(', ') || 'Aider à organiser',
-          fin: M.equipe()
+          fin: M.auNomDuClub()
             ? B.agir(l.includes(D.moi) ? 'Me retirer' : 'J’aide', 'aider', `data-id="${esc(o.p.id)}"`)
             : ''
         })

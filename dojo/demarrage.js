@@ -11,6 +11,7 @@
     ouvrir: DJ.ouvrirLien,
     redessiner: DJ.redessiner
   });
+  DJ.apresDessin.push(() => DJ.D.mode === 'live' && window.Appareil.club(DJ.D.tous ? '' : DJ.D.club));
   DJ.D.demarrer().then(
     () => {
       DJ.lireAdresse(); // une fiche demandée par une notification : son club est connu maintenant

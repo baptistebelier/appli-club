@@ -249,6 +249,7 @@
   /* ce que le serveur calcule pour tout le monde : points, solde du bar, messages lus, rôles */
   const CALCULS = {
     roles: 'roles',
+    fonctions: 'fonctions',
     scores: 'scores',
     counts: 'comptes',
     wallet: 'solde',
@@ -274,12 +275,12 @@
     if (club !== D.club) return;
     if (r.me) {
       // mon rôle ou mon adhésion a changé : je ne vois plus les mêmes choses, on relit tout
-      if (depuis && D.role && (r.me.role !== D.role || !!r.me.valid !== D.valide)) {
-        Object.assign(D, { role: r.me.role, valide: !!r.me.valid, rev: 0 });
+      if (depuis && D.role && (r.me.role !== D.role || J(r.me.droits) !== J(D.droits) || !!r.me.valid !== D.valide)) {
+        Object.assign(D, { role: r.me.role, droits: r.me.droits, valide: !!r.me.valid, rev: 0 });
         donnees = new Map();
         return synchroniser(true);
       }
-      Object.assign(D, { moi: r.me.key, role: r.me.role, valide: !!r.me.valid });
+      Object.assign(D, { moi: r.me.key, role: r.me.role, droits: r.me.droits, valide: !!r.me.valid });
       window.Apparence.suivre(D.moi);
     }
     let change = false;
@@ -335,6 +336,8 @@
     'club',
     'moi',
     'role',
+    'droits',
+    'fonctions',
     'valide',
     'roles',
     'scores',

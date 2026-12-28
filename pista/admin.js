@@ -1,5 +1,5 @@
-/* Nouvelle /Pista — pista/admin.js : l'administration (22/12/2026), écrite de zéro. Comptes et accès, clubs en double,
-   sauvegardes. L'entrée du menu n'apparaît qu'aux administrateurs, et chaque adresse /api/admin/… est de toute façon
+/* Nouvelle /Pista — pista/admin.js : tous les inscrits, les clubs en double et les sauvegardes. Ouverte depuis le groupe
+   « Administrateur » des Réglages ; donner ou retirer un accès se fait dans socle/administration.js. Réservée aux administrateurs, et chaque adresse /api/admin/… est de toute façon
    refusée aux autres par le serveur. */
 (function () {
   const PI = window.PI,
@@ -43,9 +43,11 @@
   });
   const sommaire = () => PI.affichage('admin') === 'b' && !S.porte;
   PI.ECRANS.admin = {
-    menu: 'admin',
+    parent: 'reglages',
+    menu: 'reglages',
+    seul: true,
     titre: () => [
-      'Administration',
+      'Inscrits et clubs',
       lu('comptes') && D.moi && D.moi.admin
         ? `${PI.pluriel(S.d.comptes.users.length, 'compte')}, ${PI.pluriel(S.d.comptes.tournaments, 'tournoi')}`
         : ''
@@ -236,48 +238,22 @@
     document.querySelector('[data-comptes]').innerHTML = listeComptes(S.d.comptes);
   });
   const compte = id => S.d.comptes.users.find(u => u.id === id);
+  /* ce qu'on sait du compte ; ses accès s'ouvrent dans « Comptes et accès » */
   PI.A.ficheCompte = d => {
     const u = compte(d.id),
-      a = u.access || {},
       fin = u.billing && u.billing.until,
-      b = (x, n, plus = '', genre = 'surface') =>
-        `<button class="bouton bouton--${genre} bouton--plein" type="button" data-a="${x}" data-id="${esc(u.id)}"${plus}>${n}</button>`;
+      ligne = (picto, titre, valeur) => window.Reglages.rang({ picto, titre, valeur: String(valeur), fleche: '' });
     PI.panneau(
       u.name || u.email,
-      `<p class="t-corps pi-long">${esc(u.email)}</p><p class="t-petit t-second">${esc(['Inscrit le ' + jour(u.created_at), PI.pluriel(u.tournaments, 'tournoi'), offre(u), fin ? 'payé jusqu’au ' + jour(fin) : ''].filter(Boolean).join(' · '))}</p>${
-        u.free
-          ? ''
-          : PI.form(PI.champ('until', 'Accès payé jusqu’au', fin ? PI.iso(new Date(fin)) : '', { type: 'date' }))
-      }`,
-      u.free
-        ? ''
-        : PI.pied('garderAcces', 'Enregistrer la date', ` data-id="${esc(u.id)}"`) +
-            b('prolongerAcces', 'Ajouter 1 mois', ' data-m="1"') +
-            b('prolongerAcces', 'Ajouter 1 an', ' data-m="12"') +
-            (a.state === 'trial'
-              ? b('essaiCompte', 'Retirer l’essai', ' data-v="sans"')
-              : b('essaiCompte', 'Accorder un essai', ' data-v="essai"')) +
-            (u.admin ? '' : b('supprimerCompte', 'Supprimer ce compte…', '', 'discret')),
-      offre(u)
+      window.Reglages.rangs([
+        ligne('agenda', 'Inscrit le', jour(u.created_at)),
+        ligne('trophee', 'Tournois créés', u.tournaments || 0),
+        ligne('etoile', offre(u), fin ? 'jusqu’au ' + jour(fin) : '')
+      ]),
+      `<a class="bouton bouton--principal bouton--plein" href="#/acces/pista-${encodeURIComponent(u.id)}" data-fermer>Voir ses accès</a>${u.admin ? '' : `<button class="bouton bouton--discret bouton--plein" type="button" data-a="supprimerCompte" data-id="${esc(u.id)}">Supprimer ce compte…</button>`}`,
+      u.name ? u.email : ''
     );
   };
-  const acces = (id, corps, titre) =>
-    PI.appel('/api/admin/users/' + encodeURIComponent(id) + '/access', 'POST', corps).then(async () => {
-      PI.fermerPanneau();
-      window.Socle.message({ etat: 'reussi', titre, detail: compte(id).name || compte(id).email });
-      await lire('comptes');
-    }, PI.rate);
-  PI.A.garderAcces = d => {
-    const { until } = PI.lire();
-    return acces(d.id, { until }, until ? 'Accès payé jusqu’au ' + PI.jourCourt(until) : 'Accès payé retiré');
-  };
-  PI.A.prolongerAcces = d => {
-    const u = compte(d.id),
-      x = new Date(Math.max(Date.now(), (u.billing && u.billing.until) || 0));
-    x.setMonth(x.getMonth() + +d.m);
-    return acces(d.id, { until: PI.iso(x) }, 'Accès prolongé');
-  };
-  PI.A.essaiCompte = d => acces(d.id, { [d.v]: true }, d.v === 'sans' ? 'Essai retiré' : 'Essai accordé');
   /* suppression définitive : l'administrateur retape l'e-mail, le serveur le vérifie */
   PI.A.supprimerCompte = d => {
     const u = compte(d.id);

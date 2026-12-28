@@ -160,19 +160,17 @@ button.dj-semaine__jour[aria-pressed="true"] > span { color: var(--c-on-structur
 .dj-inviter--cote > .bouton { --fond: var(--c-structure); --encre: var(--c-on-structure); }
 
 /* A, le dossier : les intercalaires se touchent presque, celui qui est ouvert se prolonge dans la page */
-.dj-fiche .dossier__onglets { gap: 0.25rem; }
-.dj-fiche .dossier__onglet { padding-inline: 0.875rem; background: var(--c-sunken); }
-.dj-fiche .dossier__onglet[aria-selected="true"] { background: var(--fond-dossier); }
-.dj-fiche :is(.dossier__onglet, .glisse--onglet)::before, .dj-fiche :is(.dossier__onglet, .glisse--onglet)::after { content: none; }
+.dj-fiche .dossier__onglet { padding-inline: 0.875rem; }
 .dj-fiche .dossier__onglet > .picto { display: none; }
 .dj-fiche .dossier__onglet:focus-visible { outline-offset: -3px; }
 .dj-fiche .dossier__panneau { border-radius: var(--radius-card); }
-.dj-alerte { flex: none; display: grid; place-items: center; min-width: 1.25rem; height: 1.25rem; padding: 0 0.3125rem; border-radius: var(--radius-pill); background: var(--c-warning); color: var(--c-surface); font: 600 0.75rem/1 var(--font-texte); font-variant-numeric: tabular-nums; }
+.dj-alerte { flex: none; display: grid; place-items: center; min-width: 1.25rem; height: 1.25rem; padding: 0 0.3125rem; border-radius: var(--radius-pill); corner-shape: round; background: var(--c-warning); color: var(--c-surface); font: 600 0.75rem/1 var(--font-texte); font-variant-numeric: tabular-nums; }
 @media (max-width: 1099px) { .dj-fiche .dossier__onglet { padding-inline: 0.5rem; } }
 @media (max-width: 767px) {
   .dj-fiche { --gap: 0.875rem; }
   /* toute la largeur : celui qui est ouvert dit son nom, les autres montrent leur picto */
-  .dj-fiche .dossier__onglets { gap: 2px; }
+  /* la rangée prend toute la largeur : le dernier intercalaire prolonge le bord droit, comme le premier le bord gauche */
+  .dj-fiche :is(.dossier__onglet:last-of-type[aria-selected="true"], .dossier__onglets:has(.dossier__onglet:last-of-type[aria-selected="true"]) .glisse--onglet)::after { content: none; }
   .dj-fiche .dossier__onglet { flex: 1 1 0; min-width: 0; justify-content: center; padding-inline: 0.25rem; }
   .dj-fiche .dossier__onglet > .picto { display: block; flex: none; width: var(--size-icon-small); height: var(--size-icon-small); }
   .dj-fiche .dossier__onglet[aria-selected="true"] { flex: 0 0 auto; gap: 0.375rem; padding-inline: 0.75rem; }

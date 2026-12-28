@@ -18,6 +18,13 @@
   M.bureau = () => D.role === 'bureau';
   M.equipe = () => EQUIPE.includes(D.role);
   M.enseigne = () => D.role === 'bureau' || D.role === 'coach';
+  /* rôles et droits (regles.js) : le serveur les envoie ; sans lui (démo, ancienne copie), le niveau d'accès les donne */
+  M.rolesDe = k => R.rolesLire((D.fonctions || {})[k] || M.roleDe(k));
+  M.peut = droit => (D.droits || R.rolesDroits(D.role)).includes(droit);
+  /* publier au nom du club ; toucher à une publication : la sienne, celles du club, ou toutes (modération) */
+  M.auNomDuClub = () => M.enseigne() || M.peut('publier');
+  M.modifiable = p => M.peut('moderer') || (p.by === 'club' && M.auNomDuClub());
+  M.supprimable = p => M.peut('moderer') || (p.by === 'club' && M.peut('publier'));
   M.enfants = () => (M.fiche(D.moi).kids || []).filter(k => D.get('member', k));
   M.mes = () => [D.moi, ...M.enfants()];
   M.estMien = k => M.mes().includes(k);
@@ -229,7 +236,7 @@
   };
   M.dansEquipe = g => (g.mem || []).some(M.estMien) || M.estMien(g.cap);
   M.mesEquipes = () => M.equipes().filter(M.dansEquipe);
-  M.gereEquipe = g => !!g && (M.equipe() || g.cap === D.moi);
+  M.gereEquipe = g => !!g && (M.enseigne() || g.cap === D.moi);
   M.rencontres = () => D.liste('rec').sort((a, b) => String(a.d || '').localeCompare(String(b.d || '')));
   M.ecrireConv = (id, k, v) => D.modifier('rec', id, r => ((r.conv = r.conv || {})[k] = v));
 

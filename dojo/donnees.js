@@ -314,6 +314,7 @@
     if (!depuis) D.plusAnciens = r.more || {};
     const change = appliquer(r.items);
     D.rev = r.rev || D.rev;
+    D.frais = club; // ce club vient d'être relu : ce qui est à l'écran est à jour
     if (!depuis) D.histo = !r.histoAvant;
     completer();
     if (change) window.Socle.mouvement.distant();

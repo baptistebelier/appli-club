@@ -23,6 +23,69 @@
     const [y, m, d] = iso.split('-').map(Number);
     return new Date(y, m - 1, d).getDay();
   };
+  /* ---------- rôles d'un club /Buvette ----------
+     Une personne peut en avoir plusieurs. Chaque rôle ouvre des droits ; le serveur les contrôle (lib/ramclub.js),
+     l'appli s'en sert pour montrer ou cacher. « bureau » est l'administrateur : c'est le nom enregistré depuis
+     toujours pour ceux qui ont tous les accès, il ne change pas pour que personne n'en perde.
+     Rangés dans la même colonne qu'avant (ram_members.role), séparés par « + ». */
+  const TOUT_CLUB = ['gestion', 'adhesions', 'infos', 'tarifs', 'bar', 'publier', 'moderer', 'enseigner', 'liste'];
+  const ROLES_CLUB = [
+    {
+      id: 'bureau',
+      nom: 'Administrateur',
+      quoi: 'Tout, et lui seul change les rôles',
+      droits: ['roles', ...TOUT_CLUB]
+    },
+    { id: 'president', nom: 'Président', quoi: 'Tout, sauf les rôles', droits: TOUT_CLUB },
+    { id: 'gerant', nom: 'Gérant', quoi: 'Tout, sauf les rôles', droits: TOUT_CLUB },
+    {
+      id: 'secretaire',
+      nom: 'Secrétaire',
+      quoi: 'Adhésions, publications et infos du club',
+      droits: ['adhesions', 'infos', 'publier', 'liste']
+    },
+    {
+      id: 'tresorier',
+      nom: 'Trésorier',
+      quoi: 'Tarifs, bar et liste des adhérents',
+      droits: ['tarifs', 'bar', 'liste']
+    },
+    {
+      id: 'coach',
+      nom: 'Enseignant',
+      quoi: 'Cours, groupes, niveaux et publications du club',
+      droits: ['enseigner']
+    },
+    {
+      id: 'anim',
+      nom: 'Animateur',
+      quoi: 'Publications, événements et modération',
+      droits: ['publier', 'moderer']
+    },
+    { id: 'bar', nom: 'Responsable du bar', quoi: 'Carte et commandes', droits: ['bar'] }
+  ];
+  const rolesLire = x => {
+    const l = Array.isArray(x) ? x : String(x || '').split('+');
+    return ROLES_CLUB.filter(r => l.includes(r.id)).map(r => r.id);
+  };
+  const rolesEcrire = l => rolesLire(l).join('+') || 'mem';
+  /* le niveau d'accès d'avant (bureau, coach, anim, mem), que lisent /Dojo, les notifications et les offres */
+  const rolesNiveau = x => {
+    const l = rolesLire(x);
+    if (['bureau', 'president', 'gerant'].some(r => l.includes(r))) return 'bureau';
+    return l.includes('coach') ? 'coach' : l.includes('anim') ? 'anim' : 'mem';
+  };
+  const rolesDroits = x => {
+    const l = rolesLire(x);
+    return [...new Set(ROLES_CLUB.filter(r => l.includes(r.id)).flatMap(r => r.droits))];
+  };
+  /* rôles à afficher : un administrateur d'avant garde le titre écrit sur son profil (Président, Trésorier…) */
+  const rolesTitres = (x, titre) => {
+    const l = rolesLire(x),
+      t = l.length === 1 && l[0] === 'bureau' && ROLES_CLUB.find(r => r.nom === titre && r.id !== 'bureau');
+    return t ? [...l, t.id] : l;
+  };
+
   const addDays = (iso, n) => {
     const [y, m, d] = iso.split('-').map(Number);
     return isoOfAt(new Date(y, m - 1, d + n));
@@ -247,6 +310,8 @@
           if (apres(a, v)) return false;
           // « Séance à l'unité » : l'achat qui porte la clé d'une séance (a.ses) ne paie que celle-là
           if (a.ses && v.ses != null) return a.ses === v.ses;
+          // l'achat né d'une réservation en ligne (a.resa : le cours réservé) ne paie que ce cours, même déplacé
+          if (a.resa && gidOf(v) != null) return a.resa === String(gidOf(v)) && (v.ac == null || v.ac === a.id);
           // une séance ponctuelle rattachée à un achat (v.ac) ne se décompte que de cet achat, quel que soit son format,
           // tant que cet achat existe ; sinon la règle de la formule s'applique
           if (v.ac != null) {
@@ -943,6 +1008,12 @@
     replanAchat,
     isoOfAt,
     addDays,
-    dowOf
+    dowOf,
+    ROLES_CLUB,
+    rolesLire,
+    rolesEcrire,
+    rolesNiveau,
+    rolesDroits,
+    rolesTitres
   };
 });

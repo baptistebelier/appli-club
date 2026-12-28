@@ -45,7 +45,7 @@
       ]
         .map(
           ([v, n]) =>
-            `<button class="filtre" type="button" aria-pressed="${S.filtre === v}" data-a="groupesFiltre" data-id="${v}">${S.filtre === v ? P('cocher') : ''}${n}</button>`
+            `<button class="filtre" type="button" aria-pressed="${S.filtre === v}" data-a="groupesFiltre" data-id="${v}">${P('cocher')}${n}</button>`
         )
         .join('')}</div>
       ${

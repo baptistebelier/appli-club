@@ -332,6 +332,7 @@
     const premiere = !panneau && !visites.has(vue);
     if (!panneau) visites.add(vue);
     if (fait.fiche && a.rempli) return void (arrivee = depart = null); // la liste n'a pas bougé, la fiche est entrée
+    if (!panneau && o.glisse) return void (arrivee = depart = null); // la page est entrée en glissant (pages-glissees.js)
     if (!panneau && (o.nouvel || !a.rempli)) {
       const d = depart && recent(depart.t, 900) ? depart.r : null;
       depart = null;

@@ -184,7 +184,11 @@
       $('ve-glisse').style.setProperty('--v', v + '%');
     }
     $('ve-apres').innerHTML = apres(o);
-    if ($('ve-objs')) window.Socle.accorder($('ve-objs'), `<div class="ve-objchoisis" role="radiogroup" aria-label="Objectif" id="ve-objs">${choisis()}</div>`);
+    if ($('ve-objs'))
+      window.Socle.accorder(
+        $('ve-objs'),
+        `<div class="ve-objchoisis" role="radiogroup" aria-label="Objectif" id="ve-objs">${choisis()}</div>`
+      );
     $('ve-panneau').querySelector('[data-a="garderAvance"]').disabled = !aNoter().length;
   }
   const lire = () => VE.lireNombre('ve-q', 9999999);
@@ -232,7 +236,9 @@
     VE.vibre();
     VE.redessiner();
     const neufs = ids.filter(id => !finis.includes(id) && V.acheve(D.etat, objectif(id)));
-    if (!neufs.length)
+    if (!neufs.length) {
+      const premier = ids.find(id => R.vals[id] > 0);
+      if (premier) VE.montrerAvance(objectif(premier), R.vals[premier]);
       VE.annulable(
         cid
           ? `${V.casier(D.etat, cid).nom}, c’est ${V.fait(D.etat, V.casier(D.etat, cid), d) ? 'coché' : 'noté'}`
@@ -243,6 +249,7 @@
           VE.redessiner();
         }
       );
+    }
     if (cid) VE.feter();
     neufs.forEach(VE.feterObjectif);
     if (cid) VE.demanderHumeur(cid, d);

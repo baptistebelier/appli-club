@@ -27,6 +27,7 @@
     if (!V.prevu(c, d)) return 'Pas prévu aujourd’hui';
     return VE.enCours(c) || (c.obj ? VE.objectif(c) : 'Pas encore coché');
   }
+  VE.etatDuJour = etatDuJour;
   /* la carte d'un casier : la couleur y monte avec la quantité du jour, et la remplit quand la case est cochée.
      Le rond coche, le reste ouvre le détail. */
   function carte(c, d) {
@@ -182,26 +183,6 @@
     astuce = (astuce + 1) % window.VKo.ASTUCES.length;
     VE.redessiner();
   };
-  /* il saute quand son humeur change, pas à chaque affichage */
-  let vu = '';
-  VE.animerKo = () => {
-    const i = document.querySelector('.ve-mot .ve-ko');
-    if (!i) return;
-    i.style.visibility = '';
-    const cle = i.getAttribute('src') + astuce;
-    if (vu && vu !== cle && !matchMedia('(prefers-reduced-motion: reduce)').matches)
-      i.animate(
-        [
-          { transform: 'none' },
-          { transform: 'translateY(-10px) rotate(-6deg)', offset: 0.35 },
-          { transform: 'scale(1.06, 0.94)', offset: 0.7 },
-          { transform: 'none' }
-        ],
-        { duration: 420, easing: 'ease-out' }
-      );
-    vu = cle;
-  };
-
   VE.ECRANS.aujourdhui = {
     titre: () => ['Aujourd’hui', VE.date.long(D.auj())],
     corps() {
@@ -215,9 +196,11 @@
         VE.section(
           'Mes casiers',
           l.length
-            ? `<div class="ve-cartes">${l.map(c => carte(c, auj)).join('')}</div>`
+            ? VE.affichage('aujourdhui') === 'b'
+              ? VE.portes(l, auj)
+              : `<div class="ve-cartes">${l.map(c => carte(c, auj)).join('')}</div>`
             : VE.vide('dodo', 'Tout est en pause', 'Rouvre un casier quand tu veux reprendre.'),
-          '<a class="ve-lien" href="#/casiers">Ranger</a>'
+          `<span class="ve-outils"><a class="ve-lien" href="#/casiers">Ranger</a>${VE.boutonAffichage()}</span>`
         ) +
         VE.bouton('Ajouter un casier', 'nouveau', { picto: 'plus' })
       );

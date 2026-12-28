@@ -220,17 +220,16 @@
     const err = nomPris();
     return `<div class="champ"${err ? ' data-etat="erreur"' : ''}><label class="champ__boite"><span class="champ__contenu"><input class="champ__saisie" id="ve-nom" data-cle="nom" data-i="nomCasier" maxlength="30" placeholder=" " autocomplete="off" value="${esc(B.nom)}"${err ? ' aria-invalid="true"' : ''} aria-describedby="ve-nom-aide"><span class="champ__nom">Nom</span></span><span class="champ__etat"></span></label><span class="champ__aide" id="ve-nom-aide" role="alert">${esc(err)}</span></div>`;
   };
-  const NOMS = { bleu: 'Bleu', peche: 'Pêche', lilas: 'Lilas', lagon: 'Lagon', indigo: 'Indigo', vert: 'Vert' },
-    NOMS_P = {
-      sport: 'Raquette',
-      repas: 'Couverts',
-      livre: 'Livre',
-      eau: 'Goutte',
-      lune: 'Lune',
-      etirement: 'Étirement'
-    };
+  const NOMS = { bleu: 'Bleu', peche: 'Pêche', lilas: 'Lilas', lagon: 'Lagon', indigo: 'Indigo', vert: 'Vert' };
+  /* six pictos sous la main (le sien d'abord s'il vient d'ailleurs), toute la bibliothèque derrière le bouton */
+  const sousLaMain = () => (V.PICTOS.includes(B.p) ? V.PICTOS : [B.p, ...V.PICTOS.slice(0, 5)]);
   const pastilles = () =>
-    `<div class="carte ve-pile"><div class="ve-pastilles" role="radiogroup" aria-label="Couleur">${V.COULEURS.map(k => `<button type="button" role="radio" aria-checked="${k === B.c}" aria-label="${NOMS[k]}" data-a="couleurCasier" data-v="${k}" data-cle="c-${k}" ${VE.fond(k)}>${k === B.c ? P('cocher') : ''}</button>`).join('')}</div><div class="ve-pastilles ve-pastilles--pictos" role="radiogroup" aria-label="Picto">${V.PICTOS.map(k => `<button type="button" role="radio" aria-checked="${k === B.p}" aria-label="${NOMS_P[k]}" data-a="pictoCasier" data-v="${k}" data-cle="p-${k}">${P(k)}</button>`).join('')}</div></div>`;
+    `<div class="carte ve-pile"><div class="ve-pastilles" role="radiogroup" aria-label="Couleur">${V.COULEURS.map(k => `<button type="button" role="radio" aria-checked="${k === B.c}" aria-label="${NOMS[k]}" data-a="couleurCasier" data-v="${k}" data-cle="c-${k}" ${VE.fond(k)}>${k === B.c ? P('cocher') : ''}</button>`).join('')}</div><div class="ve-pastilles ve-pastilles--pictos" role="radiogroup" aria-label="Picto">${sousLaMain()
+      .map(
+        k =>
+          `<button type="button" role="radio" aria-checked="${k === B.p}" aria-label="${esc(VE.nomPicto(k))}" data-a="pictoCasier" data-v="${k}" data-cle="p-${k}">${P(k)}</button>`
+      )
+      .join('')}</div>${VE.bouton('Tous les pictos', 'tousPictos', { picto: 'recherche' })}</div>`;
   function objectif() {
     const o = B.obj,
       u = o && V.UNITES[o.u],
@@ -381,6 +380,7 @@
   A.nomCasier = change(d => (B.nom = d.valeur));
   A.couleurCasier = change(d => (B.c = d.v));
   A.pictoCasier = change(d => (B.p = d.v));
+  A.tousPictos = () => VE.choisirPicto(B.p, k => A.pictoCasier({ v: k }));
   A.ouvrirPastilles = change(() => (B.pastilles = !B.pastilles));
   A.avecObjectif = change(d => {
     const u =

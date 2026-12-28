@@ -196,7 +196,7 @@
   /* un panneau dont le contenu vient du serveur : il s'ouvre au toucher, se remplit ensuite, et une réponse arrivée
      après sa fermeture ne le rouvre pas */
   const panneauLu = async (titre, url, montrer) => {
-    const z = PI.panneau(titre, `<div data-attend>${window.Socle.roue('Chargement')}</div>`),
+    const z = PI.panneau(titre, `<div data-attend>${window.Socle.attendre('Chargement')}</div>`),
       attend = z.querySelector('[data-attend]'),
       la = () => attend.isConnected && z.open && z.dataset.sortie === undefined;
     try {

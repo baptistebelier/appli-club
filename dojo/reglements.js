@@ -159,7 +159,13 @@
     lier(x, k, hors ? '-' : choix);
     D.modifier('eleve', k, e => {
       if (!e.n) e.n = M.nom(k);
-      if (e.achats) e.achats = e.achats.filter(a => a.ses !== ses);
+      // l'achat né de la réservation en ligne : remplacé, ou rendu libre s'il est déjà encaissé
+      const resa = a => a.resa === x.g.id && a.id !== choix,
+        encaisse = a => !!a.pay && (a.pay.ech || []).some(p => p.ok);
+      if (e.achats) {
+        e.achats = e.achats.filter(a => a.ses !== ses && !(resa(a) && !encaisse(a)));
+        e.achats.filter(resa).forEach(a => delete a.resa);
+      }
       if (e.payIgn) e.payIgn = e.payIgn.filter(d => d !== x.d);
       if (choix === 'offerte') e.payIgn = (e.payIgn || []).concat(x.d);
       if (choix === 'unite') {
@@ -249,26 +255,106 @@
     });
   };
   DJ.formulesEnAttente = enAttente; // la carte violette de la fiche les montre (fiches.js)
-  DJ.A.noterFormule = d => {
-    const x = enAttente(d.id).find(y => y.id === d.lot);
-    if (!x) return;
-    const h = x.deja || R.achatNeuf(DJ.nouvelId('h'), x.t, x.o, x.pris, x.jours[0]);
+  /* l'achat porte le nom du lot : noté depuis deux appareils à la fois, il n'entre qu'une fois */
+  const noter = (k, x) => {
+    const h = x.deja || R.achatNeuf('h' + x.id, x.t, x.o, x.pris, x.jours[0]);
     if (!x.deja)
-      D.modifier('eleve', d.id, e => {
-        if (!e.n) e.n = M.nom(d.id);
+      D.modifier('eleve', k, e => {
+        if (!e.n) e.n = M.nom(k);
         e.achats = (e.achats || []).concat(h);
       });
     x.l.forEach(c =>
       D.modifier('cours', c.id, g => {
-        if (M.eleves(g).length > 1) g.achatPar = Object.assign({}, g.achatPar, { [d.id]: h.id });
+        if (M.eleves(g).length > 1) g.achatPar = Object.assign({}, g.achatPar, { [k]: h.id });
         else {
           g.achat = h.id;
           g.couvert = h.t;
         }
       })
     );
+    return h;
+  };
+  DJ.A.noterFormule = d => {
+    const x = enAttente(d.id).find(y => y.id === d.lot);
+    if (!x) return;
+    const h = noter(d.id, x);
     dire(x.deja ? 'Séances reliées' : 'Achat ajouté', x.deja ? x.nom : `${x.nom}, ${DJ.euros(h.prix)} à encaisser`);
   };
+  /* Sans rien toucher : une formule prise en ligne entre dans les achats de l'élève, à encaisser en une fois.
+     Seulement si rien ne ressemble déjà à cet achat sur la fiche ; sinon la carte violette pose la question. */
+  const notees = new Set();
+  /* une séance à l'unité réservée en ligne avant que son achat se crée tout seul (28/12/2026) : il s'ajoute, à encaisser.
+     Rien si un achat la couvre déjà, si elle est offerte, ou si l'élève a dit avoir un pack ou un abonnement (à vérifier). */
+  const unitesSeules = () =>
+    D.uneFois('unites prises en ligne', () => {
+      const de = DJ.plus(DJ.auj(), -14);
+      return D.liste('cours').filter(
+        c =>
+          c.cal === 'ram:' + c.id &&
+          c.once >= de &&
+          c.coach === D.moi &&
+          !c.achat &&
+          !c.achatPar &&
+          !c.prise &&
+          !c.lot &&
+          !c.nv &&
+          !c.couvert &&
+          c.tarif &&
+          +c.tarif.prix > 0 &&
+          !M.annulee(c, c.once) &&
+          M.eleves(c).length === 1
+      );
+    });
+  const noterUnites = () =>
+    unitesSeules().forEach(c => {
+      const k = M.eleves(c)[0],
+        x = M.trouver(M.idSeance(c, c.once)),
+        f = D.get('eleve', k) || {};
+      if (notees.has(c.id) || !x || M.presences(x)[k] === 'A' || (f.payIgn || []).includes(c.once)) return;
+      if (R.achatDe(c, k, x.s) || M.reglements(k).parSeance.get(x.id)) return;
+      notees.add(c.id);
+      const o = (R.formuleDe(D.offres, 1, R.durMin(c.dur), c.sport, c.name) || {}).id,
+        h = Object.assign(
+          R.achatNeuf(
+            'h' + c.id,
+            'seance',
+            { id: o || '', nom: c.name, prix: c.tarif.prix },
+            c.at ? DJ.iso(new Date(c.at)) : c.once
+          ),
+          { resa: c.id }
+        );
+      D.modifier('eleve', k, e => {
+        if (!e.n) e.n = M.nom(k);
+        e.achats = (e.achats || []).concat(h);
+      });
+      D.modifier('cours', c.id, g => {
+        g.achat = h.id;
+        g.prise = { [k]: DJ.copie(h) };
+      });
+      dire('Achat ajouté à la fiche', `${M.nom(k)} : ${h.nom}, ${DJ.euros(h.prix)} à encaisser`);
+    });
+  const noterSeules = () => {
+    if (D.mode !== 'live' || D.frais !== D.club || D.horsLigne || !D.offres) return;
+    if ((D.offres.formules || []).length) noterUnites(); // les formules arrivent après les séances
+    const eleves = D.uneFois('formules prises en ligne', () => [
+      ...new Set(
+        D.liste('cours')
+          .filter(c => c.lot && !c.achat && c.once && c.coach === D.moi)
+          .flatMap(c => M.eleves(c))
+      )
+    ]);
+    eleves.forEach(k =>
+      enAttente(k).forEach(x => {
+        if (notees.has(x.id) || x.deja || x.l.some(c => c.coach !== D.moi || M.eleves(c).length > 1)) return;
+        const achats = (D.get('eleve', k) || {}).achats || [];
+        if (achats.some(a => a.t !== 'seance' && !a.clos && a.d >= DJ.plus(x.pris, -30))) return;
+        notees.add(x.id);
+        const h = noter(k, x);
+        dire('Achat ajouté à la fiche', `${M.nom(k)} : ${x.nom}, ${DJ.euros(h.prix)} à encaisser`);
+      })
+    );
+  };
+  DJ.apresDessin.push(() => setTimeout(noterSeules));
   const lienAchat = (k, a) => ` data-id="${esc(k)}" data-achat="${esc(a.id)}"`;
 
   /* ---------- la partie « Paiements » ---------- */

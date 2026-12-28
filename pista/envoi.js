@@ -128,7 +128,7 @@
       'Convoquer',
       PI.form(
         PI.champ('message', 'Message', enCours.texte, { long: true, lignes: 9 }) +
-          `<div class="pi-form" data-suite-envoi>${attend ? window.Socle.roue('Lecture des contacts…') : suite()}</div><button class="bouton bouton--discret bouton--plein" type="button" data-a="copierMessage">Copier le message</button>`
+          `<div class="pi-form" data-suite-envoi>${attend ? window.Socle.attendre('Lecture des contacts…') : suite()}</div><button class="bouton bouton--discret bouton--plein" type="button" data-a="copierMessage">Copier le message</button>`
       ),
       `<button class="bouton bouton--principal bouton--plein" type="button" data-a="convoques">${P('cocher')}<span class="bouton__nom">C’est envoyé</span></button>`,
       `${PI.heure(g.convoc)} · ${PI.pluriel(ids.length, 'paire')}`
@@ -159,7 +159,7 @@
     if (D.mode === 'live' && !connu()) {
       const z = PI.panneau(
           'Téléphones et e-mails',
-          `<div data-attend>${window.Socle.roue('Lecture des contacts…')}</div>`
+          `<div data-attend>${window.Socle.attendre('Lecture des contacts…')}</div>`
         ),
         attend = z.querySelector('[data-attend]'),
         lu = await lireCarnet();

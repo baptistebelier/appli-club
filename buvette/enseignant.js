@@ -42,6 +42,14 @@
     );
 
   /* ---------- les formules : une carte par façon de jouer (Figma 201:2, A) ---------- */
+  /* les filtres ne valent que pour l'enseignant affiché */
+  let choisis = { k: '', f: {} };
+  const filtre = k => (choisis.k === k ? choisis.f : {});
+  BV.A.profFiltre = d => {
+    const f = filtre(d.k);
+    choisis = { k: d.k, f: d.n === 'tout' ? { plus: f.plus } : { ...f, [d.n]: d.v } };
+    BV.redessiner();
+  };
   const formules = o => {
     const lignes = String(o.pro.tarifs || '')
         .split('\n')
@@ -50,19 +58,28 @@
       v = o.offres,
       sortes = ['f', 'p', 'a'].filter(y => v[y].length),
       y = sortes.includes(BV.F.offre) ? BV.F.offre : sortes[0],
+      tri =
+        y &&
+        C.filtrer(
+          v[y],
+          v.f,
+          filtre(o.k),
+          (n, x) => `data-a="profFiltre" data-k="${esc(o.k)}" data-n="${n}" data-v="${esc(x)}"`,
+          filtre(o.k).plus
+        ),
       attr = (t, id) => `data-a="profOffre" data-k="${esc(o.k)}" data-v="${t}:${esc(id)}"`;
     return B.groupe(
       'Formules',
       y
-        ? `<div class="pile">${C.onglets(sortes, y, k => `data-a="filtrer" data-de="offre" data-v="${k}"`)}${
+        ? `<div class="pile">${C.onglets(sortes, y, k => `data-a="filtrer" data-de="offre" data-v="${k}"`)}${tri.html}${
             y === 'f'
-              ? C.vitrine(v.f, attr)
+              ? C.vitrine(tri.l, attr)
               : y === 'p'
-                ? C.packs(v.p, v.f, '', attr, true)
-                : C.abos(v.a, '', attr, v.f)
+                ? C.packs(tri.l, v.f, '', attr, true)
+                : C.abos(tri.l, '', attr, v.f)
           }</div>`
         : o.attente
-          ? window.Socle.roue('Chargement des formules')
+          ? window.Socle.attendre('Chargement des formules')
           : lignes.length
             ? BV.liste(lignes.map(x => BV.ligne({ titre: x })))
             : '<p class="bv-libre">Demande-lui ses tarifs : ils ne sont pas publiés.</p>'

@@ -28,6 +28,8 @@
       ? `<button class="ligne" type="button" data-a="${o.a}"${attr}>${dedans}</button>`
       : `<div class="ligne"${attr}>${dedans}</div>`;
   };
+  const etiquetteAdmin = () =>
+    `<span class="etiquette etiquette--neutre fo-admin">${P('cadenas')}Administrateur</span>`;
   const visage = (nom, photo, taille) =>
     `<span class="avatar${taille ? ' avatar--' + taille : ''}">${
       photo
@@ -63,14 +65,14 @@
   };
 
   /* ---------- l'index : { nom, sous, photo, groupes: [[titre, [[id, picto, nom, valeur]]]] } ----------
-     valeur : un texte, ou { reussi: 'Publiée' } pour une étiquette */
+     valeur : un texte, ou { reussi: 'Publiée' } pour une étiquette ; plus : { href, detail } ; admin : l'étiquette sous le nom */
   const index = (o, choisi) =>
-    `<nav class="reglages reglages__index" aria-label="Réglages"><div class="reglages__moi">${o.avant || visage(o.nom, o.photo)}<span class="ligne__textes"><span class="ligne__titre">${esc(o.nom)}</span>${o.sous ? `<span class="ligne__detail">${esc(o.sous)}</span>` : ''}</span></div>${o.groupes
+    `<nav class="reglages reglages__index" aria-label="Réglages"><div class="reglages__moi">${o.avant || visage(o.nom, o.photo)}<span class="ligne__textes"><span class="ligne__titre">${esc(o.nom)}</span>${o.sous ? `<span class="ligne__detail">${esc(o.sous)}</span>` : ''}${o.admin ? etiquetteAdmin() : ''}</span></div>${o.groupes
       .map(([titre, l]) =>
         bloc(
           titre,
           rangs(
-            l.map(([id, picto, nom, val]) => {
+            l.map(([id, picto, nom, val, plus]) => {
               const v = val || '',
                 genre = typeof v === 'object' ? Object.keys(v)[0] : '';
               return rang({
@@ -78,6 +80,7 @@
                 titre: nom,
                 href: `#/${o.vers || 'reglage'}/${id}`,
                 choisi: id === choisi,
+                ...plus,
                 valeur: genre ? '' : v,
                 plus: genre ? etiquette(genre, v[genre]) : ''
               });
@@ -263,6 +266,22 @@
     rangs,
     rang,
     etiquette,
+    etiquetteAdmin,
+    /* le groupe « Administrateur » de l'index : seulement pour qui l'est */
+    groupeAdmin: (plus = []) =>
+      window.MaFormule.admin()
+        ? [
+            [
+              'Administrateur',
+              window.Administration.lignes()
+                .concat(plus)
+                .map(x => [x.id, x.picto, x.titre, '', { href: x.href, detail: x.detail }])
+            ]
+          ]
+        : [],
+    /* sur ordinateur, une page ouverte depuis une autre page garde le chemin du retour */
+    retour: (id, nom) =>
+      `<a class="bouton bouton--discret reglages__retour" href="#/reglage/${id}">${P('gauche')}<span class="bouton__nom">${esc(nom)}</span></a>`,
     visage,
     quiEstLa,
     compteMenu,

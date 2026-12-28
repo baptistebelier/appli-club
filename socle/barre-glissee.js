@@ -1,4 +1,5 @@
-/* Barre du bas à pictos (.barre-bas--pictos) : le curseur suit le doigt, comme sur Instagram.
+/* Barre du bas : le curseur suit le doigt, comme sur Instagram. Là où l'onglet ouvert montre son nom (/Dojo, /Pista),
+   le nom s'efface pendant le geste : les cases deviennent égales, et il revient quand on lâche.
    On pose le doigt n'importe où sur la barre et on glisse : le picto visé s'allume, l'écran s'ouvre quand on lâche.
    Un simple toucher reste un simple toucher. Rien n'est retenu d'un évènement à l'autre que la position du doigt :
    la barre peut être redessinée pendant le geste (un message arrive). */
@@ -11,6 +12,7 @@
     avale = 0; // le clic que le navigateur envoie après un glissé ne compte pas
   // redessinée sous un doigt immobile : le curseur revient sous lui
   const veille = new MutationObserver(() => g && g.glisse && suivre(g.ici));
+  const cleDe = e => e.getAttribute('href') || e.dataset.a; // « Plus » est un bouton
   const onglets = b => [...b.querySelectorAll('.onglet-bas')];
 
   function suivre(x) {
@@ -19,16 +21,16 @@
       l = onglets(b),
       c = b.querySelector('.barre-bas__curseur');
     if (!l.length || !c) return;
+    if (!('glisse' in b.dataset)) window.Socle.etaler(b, () => (b.dataset.glisse = ''));
     const o = b.getBoundingClientRect(),
       larg = l[0].offsetWidth,
       min = l[0].offsetLeft,
       max = l[l.length - 1].offsetLeft,
       ici = Math.min(max, Math.max(min, x - o.left - larg / 2));
-    b.dataset.glisse = '';
     c.style.width = larg + 'px';
     c.style.transform = `translateX(${ici}px)`;
     const vise = l.reduce((a, e) => (Math.abs(e.offsetLeft - ici) < Math.abs(a.offsetLeft - ici) ? e : a)),
-      cle = vise.getAttribute('href');
+      cle = cleDe(vise);
     l.forEach(e => e.toggleAttribute('data-vise', e === vise));
     if (g.vise && g.vise !== cle) vibre();
     g.vise = cle;
@@ -39,16 +41,18 @@
     veille.disconnect();
     if (!glisse) return;
     avale = performance.now();
-    delete barre.dataset.glisse;
     const l = onglets(barre),
-      cible = l.find(e => e.getAttribute('href') === vise);
+      cible = l.find(e => cleDe(e) === vise);
     l.forEach(e => e.removeAttribute('data-vise'));
-    if (ouvrir && cible && cible.getAttribute('aria-current') !== 'page') cible.click();
-    else window.Socle.majBarre(barre);
+    window.Socle.etaler(barre, () => {
+      delete barre.dataset.glisse;
+      if (ouvrir && cible && (cible.getAttribute('aria-current') !== 'page' || cible.dataset.a)) cible.click();
+    });
+    window.Socle.majBarre(barre);
   }
 
   doc.addEventListener('pointerdown', e => {
-    const barre = e.target.closest('.barre-bas--pictos');
+    const barre = e.target.closest('.barre-bas');
     avale = 0;
     if (barre && e.isPrimary && !e.button) g = { barre, id: e.pointerId, x: e.clientX };
   });
@@ -64,11 +68,11 @@
   });
   doc.addEventListener('pointerup', e => g && e.pointerId === g.id && finir(true));
   doc.addEventListener('pointercancel', e => g && e.pointerId === g.id && finir(false));
-  doc.addEventListener('dragstart', e => e.target.closest?.('.barre-bas--pictos') && e.preventDefault());
+  doc.addEventListener('dragstart', e => e.target.closest?.('.barre-bas') && e.preventDefault());
   doc.addEventListener(
     'click',
     e => {
-      if (!e.isTrusted || !avale || performance.now() - avale > 400 || !e.target.closest('.barre-bas--pictos')) return;
+      if (!e.isTrusted || !avale || performance.now() - avale > 400 || !e.target.closest('.barre-bas')) return;
       avale = 0;
       e.preventDefault();
       e.stopPropagation();

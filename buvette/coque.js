@@ -22,7 +22,7 @@
     ['club', 'club', 'Club']
   ];
   const menuBas = () =>
-    [['reglages', 'joueur', 'Moi']].concat(M.bureau() ? [['gerer', 'reglages', 'Gérer le club']] : []);
+    [['reglages', 'joueur', 'Moi']].concat(BV.pagesGerer().length ? [['gerer', 'reglages', 'Gérer le club']] : []);
   BV.large = () => matchMedia('(min-width: 768px)').matches;
   const cote = matchMedia('(min-width: 1100px)');
   BV.grand = () => cote.matches;
@@ -78,7 +78,9 @@
     dessiner(true);
     try {
       await lecture;
-      return id === D.club;
+      if (id !== D.club) return false;
+      BV.lireAvis();
+      return true;
     } catch (e) {
       if (id !== D.club) return false;
       D.mode = 'erreur';
@@ -113,7 +115,7 @@
       p = e.parent;
     BV.S.aCote = '';
     if (p && !e.pleinePage && (BV.ECRANS[p] || {}).choisir && cote.matches && !BV.charge()) {
-      BV.ECRANS[p].choisir((BV.S.aCote = BV.S.id));
+      BV.ECRANS[p].choisir((BV.S.aCote = e.adosse ? e.adosse(BV.S.id) : BV.S.id));
       BV.S.vue = p;
       BV.S.id = '';
     }
@@ -362,14 +364,15 @@
       venu = racine.dataset.vue || '',
       finir = window.Socle.avantDessin(racine, venu),
       placer = window.Colonnes.avant(racine, page),
-      saisie = garderSaisies(page, nouvelEcran);
+      saisie = garderSaisies(page, nouvelEcran),
+      passer = window.Socle.pages.quitter(venu, vue, nouvelEcran);
     racine.dataset.vue = vue;
     page.dataset.ecran = nomEcran(vue);
     racine.classList.toggle('sans-entree', !nouvelEcran);
     racine.classList.toggle('bv--sous-page', !!e.parent);
     page.innerHTML = contenu(e);
     poserLaterale();
-    $('bv-bas').innerHTML = barreBas();
+    window.Socle.poserBarre($('bv-bas'), barreBas());
     const t = $('bv-entete');
     t.innerHTML = entete(e);
     t.classList.toggle('entete--sous-page', !!e.parent);
@@ -388,10 +391,36 @@
     saisie();
     scrollTo(0, haut);
     placer(nouvelEcran);
-    finir(vue, { nouvel: nouvelEcran, sens: Math.sign(rang(vue) - rang(venu)) });
+    finir(vue, { nouvel: nouvelEcran, sens: Math.sign(rang(vue) - rang(venu)), glisse: passer.glisse });
+    passer();
     if (nouvelEcran) page.focus({ preventScroll: true });
     BV.apresDessin.forEach(f => f());
   }
+  /* au téléphone, les pages de la barre se balayent (socle/pages-glissees.js) */
+  window.Socle.pages.brancher({
+    racine: 'bv',
+    page: 'bv-page',
+    entete: 'bv-entete',
+    barre: 'bv-bas',
+    ecrans: () => MENU.map(m => m[0]),
+    vue: () => BV.S.vue,
+    apercu: v => {
+      const { vue, id, aCote } = BV.S,
+        e = BV.ECRANS[v];
+      Object.assign(BV.S, { vue: v, id: '', aCote: '' });
+      try {
+        return D.pendantDessin(() => ({ html: contenu(e), entete: entete(e) }));
+      } finally {
+        Object.assign(BV.S, { vue, id, aCote });
+      }
+    },
+    aller: v => {
+      history.pushState(null, '', '#/' + v);
+      lireAdresse();
+      BV.S.depuis = true;
+      dessiner(true);
+    }
+  });
   /* ce qu'on est en train d'écrire dans la page survit à une mise à jour venue du serveur (data-brouillon="nom") */
   function garderSaisies(page, nouvel) {
     if (nouvel) return () => {};
@@ -457,7 +486,7 @@
   BV.bouton = (texte, a, { id, picto, genre = 'surface', attr = '', type = 'button', plein } = {}) =>
     `<button class="bouton bouton--${genre}${plein ? ' bouton--plein' : ''}" type="${type}"${a ? ` data-a="${a}"` : ''}${id ? ` data-id="${esc(id)}"` : ''}${attr}>${picto ? P(picto) : ''}<span class="bouton__nom">${esc(texte)}</span></button>`;
   BV.filtres = (nom, options, valeur, a = 'filtrer') =>
-    `<div class="filtres" role="group" aria-label="${esc(nom)}">${options
+    `<div data-un-seul class="filtres" role="group" aria-label="${esc(nom)}">${options
       .map(
         ([v, t]) =>
           `<button class="filtre" type="button" aria-pressed="${v === valeur}" data-a="${a}" data-de="${esc(nom)}" data-v="${esc(v)}">${P('cocher')}${esc(t)}</button>`
@@ -611,7 +640,6 @@
     if (d.id === D.club) return;
     if (!(await changerClub(d.id))) return;
     BV.aller('accueil');
-    BV.lireAvis();
     BV.lireLiens();
     dessiner(true);
   };

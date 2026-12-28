@@ -567,6 +567,14 @@
         moi: 'camille',
         role: 'mem',
         roles,
+        fonctions: {
+          sarah: ['coach'],
+          mehdi: ['coach'],
+          marc: ['bureau', 'president'],
+          ines: ['secretaire'],
+          hugo: ['tresorier', 'bar'],
+          julie: ['anim']
+        },
         rev: 1,
         scores: { camille: 610, hugo: 1340, lea: 640, sarah: 2900, nathan: 160, ines: 95, marc: 10400, thomas: 5200 },
         comptes: {

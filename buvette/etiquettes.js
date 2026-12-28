@@ -54,14 +54,15 @@
     return Array.isArray(l) && l.length ? M.etiquettes().filter(x => l.includes(x.id)) : [];
   };
   const porteurs = id => M.adherents().filter(m => (m.tags || []).includes(id));
-  const html = x => `<span class="bv-tag" data-coul="${x.coul}">${P(x.picto)}<span>${esc(x.nom)}</span></span>`;
-  /* en rangée : toutes, ou les premières et « +2 » */
-  BV.etiquettesDe = (k, max = 99) => {
-    const l = M.etiquettesDe(k);
-    return l.length
+  const html = (BV.htmlEtiquette = x =>
+    `<span class="bv-tag" data-coul="${x.coul}">${P(x.picto)}<span>${esc(x.nom)}</span></span>`);
+  /* en rangée, ses rôles d'abord (roles.js) : toutes, ou les premières et « +2 » */
+  BV.rolesDe = k => rangee(M.titresDe(k), 99);
+  BV.etiquettesDe = (k, max = 99) => rangee(M.titresDe(k).concat(M.etiquettesDe(k)), max);
+  const rangee = (l, max) =>
+    l.length
       ? `<span class="bv-tags">${l.slice(0, max).map(html).join('')}${l.length > max ? `<span class="bv-tag" data-coul="gris" aria-label="et ${l.length - max} de plus">+${l.length - max}</span>` : ''}</span>`
       : '';
-  };
   BV.filtresEtiquettes = () => M.etiquettes().map(x => ['tag:' + x.id, x.nom]);
   BV.porteEtiquette = (m, f) => (m.tags || []).includes(String(f).slice(4));
 

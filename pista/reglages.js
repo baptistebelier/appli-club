@@ -28,6 +28,16 @@
   };
   PI.appliquerMode();
   R.brancher({ redessiner: () => PI.redessiner(), appliquerMode: PI.appliquerMode });
+  window.MaFormule.brancher({
+    appli: 'pista',
+    connecte: () => connecte(),
+    qui: () => D.moi.id,
+    connexion: () => D.adresseConnexion(),
+    club: () => '',
+    page: id => '#/reglage/' + id,
+    aller: (vue, id) => PI.aller(vue, id),
+    redessiner: () => PI.redessiner()
+  });
 
   /* ---------- mes données ---------- */
   const connecte = () => D.mode === 'live' && !!D.moi && !D.moi.guest;
@@ -78,7 +88,7 @@
           '<button class="bouton" type="button" data-a="relirePrefs">Réessayer</button>',
           'erreur'
         )
-      : window.Socle.roue('Lecture de tes réglages…');
+      : window.Socle.attendre('Lecture de tes réglages…');
   };
   PI.A.relirePrefs = () => {
     lecture = '';
@@ -528,8 +538,11 @@
     modeles: ['Mes modèles', modeles],
     notifications: ['Notifications', () => window.Appareil.reglages()],
     apparence: ['Apparence', R.apparence],
-    compte: ['Compte', compte]
+    compte: ['Compte', compte],
+    ...window.MaFormule.PAGES('pista'),
+    ...window.Administration.PAGES
   };
+  const mere = id => (PAGES[id] || [])[2];
   const index = () => {
     lirePrefs();
     const u = moi(),
@@ -538,9 +551,25 @@
     return {
       nom: connecte() ? nomDe(u) : 'Démonstration',
       photo: image(u.avatar),
+      admin: window.MaFormule.admin(),
       sous: [(u.jaTitles || []).join(', '), p.club || u.club].filter(Boolean).join(' · ') || 'Juge-arbitre',
       groupes: [
-        ['Moi', [['profil', 'joueur', 'Mon profil', '']]],
+        [
+          'Moi',
+          [
+            ['profil', 'joueur', 'Mon profil', ''],
+            ['formule', 'etoile', 'Ma formule', window.MaFormule.valeur()]
+          ]
+        ],
+        ...R.groupeAdmin([
+          {
+            id: 'admin',
+            href: '#/admin',
+            picto: 'tableau',
+            titre: 'Inscrits, clubs, sauvegardes',
+            detail: 'Tous les comptes, les clubs en double, les copies'
+          }
+        ]),
         [
           'Mes tournois',
           [
@@ -568,14 +597,22 @@
     titre: () => ['Réglages', ''],
     corps: () => {
       if (!R.cote.matches) return `<div class="reglages">${R.index(index())}</div>`;
-      const id = PAGES[S.choisi] ? S.choisi : 'profil';
-      return R.deux(index(), id, PAGES[id][0], PAGES[id][1]());
+      const id = PAGES[S.choisi] ? S.choisi : 'profil',
+        dessus = mere(id);
+      return R.deux(
+        index(),
+        dessus || id,
+        PAGES[id][0],
+        (dessus ? R.retour(dessus, PAGES[dessus][0]) : '') + PAGES[id][1]()
+      );
     }
   };
   PI.ECRANS.reglage = {
     parent: 'reglages',
     menu: 'reglages',
-    titre: id => [(PAGES[id] || ['Réglages'])[0], 'Réglages'],
+    retour: id => (mere(id) ? ['reglage', mere(id)] : ['reglages']),
+    titre: id => [(PAGES[id] || ['Réglages'])[0], mere(id) ? PAGES[mere(id)][0] : 'Réglages'],
     corps: id => (PAGES[id] ? R.seul(PAGES[id][1]()) : PI.etat('reglages', 'Réglage introuvable', ''))
   };
+  PI.ECRANS.acces = window.Administration.ecran('reglages');
 })();

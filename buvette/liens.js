@@ -168,36 +168,14 @@
       .catch(() => {});
   };
 
-  /* ---------- l'offre du club (bureau) ---------- */
-  let offre = null;
-  BV.offreClub = () => {
-    if (D.mode !== 'live' || !M.bureau()) return '';
-    if (!offre || offre.club !== D.club) {
-      const club = D.club;
-      offre = { club };
-      D.api('/api/offres/club?c=' + encodeURIComponent(club)).then(
-        d => {
-          offre = { club, d };
-          BV.redessiner();
-        },
-        () => {}
-      );
-    }
-    const o = offre.d;
-    if (!o) return '';
-    const libre = o.niveau === 'decouverte',
-      date = o.until
-        ? new Date(o.until).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })
-        : '';
-    return BV.section(
-      'Offre du club',
-      `<div class="carte pile"><div class="bv-bloc__tete"><span class="t-corps-fort">/Buvette ${esc(o.nom)}</span>${BV.etiquette(libre ? 'neutre' : 'reussi', libre ? 'Gratuite' : 'Active')}</div><p class="t-petit t-second">${
-        libre
-          ? `${o.adherents} adhérents validés sur ${o.limites.adherents}`
-          : `${BV.pluriel(o.adherents, 'adhérent validé', 'adhérents validés')}${date ? ` · jusqu’au ${esc(date)}` : ''}`
-      }</p>${libre && BV.lienSur(o.boutique) ? `<a class="bouton bouton--surface" href="${esc(BV.lienSur(o.boutique))}" target="_blank" rel="noopener">${P('lien')}<span class="bouton__nom">Voir les offres</span></a>` : ''}</div>`
-    );
-  };
+  /* ---------- la formule du club (bureau) : une ligne vers sa page ---------- */
+  BV.offreClub = () =>
+    D.mode === 'live' && M.bureau()
+      ? BV.section(
+          'Formule du club',
+          `<div class="liste">${BV.ligne({ href: '#/reglage/formule', picto: 'etoile', titre: window.MaFormule.valeur() || 'Formule du club', detail: 'Ce que le club utilise, comparer, changer' })}</div>`
+        )
+      : '';
 
   /* ---------- mettre des événements en avant ---------- */
   /* ce que désigne une ligne { v, id, d } de la publication : un cours du club ou une publication datée */

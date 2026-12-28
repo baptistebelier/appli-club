@@ -1,0 +1,269 @@
+/* /Vestiaire — casiers/vivant.css : ce dont les animations ont besoin (vivant.js, effets.js). Aucune mise en page ici. */
+.ve-scene {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  background: none;
+  color: var(--c-text);
+  pointer-events: none;
+  contain: strict;
+}
+.ve-scene:empty {
+  display: none;
+}
+.ve-scene > * {
+  position: absolute;
+}
+.ve-scene .picto {
+  width: 1.5rem;
+  height: 1.5rem;
+}
+.ve-vol {
+  width: 1.25rem;
+  height: 1.25rem;
+  border-radius: 50%;
+  corner-shape: round;
+  background: var(--c-primary);
+}
+.ve-coeur .picto {
+  fill: currentColor;
+  color: #e8505b;
+}
+.ve-flamme .picto {
+  width: 2.5rem;
+  height: 2.5rem;
+  color: #d9480f;
+  fill: #ffd66e;
+}
+/* la carte qui devient la page : elle s'étire sans se déformer */
+.ve-naissance {
+  border-radius: var(--radius-card);
+  background: var(--k);
+  color: var(--k-encre);
+}
+.ve-feuille {
+  border-radius: var(--radius-control);
+  background: var(--c-surface);
+  box-shadow: var(--elevation-1);
+}
+.ve-jeu {
+  top: 50%;
+  left: 50%;
+  display: grid;
+  justify-items: center;
+  gap: 0.75rem;
+  min-width: 15rem;
+  margin: 0;
+  padding: var(--space-6) var(--space-6) var(--space-4);
+  border-radius: var(--radius-window);
+  background: var(--c-surface);
+  box-shadow: var(--elevation-3);
+  translate: -50% -50%;
+  text-align: center;
+}
+.ve-jeu > b {
+  font: var(--t-ecran);
+  font-variant-numeric: tabular-nums;
+}
+.ve-jeu > .picto {
+  width: 4rem;
+  height: 4rem;
+}
+.ve-jeu .ve-tuile {
+  width: 6rem;
+  height: 6rem;
+}
+.ve-jeu .ve-tuile .picto {
+  width: 3.5rem;
+  height: 3.5rem;
+}
+.ve-livre {
+  position: relative;
+  width: 9.5rem;
+  height: 6rem;
+  border-radius: 0.625rem;
+  background: var(--k);
+  perspective: 40rem;
+}
+.ve-livre i {
+  position: absolute;
+  top: 0.3125rem;
+  left: 50%;
+  width: 4.25rem;
+  height: 5.375rem;
+  border-radius: 2px 0.4375rem 0.4375rem 2px;
+  background: #fff;
+  box-shadow: inset 0 0 0 1px #ecd5c7;
+  transform-origin: left;
+}
+.ve-tampon {
+  padding: 0.25rem 1rem;
+  border: 5px solid;
+  border-radius: var(--radius-control);
+  background: var(--c-surface);
+  color: #a61e1e;
+  font: var(--t-ecran);
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+:root[data-mode='nuit'] .ve-tampon {
+  color: #ff9d94;
+}
+.ve-chaine {
+  position: absolute;
+  z-index: -1;
+  height: 0.5rem;
+  margin-top: -0.25rem;
+  border-radius: var(--radius-pill);
+  background: var(--c-primary);
+  transform-origin: left;
+  pointer-events: none;
+}
+.ve-sem:has(> .ve-chaine) {
+  position: relative;
+  z-index: 0;
+}
+
+/* ---------- le grand palier ---------- */
+.ve-rayons {
+  position: fixed;
+  z-index: -1;
+  top: 50%;
+  left: 50%;
+  width: 180vmax;
+  height: 180vmax;
+  margin: -90vmax 0 0 -90vmax;
+  border-radius: 50%;
+  background: repeating-conic-gradient(var(--c-structure) 0 12deg, transparent 12deg 24deg);
+  opacity: 0.35;
+  pointer-events: none;
+}
+@keyframes ve-tourne {
+  to {
+    transform: rotate(1turn);
+  }
+}
+.ve-moment {
+  isolation: isolate;
+}
+.ve-moment__nombre > span {
+  display: inline-block;
+}
+
+/* ---------- la grande plaque d'un trophée gagné ---------- */
+.ve-plaque--grande {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 8rem;
+  height: 8rem;
+  margin: 0 auto;
+  border-radius: var(--radius-card);
+  background: var(--c-structure);
+  color: var(--c-on-structure);
+  font: var(--t-affiche);
+  font-variant-numeric: tabular-nums;
+  overflow: hidden;
+}
+.ve-plaque--grande .picto {
+  width: 3.5rem;
+  height: 3.5rem;
+}
+.ve-plaque--grande i {
+  position: absolute;
+  top: -20%;
+  left: 0;
+  width: 2.5rem;
+  height: 140%;
+  background: #ffffff99;
+  transform: translateX(-6rem) rotate(20deg);
+}
+
+/* ---------- Kō court sur la jauge du prochain trophée ---------- */
+.ve-course {
+  display: block;
+}
+.ve-course > .ve-ko {
+  display: block;
+  margin: 0 0 -0.125rem max(0px, calc(var(--ou) - 3.5rem));
+}
+
+/* ---------- quand on ne touche à rien ---------- */
+.ve-mot {
+  position: relative;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ve-rayons {
+    animation: ve-tourne 40s linear infinite;
+  }
+  .ve-mot .ve-ko {
+    transform-origin: bottom;
+    animation: ve-respire 2.6s ease-in-out infinite alternate;
+  }
+  .ve-mot:has(img[src*='dodo'])::after {
+    content: 'z z z';
+    position: absolute;
+    top: 0.25rem;
+    left: 3.75rem;
+    font: var(--t-petit-fort);
+    color: var(--c-text-secondary);
+    pointer-events: none;
+    animation: ve-dort 3.4s ease-out infinite;
+  }
+}
+@keyframes ve-respire {
+  to {
+    transform: scale(1.025, 0.965);
+  }
+}
+@keyframes ve-dort {
+  from {
+    transform: translateY(0.5rem);
+    opacity: 0;
+  }
+  50% {
+    opacity: 1;
+  }
+  to {
+    transform: translate(0.75rem, -1.75rem) rotate(12deg);
+    opacity: 0;
+  }
+}
+
+/* ---------- le lancement : la porte du casier s'ouvre sur l'accueil ---------- */
+@media (prefers-reduced-motion: no-preference) {
+  :root[data-app='vestiaire'] .lancement[data-parti] {
+    transform-origin: left;
+    backface-visibility: hidden;
+    animation: ve-ouvre 520ms cubic-bezier(0.5, 0, 0.2, 1) forwards;
+  }
+}
+@keyframes ve-ouvre {
+  from {
+    transform: perspective(90rem);
+  }
+  to {
+    transform: perspective(90rem) rotateY(-100deg);
+    visibility: hidden;
+  }
+}
+
+/* ---------- le thème se répand en cercle (vivant.js) ---------- */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+@media print {
+  .ve-scene {
+    display: none;
+  }
+}

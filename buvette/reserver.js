@@ -8,7 +8,20 @@
     C = window.Cours,
     // ce qui est affiché : enseignant, offre (y : f séance, p pack, a abonnement, d formule en cours ; f : son id), jour, créneau,
     // dates posées d'un coup, réponses déjà lues
-    E = { k: '', y: '', f: '', pris: [], d: '', t: null, pour: '', lus: {}, mes: null, ouverts: null, page: 0 };
+    E = {
+      k: '',
+      y: '',
+      f: '',
+      pris: [],
+      d: '',
+      t: null,
+      pour: '',
+      lus: {},
+      mes: null,
+      ouverts: null,
+      page: 0,
+      filtre: {}
+    };
   BV.FORMULES_DEMO = [
     { id: 'i', nom: 'Cours individuel', sport: 'Padel', joueurs: 1, duree: 60, prix: 40, par: 'seance' },
     { id: 'd', nom: 'Cours à deux', sport: 'Padel', joueurs: 2, duree: 90, prix: 30, par: 'personne' }
@@ -179,10 +192,23 @@
   const attr = (y, id) => `data-a="resa" data-n="f" data-y="${y}" data-v="${esc(id)}"`;
   /* ce qu'il restera une fois les dates choisies réservées */
   const resteDe = (d, x) => Math.max(0, d.reste - (d === x ? E.pris.length : 0));
+  /* les filtres : la même brique que sur la page publique, seulement quand il y a de quoi chercher */
+  const trier = (o, sorte) => {
+    const v = o.offres || {},
+      f = toutes(o),
+      l = { f, p: v.packs, a: v.abos }[sorte] || [];
+    return C.filtrer(
+      l,
+      o.tarifs || f,
+      E.filtre,
+      (k, x) => `data-a="resaFiltre" data-n="${k}" data-v="${esc(x)}"`,
+      E.filtre.plus
+    );
+  };
   /* ce qu'on choisit : la formule en cours d'abord, puis les mêmes cartes que sur la page publique de l'enseignant */
   const quoi = (o, l, x) => {
     const sorte = x.y === 'd' ? 'f' : x.y,
-      v = o.offres || {},
+      tri = trier(o, sorte),
       f = toutes(o),
       neuve = E.dessinee !== x.y + (x.joueurs || '');
     E.dessinee = x.y + (x.joueurs || '');
@@ -196,12 +222,12 @@
       )
       .join(
         ''
-      )}${siennes.length && sortes.length ? '<h2 class="bv-ou">Ou autre chose</h2>' : ''}${C.onglets(sortes, sorte, y => attr(y, l.find(z => z.y === y).id))}${
+      )}${siennes.length && sortes.length ? '<h2 class="bv-ou">Ou autre chose</h2>' : ''}${C.onglets(sortes, sorte, y => attr(y, l.find(z => z.y === y).id))}${tri.html}${
       sorte === 'f'
-        ? C.formules(f, x.y === 'f' ? x.id : '', attr, neuve)
+        ? C.formules(tri.l, x.y === 'f' ? x.id : '', attr, neuve)
         : sorte === 'p'
-          ? C.packs(v.packs, o.tarifs || f, x.id, attr, false, E.pris)
-          : C.abos(v.abos, x.id, attr, o.tarifs || f)
+          ? C.packs(tri.l, o.tarifs || f, x.id, attr, false, E.pris)
+          : C.abos(tri.l, x.id, attr, o.tarifs || f)
     }`;
   };
   const creneaux = (j, duree) => {
@@ -285,8 +311,8 @@
             'erreur'
           )
         );
-      const f = choix(o),
-        fo = f.find(x => (x.id === E.f || (x.y === 'd' && x.k === E.f)) && (!E.y || x.y === E.y)) || f[0];
+      const f = choix(o);
+      let fo = f.find(x => (x.id === E.f || (x.y === 'd' && x.k === E.f)) && (!E.y || x.y === E.y)) || f[0];
       if (!o.ouvert || !fo)
         return (
           choixProf +
@@ -298,6 +324,17 @@
             `<a class="bouton bouton--surface" href="#/messages">Mes messages</a>`
           )
         );
+      // le choix suit les filtres : jamais une formule retenue qu'on ne voit plus
+      if (fo.y !== 'd') {
+        const { l: vues } = trier(o, fo.y);
+        if (vues.length && !vues.some(x => x.id === fo.id)) {
+          fo = f.find(x => x.y === fo.y && x.id === vues[0].id);
+          E.f = fo.id;
+          E.y = fo.y;
+          E.pris = [];
+          E.t = null;
+        }
+      }
       const jours = (o.jours || []).map(x => ({ ...x, l: permis(fo, x.d) ? creneaux(x, +fo.duree) : [] })),
         j = jours.find(x => x.d === E.d) || jours.find(x => x.l.length) || jours[0],
         file = Array.isArray(o.attente) ? o.attente : [];
@@ -410,8 +447,15 @@
     if (d.n === 'f') E.y = d.y || 'f';
     if (d.n !== 't') E.t = null;
     if (d.n !== 't' && d.n !== 'd') E.pris = [];
-    if (d.n === 'k') E.y = E.f = E.d = '';
+    if (d.n === 'k') {
+      E.y = E.f = E.d = '';
+      E.filtre = {};
+    }
     if (d.n !== 't') E.page = 0;
+    BV.redessiner();
+  };
+  BV.A.resaFiltre = d => {
+    E.filtre = d.n === 'tout' ? { plus: E.filtre.plus } : { ...E.filtre, [d.n]: d.v };
     BV.redessiner();
   };
   BV.A.resaRelire = () => {

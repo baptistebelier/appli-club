@@ -50,7 +50,7 @@
       };
     if (clubs) return dessin();
     if (!BV.enLigne('voir le classement')) return;
-    BV.panneau('Classement des clubs', window.Socle.roue('Chargement'));
+    BV.panneau('Classement des clubs', window.Socle.attendre('Chargement'));
     try {
       clubs = await D.api('/api/ram/classements?saison=' + encodeURIComponent(M.conf().season || ''));
       dessin();

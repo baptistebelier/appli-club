@@ -425,7 +425,7 @@
     else if (D.enRoute(coll(m.cid), m.id))
       return o.panneau(titre, o.etat('horloge', 'Pas encore parti', 'Ton message partira dès le retour du réseau.'));
     else {
-      o.panneau(titre, window.Socle.roue('Chargement'));
+      o.panneau(titre, window.Socle.attendre('Chargement'));
       try {
         r = await D.duClub('msginfo?id=' + encodeURIComponent(m.id));
       } catch (e) {

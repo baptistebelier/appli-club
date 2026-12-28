@@ -1,4 +1,4 @@
-/* Nouvelle /Buvette — buvette/gerer.js : Gérer le club (bureau). Adhérents, publications, bar, commissions, partenaires,
+/* Nouvelle /Buvette — buvette/gerer.js : Gérer le club, chacun selon ses rôles (roles.js). Adhérents, rôles, publications, bar, commissions, partenaires,
    formulaires, infos, saison. Même structure que Moi : un index, une page par rubrique. */
 (function () {
   const BV = window.BV,
@@ -14,44 +14,45 @@
   const demandes = () => D.liste('member').filter(m => m.n && m.req && +m.req !== 0 && m.valid !== saison());
   const signales = () => D.liste('report').filter(r => !r.ok);
   const commandes = () => D.liste('order').filter(o => o.st === 'ok' && o.date >= BV.auj());
-  BV.aGerer = () => (M.bureau() ? demandes().length + signales().length : 0);
+  BV.aGerer = () => (M.peut('adhesions') ? demandes().length : 0) + (M.peut('moderer') ? signales().length : 0);
+  /* le droit qui ouvre chaque page (un seul suffit) */
+  const OUVRE = {
+    adherents: ['adhesions', 'liste'],
+    roles: ['roles'],
+    publications: ['publier', 'moderer'],
+    bar: ['bar'],
+    etiquettes: ['gestion'],
+    commissions: ['gestion'],
+    formulaires: ['publier'],
+    partenaires: ['gestion'],
+    infos: ['infos', 'tarifs'],
+    saison: ['gestion']
+  };
+  BV.ouvreGestion = id => (OUVRE[id] || []).some(M.peut);
+  BV.pagesGerer = () => Object.keys(OUVRE).filter(BV.ouvreGestion);
 
   /* ---------- adhérents ---------- */
-  const ROLES = [
-      ['mem', 'Adhérent'],
-      ['president', 'Président'],
-      ['gerant', 'Gérant'],
-      ['tresorier', 'Trésorier'],
-      ['secretaire', 'Secrétaire'],
-      ['bureau', 'Bureau'],
-      ['bureauens', 'Bureau et enseignant'],
-      ['coach', 'Enseignant'],
-      ['animateur', 'Animateur']
-    ],
-    NOMS = { mem: 'Adhérent', bureau: 'Bureau', coach: 'Enseignant', anim: 'Animateur' };
   const adherents = () => {
-    const d = demandes(),
+    const d = M.peut('adhesions') ? demandes() : [],
       q = BV.plat(BV.F.gererAdh),
       l = M.adherents().filter(m => !q || BV.plat(M.nom(m.id)).includes(q)),
       lien = D.code
         ? `${location.origin}${/^\/club\//.test(location.pathname) ? '/club/acces.html?app=buvette&' : '/inscription?'}code=${encodeURIComponent(D.code)}`
         : '';
     return `${d.length ? R.bloc(`${BV.pluriel(d.length, 'demande')}`, `<div class="liste">${d.map(m => `<div class="ligne bv-demande">${BV.visage(m.id)}<span class="ligne__textes"><span class="ligne__titre">${esc(BV.net(m.n))}</span><span class="ligne__detail">${t(m.via ? 'Par ' + m.via : 'Demande à rejoindre le club')}</span></span><span class="bv-boutons">${BV.bouton('Accepter', 'adhOui', { id: m.id })}${BV.bouton('Refuser', 'adhNon', { id: m.id, genre: 'discret' })}</span></div>`).join('')}</div>`) : ''}
-      ${R.bloc('Inviter', `<div class="carte pile"><p class="t-corps">Donne ce code aux adhérents : <b class="bv-code">${esc(D.code || (D.mode === 'demo' ? 'PINS42' : ''))}</b></p>${BV.bouton('Partager l’invitation', 'inviter', { picto: 'partager', attr: ` data-url="${esc(lien)}"` })}</div>`)}
+      ${M.peut('adhesions') ? R.bloc('Inviter', `<div class="carte pile"><p class="t-corps">Donne ce code aux adhérents : <b class="bv-code">${esc(D.code || (D.mode === 'demo' ? 'PINS42' : ''))}</b></p>${BV.bouton('Partager l’invitation', 'inviter', { picto: 'partager', attr: ` data-url="${esc(lien)}"` })}</div>`) : ''}
       ${R.bloc(
         'Tous les adhérents',
         `${BV.recherche('gererAdh', 'Chercher un adhérent')}${window.Repertoire.html(
           l.map(m => ({
             nom: M.nom(m.id),
             html: BV.ligne({
-              a: 'gererAdh',
-              id: m.id,
+              ...(M.peut('adhesions') ? { a: 'gererAdh', id: m.id } : { href: '#/adherent/' + m.id }),
               avant: BV.visage(m.id),
               titre: M.nom(m.id),
-              detail: NOMS[M.roleDe(m.id)] || '',
               plus: BV.etiquettesDe(m.id, 2),
               chevron: false,
-              fin: m.valid !== saison() && M.roleDe(m.id) === 'mem' ? BV.etiquette('attention', 'À valider') : ''
+              fin: m.valid !== saison() && !M.rolesDe(m.id).length ? BV.etiquette('attention', 'À valider') : ''
             })
           })),
           { lettres: true }
@@ -91,41 +92,32 @@
   BV.A.inviter = d =>
     BV.partager('Rejoins ' + M.nomClub(), d.url || location.origin, `Le code du club : ${D.code || 'PINS42'}`);
   BV.A.gererAdh = d => {
+    if (!M.peut('adhesions')) return;
     const m = M.fiche(d.id),
-      ok = m.valid === saison();
+      ok = m.valid === saison(),
+      titres = M.nomsRoles(d.id),
+      partant = d.id !== D.moi && (!titres.length || M.peut('roles'));
     BV.feuille(M.nom(d.id), {
       nom: 'gererAdh',
       id: d.id,
       bouton: 'Enregistrer',
-      sous: NOMS[M.roleDe(d.id)],
-      autres:
-        d.id === D.moi ? '' : BV.bouton('Retirer du club', 'retirerAdh', { id: d.id, genre: 'danger', plein: true }),
-      corps: `${BV.inter('valid', 'Adhésion validée pour la saison', ok, 'cocher')}${d.id === D.moi ? '' : BV.choix('role', 'Rôle', [['', 'Garder : ' + (NOMS[M.roleDe(d.id)] || 'Adhérent')], ...ROLES], '')}${BV.champsNiveau(m)}${BV.choixEtiquettes(d.id)}`
+      sous: titres.join(', ') || 'Adhérent',
+      autres: partant ? BV.bouton('Retirer du club', 'retirerAdh', { id: d.id, genre: 'danger', plein: true }) : '',
+      corps: `${BV.inter('valid', 'Adhésion validée pour la saison', ok, 'cocher')}${M.peut('roles') ? `<div class="liste">${BV.ligne({ a: 'rolesAdh', id: d.id, picto: 'cadenas', titre: 'Ses rôles', detail: titres.join(', ') || 'Aucun, simple adhérent' })}</div>` : ''}${M.enseigne() ? BV.champsNiveau(m) : ''}${M.peut('gestion') ? BV.choixEtiquettes(d.id) : ''}`
     });
   };
-  BV.envoi('gererAdh', async (v, f) => {
+  BV.envoi('gererAdh', (v, f) => {
     const k = f.dataset.id;
     D.modifier('member', k, m => {
       if (v.valid && m.valid !== saison()) Object.assign(m, { valid: saison(), req: 0 });
       if (!v.valid && m.valid === saison()) m.valid = '';
-      m.r = v.r;
-      if (v.pl) m.pl = +v.pl;
-      else delete m.pl;
+      if (v.r !== undefined) {
+        m.r = v.r;
+        if (v.pl) m.pl = +v.pl;
+        else delete m.pl;
+      }
       if (v.tags) BV.poserEtiquettes(m, v.tags);
     });
-    if (v.role && D.mode === 'live') {
-      await D.duClub('role', { key: k, role: v.role });
-      await D.synchroniser(true);
-    } else if (v.role)
-      D.roles[k] =
-        {
-          president: 'bureau',
-          gerant: 'bureau',
-          tresorier: 'bureau',
-          secretaire: 'bureau',
-          bureauens: 'bureau',
-          animateur: 'anim'
-        }[v.role] || v.role;
     BV.dire('Adhérent enregistré');
   });
   BV.A.retirerAdh = async d => {
@@ -144,7 +136,7 @@
       ['Nom', 'Rôle', 'Étiquettes', 'Padel', 'Tennis', 'Licence', 'Adhésion'],
       ...M.adherents().map(m => [
         M.nom(m.id),
-        NOMS[M.roleDe(m.id)] || '',
+        M.nomsRoles(m.id).join(', '),
         M.etiquettesDe(m.id)
           .map(x => x.nom)
           .join(', '),
@@ -161,7 +153,7 @@
       j = D.liste('journal')
         .sort((a, b) => (b.at || 0) - (a.at || 0))
         .slice(0, 30);
-    return `${R.bloc('Signalements', s.length ? s.map(r => `<article class="carte pile"><p class="t-corps">« ${t(r.excerpt)} »</p>${r.motif ? `<p class="t-petit">${t(r.motif)}</p>` : ''}<p class="t-petit t-second">${esc(M.nom(r.author))} · signalé par ${esc(M.nom(r.by))}</p><div class="bv-boutons">${BV.bouton('Supprimer', 'signalOter', { id: r.id, genre: 'danger' })}${BV.bouton('Garder', 'signalGarder', { id: r.id })}</div></article>`).join('') : '<p class="t-corps t-second">Rien à regarder.</p>')}${R.bloc('Publier au nom du club', BV.liste([BV.ligne({ a: 'nouvellePub', picto: 'agenda', titre: 'Annonce ou événement', attr: ' data-v="annonce"' }), BV.ligne({ a: 'ecrireActu', picto: 'document', titre: 'Actu du club' }), BV.ligne({ a: 'pubPartenaires', picto: 'etoile', titre: 'Mettre les partenaires en avant', detail: 'Une publication sur le mur' }), BV.ligne({ a: 'pubLien', picto: 'lien', titre: 'Un lien à suivre', detail: 'Boutique, inscription, site' })]))}${j.length ? R.bloc('Journal', BV.liste(j.map(x => BV.ligne({ picto: 'horloge', titre: BV.net(x.txt || x.x || x.act) || 'Action', detail: `${x.by ? M.nom(x.by) + ' · ' : ''}${BV.depuis(x.at)}` })))) : ''}`;
+    return `${M.peut('moderer') ? R.bloc('Signalements', s.length ? s.map(r => `<article class="carte pile"><p class="t-corps">« ${t(r.excerpt)} »</p>${r.motif ? `<p class="t-petit">${t(r.motif)}</p>` : ''}<p class="t-petit t-second">${esc(M.nom(r.author))} · signalé par ${esc(M.nom(r.by))}</p><div class="bv-boutons">${BV.bouton('Supprimer', 'signalOter', { id: r.id, genre: 'danger' })}${BV.bouton('Garder', 'signalGarder', { id: r.id })}</div></article>`).join('') : '<p class="t-corps t-second">Rien à regarder.</p>') : ''}${R.bloc('Publier au nom du club', BV.liste([BV.ligne({ a: 'nouvellePub', picto: 'agenda', titre: 'Annonce ou événement', attr: ' data-v="annonce"' }), BV.ligne({ a: 'ecrireActu', picto: 'document', titre: 'Actu du club' }), BV.ligne({ a: 'pubPartenaires', picto: 'etoile', titre: 'Mettre les partenaires en avant', detail: 'Une publication sur le mur' }), BV.ligne({ a: 'pubLien', picto: 'lien', titre: 'Un lien à suivre', detail: 'Boutique, inscription, site' })]))}${j.length ? R.bloc('Journal', BV.liste(j.map(x => BV.ligne({ picto: 'horloge', titre: BV.net(x.txt || x.x || x.act) || 'Action', detail: `${x.by ? M.nom(x.by) + ' · ' : ''}${BV.depuis(x.at)}` })))) : ''}`;
   };
   BV.A.signalOter = async d => {
     const r = D.get('report', d.id);
@@ -395,7 +387,9 @@
     BV.fermerPanneau();
   };
   const formulaires = () => {
-    const l = D.liste('form').sort((a, b) => (b.at || 0) - (a.at || 0));
+    const l = D.liste('form')
+      .filter(f => M.bureau() || f.by === D.moi)
+      .sort((a, b) => (b.at || 0) - (a.at || 0));
     return `${
       l
         .map(f => {
@@ -427,7 +421,7 @@
     CHAMPS.forEach(([k]) => (d[k] = BV.net(i[k])));
     const v = R.valeurs('infosClub', d),
       tarifs = c.form || [];
-    return `<div class="carte bv-identite">${BV.visage('club', 72)}<label class="bouton bouton--surface bouton-fichier">${P('photo')}<span class="bouton__nom">Changer le logo</span><input type="file" accept="image/*" data-logo-club></label></div><form class="reglages" data-garde="infosClub" autocomplete="off"><div class="carte pile">${BV.champ('name', 'Nom du club', v.name, { requis: true, max: 80 })}${BV.champ('short', 'Nom court', v.short, { max: 20 })}${CHAMPS.map(([k, n]) => BV.champ(k, n, v[k], { max: 240 })).join('')}</div>${R.barre('infosClub')}</form>${R.bloc('Tarifs', `${BV.liste(tarifs.map(([n, de, p], j) => BV.ligne({ a: 'tarif', id: String(j), titre: BV.net(n), detail: BV.net(de), fin: `<b>${t(p)}</b>` })))}${BV.bouton('Ajouter un tarif', 'tarif', { picto: 'plus' })}`)}`;
+    return `${M.peut('infos') ? `<div class="carte bv-identite">${BV.visage('club', 72)}<label class="bouton bouton--surface bouton-fichier">${P('photo')}<span class="bouton__nom">Changer le logo</span><input type="file" accept="image/*" data-logo-club></label></div><form class="reglages" data-garde="infosClub" autocomplete="off"><div class="carte pile">${BV.champ('name', 'Nom du club', v.name, { requis: true, max: 80 })}${BV.champ('short', 'Nom court', v.short, { max: 20 })}${CHAMPS.map(([k, n]) => BV.champ(k, n, v[k], { max: 240 })).join('')}</div>${R.barre('infosClub')}</form>` : ''}${M.peut('tarifs') ? R.bloc('Tarifs', `${BV.liste(tarifs.map(([n, de, p], j) => BV.ligne({ a: 'tarif', id: String(j), titre: BV.net(n), detail: BV.net(de), fin: `<b>${t(p)}</b>` })))}${BV.bouton('Ajouter un tarif', 'tarif', { picto: 'plus' })}`) : ''}`;
   };
   R.garder('infosClub', v => {
     ecrireInfo((i, c) => {
@@ -535,19 +529,26 @@
   /* ---------- l'index et les pages ---------- */
   const PAGES = {
     adherents: ['Adhérents', adherents],
+    roles: ['Rôles', BV.pageRoles],
     publications: ['Publications', publications],
     bar: ['Bar', bar],
     etiquettes: ['Étiquettes', BV.pageEtiquettes],
     commissions: ['Commissions', commissions],
     formulaires: ['Formulaires', formulaires],
     partenaires: ['Partenaires', partenaires],
-    infos: ['Infos du club', infos],
+    infos: ['Infos et tarifs', infos],
     saison: ['Saison', vieSaison]
   };
   let choisi = 'adherents';
+  const page = id => (PAGES[id] && BV.ouvreGestion(id) ? id : BV.pagesGerer()[0]);
   /* une rubrique : [picto, nom, valeur] */
   const VALEURS = {
     adherents: () => ['joueur', 'Adhérents', BV.pluriel(M.adherents().length, 'adhérent')],
+    roles: () => [
+      'cadenas',
+      'Rôles',
+      BV.pluriel(M.adherents().filter(m => M.rolesDe(m.id).length).length, 'personne') + ' dans l’équipe'
+    ],
     publications: () => [
       'message',
       'Publications',
@@ -567,34 +568,39 @@
   };
   const vue = () =>
     BV.vue('gerer', {
-      ligne: id => BV.ligneReglage('gestion', id, VALEURS[id](), choisi),
-      demandes: demandes(),
-      signales: signales(),
-      repas: commandes(),
-      aValider: M.adherents().filter(m => m.valid !== saison() && M.roleDe(m.id) === 'mem').length,
-      forms: D.liste('form').filter(f => !f.clos && (!f.fin || f.fin >= BV.auj()))
+      ligne: id => BV.ligneReglage('gestion', id, VALEURS[id](), page(choisi)),
+      demandes: M.peut('adhesions') ? demandes() : [],
+      signales: M.peut('moderer') ? signales() : [],
+      repas: M.peut('bar') ? commandes() : [],
+      aValider: M.peut('adhesions')
+        ? M.adherents().filter(m => m.valid !== saison() && !M.rolesDe(m.id).length).length
+        : 0,
+      forms: BV.ouvreGestion('formulaires')
+        ? D.liste('form').filter(f => (M.bureau() || f.by === D.moi) && !f.clos && (!f.fin || f.fin >= BV.auj()))
+        : []
     });
-  const reserve = f =>
-    M.bureau()
+  const reserve = (f, id) =>
+    (id ? BV.ouvreGestion(id) : BV.pagesGerer().length)
       ? f()
       : BV.etat(
           'cadenas',
-          'Réservé au bureau',
+          'Réservé à l’équipe du club',
           'Demande à un responsable du club.',
           `<a class="bouton bouton--surface" href="#/club">Retour au club</a>`
         );
   BV.ECRANS.gerer = {
     menu: 'gerer',
-    titre: () => ['Gérer le club', 'Réservé au bureau'],
+    titre: () => ['Gérer le club', M.nomsRoles(D.moi).join(', ') || 'Équipe du club'],
     outilsTel: true,
-    outils: () => (M.bureau() ? BV.boutonAffichage('gerer') : ''),
+    outils: () => (BV.pagesGerer().length ? BV.boutonAffichage('gerer') : ''),
     choisir: id => (choisi = PAGES[id] ? id : 'adherents'),
-    corps: () => reserve(() => (BV.grand() ? BV.deuxReglages(vue(), PAGES[choisi][0], PAGES[choisi][1]()) : vue()))
+    corps: () =>
+      reserve(() => (BV.grand() ? BV.deuxReglages(vue(), PAGES[page(choisi)][0], PAGES[page(choisi)][1]()) : vue()))
   };
   BV.ECRANS.gestion = {
     parent: 'gerer',
     menu: 'gerer',
     titre: id => [(PAGES[id] || PAGES.adherents)[0], M.nomClub()],
-    corps: id => reserve(() => R.seul((PAGES[id] || PAGES.adherents)[1]()))
+    corps: id => reserve(() => R.seul((PAGES[id] || PAGES.adherents)[1]()), PAGES[id] ? id : 'adherents')
   };
 })();

@@ -24,9 +24,16 @@
       : `Pas commencé, ${VE.qte(o.total, o)}`;
   };
   VE.pct = o => Math.floor(V.part(D.etat, o) * 100);
-  /* un trait par objectif */
+  /* une jauge par objectif en cours, les unes sous les autres ; un objectif atteint quitte les jauges pour la pile */
   VE.rail = p =>
-    `<span class="ve-rail" ${VE.fond(VE.couleurDe(p))} aria-hidden="true">${(p.objs.length ? p.objs : [null]).map(o => `<i>${o && VE.pct(o) ? `<b style="width:${VE.pct(o)}%"></b>` : ''}</i>`).join('')}</span>`;
+    `<span class="ve-rail" ${VE.fond(VE.couleurDe(p))} aria-hidden="true">${(p.objs.length ? p.objs.filter(o => !V.acheve(D.etat, o)) : [null]).map(o => `<i>${o && VE.pct(o) ? `<b style="width:${VE.pct(o)}%"></b>` : ''}</i>`).join('')}</span>`;
+  /* la pile des objectifs atteints : un badge, leur nombre, et l'épaisseur derrière (maquette Figma 310:1129) */
+  VE.pile = p => {
+    const n = atteints(p);
+    return n
+      ? `<span class="ve-badge" data-n="${Math.min(n, 3)}" ${VE.fond(VE.couleurDe(p))} aria-hidden="true">${P('cocher')}${n}</span>`
+      : '';
+  };
   VE.champ = (id, nom, valeur, a, { type = 'text', max = 40, aide = '', data = '' } = {}) =>
     `<div class="champ"><label class="champ__boite"><span class="champ__contenu"><input class="champ__saisie" id="${id}" data-cle="${id}" data-i="${a}" type="${type}" ${type === 'text' ? `maxlength="${max}"` : ''} placeholder=" " autocomplete="off" value="${esc(valeur)}" ${data}><span class="champ__nom">${esc(nom)}</span></span></label>${aide ? `<span class="champ__aide">${esc(aide)}</span>` : ''}</div>`;
   VE.choix = (valeur, a, dit, data = '') =>
@@ -44,6 +51,7 @@
       titre: p.nom,
       detail: compte(p),
       plus,
+      coin: VE.pile(p),
       a: 'voirProjet',
       data: `data-id="${p.id}"`
     });
@@ -55,7 +63,7 @@
   /* ---------- mes projets : des dossiers ---------- */
   let filtre = '';
   const dossier = p =>
-    `<button class="ve-dos" type="button" data-ligne="${p.id}" ${VE.fond(VE.couleurDe(p))} data-a="voirProjet" data-id="${p.id}" data-cle="${p.id}"><span class="ve-dos__onglet"></span>${P(p.p)}<span class="t-fort">${esc(p.nom)}</span><span class="ve-dos__bas t-petit">${p.objs.length ? `${atteints(p)} sur ${p.objs.length} atteint${atteints(p) > 1 ? 's' : ''}` : 'Aucun objectif'}</span>${VE.rail(p)}</button>`;
+    `<button class="ve-dos" type="button" data-ligne="${p.id}" ${VE.fond(VE.couleurDe(p))} data-a="voirProjet" data-id="${p.id}" data-cle="${p.id}"><span class="ve-dos__onglet"></span>${VE.pile(p)}${P(p.p)}<span class="t-fort">${esc(p.nom)}</span><span class="ve-dos__bas t-petit">${p.objs.length ? `${atteints(p)} sur ${p.objs.length} atteint${atteints(p) > 1 ? 's' : ''}` : 'Aucun objectif'}</span>${VE.rail(p)}</button>`;
   const IDEES = [
     ['marque', 'Lire 12 livres', 'livre', { nom: 'Livres lus', p: 'livre', un: 'livre', pl: 'livres', total: 12 }],
     [
@@ -226,7 +234,7 @@
         faits = p.objs.filter(o => V.acheve(D.etat, o)),
         reste = p.objs.filter(o => !V.acheve(D.etat, o)),
         dans = p.vise ? V.ecart(D.auj(), p.vise) : 0,
-        puce = fini(p) ? 'Terminé' : p.pause ? 'En pause' : casierDe(p) ? casierDe(p).nom : '';
+        puce = fini(p) ? 'Terminé' : p.pause ? 'En pause' : '';
       if (!p.objs.length)
         return VE.vide(
           'emoji-clin-doeil',
@@ -234,7 +242,7 @@
           'Un total à atteindre : des pages, des kilomètres, des séances. Autant que tu veux.'
         );
       return (
-        `<section class="ve-fonce"><div class="ve-entre"><p class="t-petit-fort t-second">Objectifs atteints</p>${puce ? VE.puce(puce) : ''}</div><p class="ve-grand">${faits.length} sur ${p.objs.length}</p>${VE.rail(p)}${p.vise ? `<p class="t-petit t-second">${esc(`Date visée : ${VE.date.court(p.vise)}${fini(p) ? '' : dans > 1 ? `, dans ${VE.nombre(dans)} jours` : dans === 1 ? ', demain' : dans === 0 ? ', aujourd’hui' : ', passée'}`)}</p>` : ''}</section>` +
+        `<section class="ve-fonce"><div class="ve-entre"><p class="t-petit-fort t-second">Objectifs atteints</p><span class="ve-outils">${puce ? VE.puce(puce) : ''}${VE.pile(p)}</span></div><p class="ve-grand">${faits.length} sur ${p.objs.length}</p>${VE.rail(p)}${p.vise ? `<p class="t-petit t-second">${esc(`Date visée : ${VE.date.court(p.vise)}${fini(p) ? '' : dans > 1 ? `, dans ${VE.nombre(dans)} jours` : dans === 1 ? ', demain' : dans === 0 ? ', aujourd’hui' : ', passée'}`)}</p>` : ''}</section>` +
         (reste.length ? VE.section('En cours', VE.liste(reste.map(o => ligneObjectif(o, p)))) : '') +
         (faits.length ? VE.section('Atteints', VE.liste(faits.map(o => ligneObjectif(o, p)))) : '')
       );
@@ -359,6 +367,7 @@
     lune: 'lune',
     etirement: 'etirement'
   };
+  const pictoDe = c => (c ? PICTO_DE[c.p] || c.p : 'dossier');
   const formulaire = () => {
     const c = V.casier(D.etat, B.casier),
       couleur = c ? c.c : 'neutre',
@@ -403,7 +412,7 @@
     B = {
       id: VE.idNeuf('p'),
       nom: '',
-      p: c ? PICTO_DE[c.p] : 'dossier',
+      p: pictoDe(c),
       casier: c ? c.id : '',
       vise: null,
       neuf: true
@@ -437,11 +446,11 @@
   A.casierProjet = d => {
     const c = V.casier(D.etat, d.v);
     B.casier = d.v;
-    if (!B.choisi) B.p = c ? PICTO_DE[c.p] : 'dossier';
+    if (!B.choisi) B.p = pictoDe(c);
     VE.redessiner();
   };
   A.pictoProjet = () =>
-    VE.choisirPicto(B.p, (V.casier(D.etat, B.casier) || { c: 'neutre' }).c, k => {
+    VE.choisirPicto(B.p, k => {
       B.p = k;
       B.choisi = true;
       VE.redessiner();
@@ -471,23 +480,25 @@
     `<label class="ve-recherche">${P('recherche')}<input type="search" id="ve-cherche" data-i="${a}" placeholder="${esc(nom)}" aria-label="${esc(nom)}" autocomplete="off"></label>`;
   let X = null;
   const grille = q => {
-    const l = VE.PICTOS.map(([f, ps]) => [f, ps.filter(([, m]) => !q || plat(m).includes(q))]).filter(x => x[1].length);
+    const l = VE.PICTOS.map(([f, ps, c]) => [f, ps.filter(([, m]) => !q || plat(m).includes(q)), c]).filter(
+      x => x[1].length
+    );
     return l.length
       ? l
-          .map(([f, ps]) =>
+          .map(([f, ps, c]) =>
             VE.section(
               f,
-              `<div class="carte"><div class="ve-pictos" role="radiogroup" aria-label="${esc(f)}" ${VE.fond(X.c)}>${ps.map(([k]) => `<button type="button" role="radio" aria-checked="${k === X.k}" aria-label="${esc(VE.nomPicto(k))}" data-a="prendrePicto" data-v="${k}">${P(k)}</button>`).join('')}</div></div>`
+              `<div class="carte"><div class="ve-pictos" role="radiogroup" aria-label="${esc(f)}" ${VE.fond(c)}>${ps.map(([k]) => `<button type="button" role="radio" aria-checked="${k === X.k}" aria-label="${esc(VE.nomPicto(k))}" data-a="prendrePicto" data-v="${k}">${P(k)}</button>`).join('')}</div></div>`
             )
           )
           .join('')
       : '<div class="carte"><p class="t-petit t-second">Aucun pictogramme pour ce mot. Essaie plus court.</p></div>';
   };
-  VE.choisirPicto = (k, c, faire) => {
-    X = { k, c, faire };
+  VE.choisirPicto = (k, faire) => {
+    X = { k, faire };
     VE.panneau(
       'Pictogramme',
-      `${VE.recherche('Chercher : livre, course, café', 'chercherPicto')}<div class="ve-pile" id="ve-trouves">${grille('')}</div>`
+      `${VE.recherche('Chercher : dent, vélo, budget', 'chercherPicto')}<div class="ve-pile" id="ve-trouves">${grille('')}</div>`
     );
   };
   A.chercherPicto = d => (document.getElementById('ve-trouves').innerHTML = grille(plat(d.valeur.trim())));

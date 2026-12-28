@@ -74,150 +74,12 @@
     if (i < 0) l.push(x);
     else l[i] = Object.assign({}, l[i], x);
   };
-  const nombre = v => parseFloat(String(v || '').replace(',', '.'));
   const bouton = (nom, picto = 'cocher') =>
     `<button class="bouton bouton--principal bouton--plein" type="submit">${P(picto)}<span class="bouton__nom">${nom}</span></button>`;
   const supprimer = (sorte, id) =>
     `<button class="action-panneau action-panneau--danger" type="button" data-a="supprimerOffre" data-sorte="${sorte}" data-id="${esc(id)}">${P('corbeille')}<span class="bouton__nom">Supprimer</span></button>`;
 
-  /* ---------- formules, packs, abonnements ---------- */
-  const PERIODES = { mois: 'mois', trimestre: 'trimestre', '6 mois': '6 mois', an: 'an' };
-  const nomPack = p => p.nom || `Pack ${p.seances} séances`;
-  DJ.ongletFormules = () => {
-    const o = O(),
-      ligne = (sorte, x, nom, detail, prix) =>
-        `<button class="ligne" type="button" data-a="offre" data-sorte="${sorte}" data-id="${esc(x.id)}"><span class="ligne__textes"><span class="ligne__titre">${esc(nom)}</span><span class="ligne__detail">${esc([detail, x.masque ? 'Masquée sur la page publique' : ''].filter(Boolean).join(' · '))}</span></span><b class="dj-montant">${esc(prix)}</b>${P('droite', 'ligne__chevron')}</button>`;
-    const bloc = (sorte, titre, l, vide, ajout) =>
-      `<div class="dj-offres__tete"><h3 class="dj-sous-titre">${titre}</h3>${ajout ? `<button class="bouton bouton--surface bouton--petit" type="button" data-a="offre" data-sorte="${sorte}">${P('plus')}<span class="bouton__nom">Ajouter</span></button>` : ''}</div>${l.length ? `<div class="liste">${l.join('')}</div>` : `<p class="t-petit t-second">${vide}</p>`}`;
-    const f = o.formules || [],
-      nomF = id => (f.find(x => x.id === id) || {}).nom || '';
-    return (
-      bloc(
-        'formules',
-        'Formules',
-        f.map(x =>
-          ligne(
-            'formules',
-            x,
-            x.nom,
-            [x.sport, DJ.pluriel(x.joueurs || 1, 'joueur'), DJ.duree(x.duree || 60)].join(' · '),
-            `${DJ.euros(x.prix)}${x.par === 'personne' ? ' / pers.' : ''}`
-          )
-        ),
-        'Une formule : un nombre de joueurs, une durée, un prix.',
-        true
-      ) +
-      bloc(
-        'packs',
-        'Packs',
-        (o.packs || []).map(x =>
-          ligne(
-            'packs',
-            x,
-            nomPack(x),
-            [
-              nomF(x.formule),
-              DJ.pluriel(x.seances || 0, 'séance'),
-              x.stage ? 'stage' : '',
-              x.validite ? `valable ${x.validite} mois` : ''
-            ]
-              .filter(Boolean)
-              .join(' · '),
-            DJ.euros(x.prix)
-          )
-        ),
-        f.length ? 'Plusieurs séances d’une même formule, à un prix d’ensemble.' : 'Crée d’abord une formule.',
-        f.length
-      ) +
-      bloc(
-        'abos',
-        'Abonnements',
-        (o.abos || []).map(x =>
-          ligne(
-            'abos',
-            x,
-            x.nom,
-            [nomF(x.formule), x.parMois ? `${x.parMois} séances par mois` : ''].filter(Boolean).join(' · '),
-            `${DJ.euros(x.prix)} / ${PERIODES[x.periode] || 'mois'}`
-          )
-        ),
-        'Un prix par période, avec un nombre de séances par mois.',
-        true
-      )
-    );
-  };
-  DJ.A.offre = d => {
-    const sorte = d.sorte,
-      x = (O()[sorte] || []).find(y => y.id === d.id) || {},
-      neuf = !x.id,
-      formules = (O().formules || []).map(f => [f.id, f.nom]);
-    const visible = DJ.inter('visible', 'Proposée sur ma page de réservation', !x.masque, 'oeil');
-    const prix = DJ.champ('prix', 'Prix (€)', x.prix == null ? '' : String(x.prix).replace('.', ','), {
-      requis: true,
-      mode: 'decimal'
-    });
-    const corps = {
-      formules: () =>
-        DJ.champ('nom', 'Nom', x.nom || '', { requis: true, max: 60 }) +
-        `<div class="dj-champs-2">${DJ.choix(
-          'sport',
-          'Sport',
-          [
-            ['Padel', 'Padel'],
-            ['Tennis', 'Tennis']
-          ],
-          x.sport || 'Padel'
-        )}${DJ.choix(
-          'joueurs',
-          'Joueurs',
-          Array.from({ length: 12 }, (_, i) => [String(i + 1), DJ.pluriel(i + 1, 'joueur')]),
-          String(x.joueurs || 1)
-        )}</div><div class="dj-champs-2">${DJ.choix(
-          'duree',
-          'Durée',
-          [...new Set([30, 45, 60, 75, 90, 120, 180, x.duree || 60])]
-            .sort((a, b) => a - b)
-            .map(m => [String(m), DJ.duree(m)]),
-          String(x.duree || 60)
-        )}${prix}</div>` +
-        DJ.segments(
-          'par',
-          'Le prix est',
-          [
-            ['seance', 'Pour la séance'],
-            ['personne', 'Par personne']
-          ],
-          x.par || 'seance'
-        ),
-      packs: () =>
-        DJ.champ('nom', 'Nom', x.nom || '', { max: 60, aide: 'Vide : « Pack 10 séances ».' }) +
-        DJ.choix('formule', 'Formule', formules, x.formule || (formules[0] || [])[0]) +
-        `<div class="dj-champs-2">${DJ.champ('seances', 'Nombre de séances', x.seances || 10, { requis: true, mode: 'numeric' })}${prix}</div>` +
-        DJ.champ('validite', 'Valable combien de mois', x.validite || '', {
-          mode: 'numeric',
-          aide: 'Vide : sans limite.'
-        }) +
-        DJ.inter('stage', 'Stage : 3 à 5 séances en 7 jours', !!x.stage, 'agenda'),
-      abos: () =>
-        DJ.champ('nom', 'Nom', x.nom || '', { requis: true, max: 60 }) +
-        DJ.choix('formule', 'Formule', [['', 'Toutes']].concat(formules), x.formule || '') +
-        `<div class="dj-champs-2">${prix}${DJ.choix(
-          'periode',
-          'Payé chaque',
-          Object.entries(PERIODES),
-          x.periode || 'mois'
-        )}</div><div class="dj-champs-2">${DJ.champ('parMois', 'Séances par mois', x.parMois == null ? 4 : x.parMois, { mode: 'numeric' })}${DJ.champ('duree', 'Engagement (périodes)', x.duree || 1, { mode: 'numeric' })}</div>`
-    }[sorte]();
-    const titres = {
-      formules: ['Nouvelle formule', 'Formule'],
-      packs: ['Nouveau pack', 'Pack'],
-      abos: ['Nouvel abonnement', 'Abonnement']
-    };
-    DJ.panneau(
-      titres[sorte][neuf ? 0 : 1],
-      `<form class="dj-feuille" data-offre="${sorte}" data-id="${esc(x.id || '')}">${corps}<div class="reglages__groupe">${visible}</div>${bouton('Enregistrer')}${neuf ? '' : supprimer(sorte, x.id)}</form>`
-    );
-  };
+  /* ---------- formules, packs, abonnements : la carte des prix et le panneau sont dans formules.js ---------- */
   DJ.A.supprimerOffre = async d => {
     const lies = d.sorte === 'formules' ? (O().packs || []).filter(p => p.formule === d.id).length : 0;
     const ok = await DJ.confirmer({
@@ -331,30 +193,6 @@
       sorte = f.dataset.offre,
       id = f.dataset.id;
     const refus = t => dire('erreur', t);
-    if (['formules', 'packs', 'abos'].includes(sorte)) {
-      const prix = nombre(v.prix);
-      if (!(prix >= 0)) return refus('Prix à vérifier');
-      const x = { id: id || DJ.nouvelId(sorte[0]).slice(0, 24), nom: v.nom, prix, masque: !v.visible };
-      if (sorte === 'formules')
-        Object.assign(x, { sport: v.sport, joueurs: +v.joueurs, duree: +v.duree, par: v.par || 'seance' });
-      if (sorte === 'packs') {
-        const n = nombre(v.seances);
-        if (!(n >= 2)) return refus('Un pack compte au moins 2 séances');
-        if (v.stage && (n < 3 || n > 5)) return refus('Un stage compte 3 à 5 séances');
-        Object.assign(x, { formule: v.formule, seances: n, validite: nombre(v.validite) || 0, stage: !!v.stage });
-      }
-      if (sorte === 'abos')
-        Object.assign(x, {
-          formule: v.formule,
-          periode: v.periode,
-          parMois: nombre(v.parMois) || 0,
-          duree: nombre(v.duree) || 1
-        });
-      return enregistrer(o => {
-        o[sorte] = o[sorte] || [];
-        poser(o[sorte], x);
-      }, 'Enregistré');
-    }
     if (sorte === 'conge') {
       if (v.du > v.au) return refus('La fin vient avant le début');
       const ou = id === '' ? () => -1 : memeConge(id),

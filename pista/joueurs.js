@@ -57,9 +57,17 @@
   const famille = x => PI.nomJoueur(x);
 
   /* ---------- lire ---------- */
-  let enRoute = null;
+  let enRoute = null,
+    perime = false; // une écriture est passée pendant la lecture : sa réponse date d'avant
+  /* le serveur vient d'enregistrer un score, une paire… : la prochaine ouverture de Joueurs relit */
+  PI.joueursPerimes = () => {
+    S.lu = 0;
+    perime = !!enRoute;
+    if (!enRoute && /^#\/joueur/.test(location.hash)) PI.redessiner(); // déjà à l'écran : relus tout de suite
+  };
   PI.lireJoueurs = force => {
     if (D.mode === 'demo') return (S.d || (S.d = PI.DEMO.joueurs()), Promise.resolve());
+    if (enRoute && force) return enRoute.then(() => PI.lireJoueurs(true));
     if (D.mode !== 'live' || enRoute || (!force && Date.now() - S.lu < 60000)) return enRoute || Promise.resolve();
     S.lu = Date.now();
     if (!S.d)
@@ -82,6 +90,8 @@
       )
       .then(() => {
         enRoute = null;
+        if (perime) S.lu = 0;
+        perime = false;
         PI.redessiner();
       });
     return enRoute;
@@ -413,7 +423,7 @@
         const s = C.saisonDe(t.t.d);
         par.set(s, (par.get(s) || []).concat(t));
       });
-      return `${types.length > 1 ? `<div class="filtres">${puce('typeJoueur', '', 'Tous', !S.type)}${types.map(t => puce('typeJoueur', t, t === 'Animation' ? 'Animations' : t === 'Interne' ? 'Internes' : t, S.type === t)).join('')}</div>` : ''}${[
+      return `${types.length > 1 ? `<div data-un-seul class="filtres">${puce('typeJoueur', '', 'Tous', !S.type)}${types.map(t => puce('typeJoueur', t, t === 'Animation' ? 'Animations' : t === 'Interne' ? 'Internes' : t, S.type === t)).join('')}</div>` : ''}${[
         ...par
       ]
         .map(([s, q]) => {
@@ -431,7 +441,7 @@
         ),
         par = new Map();
       l.forEach(m => par.set(m.t, (par.get(m.t) || []).concat(m)));
-      return `<div class="filtres">${puce('quelsMatchs', '', `Tous · ${o.matchs.length}`, !S.quels)}${puce('quelsMatchs', 'v', `Victoires · ${v}`, S.quels === 'v')}${puce('quelsMatchs', 'd', `Défaites · ${o.matchs.length - v}`, S.quels === 'd')}${fin ? puce('quelsMatchs', 'f', `Finales · ${fin}`, S.quels === 'f') : ''}</div>${
+      return `<div data-un-seul class="filtres">${puce('quelsMatchs', '', `Tous · ${o.matchs.length}`, !S.quels)}${puce('quelsMatchs', 'v', `Victoires · ${v}`, S.quels === 'v')}${puce('quelsMatchs', 'd', `Défaites · ${o.matchs.length - v}`, S.quels === 'd')}${fin ? puce('quelsMatchs', 'f', `Finales · ${fin}`, S.quels === 'f') : ''}</div>${
         l.length
           ? [...par]
               .map(
@@ -529,7 +539,7 @@
       cp = l.filter(m => m.perf < 0),
       montre = { v, d: l.filter(m => !m.v), p: pf, c: cp }[S.quels] || l;
     if (!l.length) return vide('Aucun match joué sur cette période.');
-    return `<div class="pi-j-cases">${chiffre('Victoires', v.length)}${chiffre('Défaites', l.length - v.length)}${chiffre('Perfs', pf.length, '', pf.length)}${chiffre('Contre-perfs', cp.length)}</div><div class="filtres">${puce('quelsMatchs', '', `Tous · ${l.length}`, montre === l)}${puce('quelsMatchs', 'v', 'Victoires', S.quels === 'v')}${puce('quelsMatchs', 'd', 'Défaites', S.quels === 'd')}${puce('quelsMatchs', 'p', `Perfs · ${pf.length}`, S.quels === 'p')}${puce('quelsMatchs', 'c', `Contre-perfs · ${cp.length}`, S.quels === 'c')}</div>${
+    return `<div class="pi-j-cases">${chiffre('Victoires', v.length)}${chiffre('Défaites', l.length - v.length)}${chiffre('Perfs', pf.length, '', pf.length)}${chiffre('Contre-perfs', cp.length)}</div><div data-un-seul class="filtres">${puce('quelsMatchs', '', `Tous · ${l.length}`, montre === l)}${puce('quelsMatchs', 'v', 'Victoires', S.quels === 'v')}${puce('quelsMatchs', 'd', 'Défaites', S.quels === 'd')}${puce('quelsMatchs', 'p', `Perfs · ${pf.length}`, S.quels === 'p')}${puce('quelsMatchs', 'c', `Contre-perfs · ${cp.length}`, S.quels === 'c')}</div>${
       montre.length
         ? `<div class="pi-j-pile">${montre.slice(0, S.max).map(rencontre).join('')}</div>${suite(montre)}`
         : vide('Aucun match de ce genre.')
@@ -820,7 +830,7 @@
       types = [...new Set(ts.map(t => C.typeDe(t)))].sort((a, b) => a.localeCompare(b, 'fr', { numeric: true })),
       rangee = (t, k, l) =>
         l.length > 1
-          ? `<div class="pi-j-critere"><h3 class="t-petit-fort">${t}</h3><div class="filtres pi-j-choix">${l.map(([v, n]) => `<button class="filtre" type="button" data-a="choisirFiltre" data-k="${k}" data-v="${esc(v)}" aria-pressed="${String(f[k]) === String(v)}">${esc(n)}</button>`).join('')}</div></div>`
+          ? `<div class="pi-j-critere"><h3 class="t-petit-fort">${t}</h3><div data-un-seul class="filtres pi-j-choix">${l.map(([v, n]) => `<button class="filtre" type="button" data-a="choisirFiltre" data-k="${k}" data-v="${esc(v)}" aria-pressed="${String(f[k]) === String(v)}">${esc(n)}</button>`).join('')}</div></div>`
           : '',
       bloc = (...l) => (l.some(Boolean) ? `<div class="pi-j-criteres">${l.join('')}</div>` : ''),
       inter = (k, picto, n) =>
@@ -974,9 +984,13 @@
     );
   };
   PI.A.inscrireDans = async d => {
-    const x = ici();
+    const x = ici(),
+      p = PI.panneau('Nouvelle paire', `<div data-attend>${window.Socle.attendre('Ouverture du tournoi', 4)}</div>`),
+      zone = p.querySelector('[data-attend]');
     await D.ouvrir(d.id);
-    if (!D.T) return;
+    // refermé entre-temps : on ne le rouvre pas
+    if (!zone.isConnected || !p.open || p.dataset.sortie !== undefined) return;
+    if (!D.T) return PI.fermerPanneau();
     PI.formulairePaire({ first: x.first, last: x.last, rank: x.pad, licence: x.lic });
   };
   PI.A.noterJoueur = () => {

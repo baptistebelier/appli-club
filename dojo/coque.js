@@ -61,7 +61,13 @@
     if (!DJ.ECRANS[v]) return '';
     return `#/${v}${id ? '/' + encodeURIComponent((club && !id.includes('~') ? club + '~' : '') + id) : ''}`;
   };
+  /* un écran sans fiche (« #/notifs?club=… ») : son club s'ouvre aussi, sauf si tous sont réunis */
+  const dansSonClub = url => {
+    const c = window.Avis.clubDe(url);
+    if (c && c !== D.club && !D.tous && D.mode === 'live' && D.clubs.some(x => x.id === c)) DJ.A.ouvrirClub({ id: c });
+  };
   DJ.ouvrirLien = url => {
+    dansSonClub(url);
     const l = DJ.lienDe(url);
     if (l) location.hash = l;
     if (/#\/notifs/.test(url)) setTimeout(() => DJ.A.notifications(), 300);
@@ -105,7 +111,8 @@
       cote.matches &&
       D.mode !== 'chargement'
     ) {
-      DJ.ECRANS[p].choisir((DJ.S.aCote = DJ.S.id));
+      const e = DJ.ECRANS[DJ.S.vue];
+      DJ.ECRANS[p].choisir((DJ.S.aCote = e.adosse ? e.adosse(DJ.S.id) : DJ.S.id));
       DJ.S.vue = p;
       DJ.S.id = '';
     }
@@ -327,7 +334,8 @@
     const racine = document.getElementById('dj');
     const venu = racine.dataset.vue || '',
       finir = window.Socle.avantDessin(racine, venu),
-      placer = window.Colonnes.avant(racine, page);
+      placer = window.Colonnes.avant(racine, page),
+      passer = window.Socle.pages.quitter(venu, vue, nouvelEcran);
     racine.dataset.vue = vue;
     DJ.nommerEcran();
     racine.classList.toggle('sans-entree', !nouvelEcran);
@@ -359,7 +367,7 @@
       page.innerHTML = bandeauDemo() + corps;
     }
     document.getElementById('dj-laterale').innerHTML = laterale();
-    document.getElementById('dj-bas').innerHTML = barreBas();
+    window.Socle.poserBarre(document.getElementById('dj-bas'), barreBas());
     const t = document.getElementById('dj-entete');
     t.innerHTML = entete(e);
     t.classList.toggle('entete--sous-page', !!e.parent);
@@ -379,12 +387,39 @@
     };
     scrollTo(0, haut);
     placer(nouvelEcran);
-    finir(vue, { nouvel: nouvelEcran, sens: Math.sign(rang(vue) - rang(venu)) });
+    finir(vue, { nouvel: nouvelEcran, sens: Math.sign(rang(vue) - rang(venu)), glisse: passer.glisse });
+    passer();
     if (nouvelEcran) page.focus({ preventScroll: true });
     DJ.apresDessin.forEach(f => f());
   }
   DJ.apresDessin = [];
   DJ.dessiner = dessiner;
+
+  /* au téléphone, les pages de la barre se balayent (socle/pages-glissees.js) */
+  window.Socle.pages.brancher({
+    racine: 'dj',
+    page: 'dj-page',
+    entete: 'dj-entete',
+    barre: 'dj-bas',
+    ecrans: () => MENU.map(m => m[0]).filter(v => BARRE.includes(v)),
+    vue: () => DJ.S.vue,
+    apercu: v => {
+      const { vue, id, aCote } = DJ.S,
+        e = DJ.ECRANS[v];
+      Object.assign(DJ.S, { vue: v, id: '', aCote: '' });
+      try {
+        return D.pendantDessin(() => ({ html: bandeauDemo() + e.corps(''), entete: entete(e) }));
+      } finally {
+        Object.assign(DJ.S, { vue, id, aCote });
+      }
+    },
+    aller: v => {
+      history.pushState(null, '', '#/' + v);
+      lireAdresse();
+      DJ.S.depuis = true;
+      dessiner(true);
+    }
+  });
 
   /* ---------- briques communes ---------- */
   DJ.etat = (picto, titre, texte, bouton, genre) =>
@@ -486,11 +521,11 @@
   /* où créer : demandé dans chaque formulaire quand tous les clubs sont affichés, jamais deviné */
   DJ.ouCreer = (action, d = {}) =>
     D.tous
-      ? `<p class="t-petit-fort">Dans quel club ?</p><div class="filtres dj-ou" role="group" aria-label="Club">${D.clubs
+      ? `<p class="t-petit-fort">Dans quel club ?</p><div data-un-seul class="filtres dj-ou" role="group" aria-label="Club">${D.clubs
           .filter(c => c.id === D.club || D.autres.has(c.id))
           .map(
             c =>
-              `<button class="filtre" type="button" aria-pressed="${c.id === D.club}" data-a="creerDans" data-club="${esc(c.id)}" data-suite="${action}" data-jour="${esc(d.jour || '')}" data-h="${esc(d.h || '')}">${c.id === D.club ? P('cocher') : ''}${esc(c.name)}</button>`
+              `<button class="filtre" type="button" aria-pressed="${c.id === D.club}" data-a="creerDans" data-club="${esc(c.id)}" data-suite="${action}" data-jour="${esc(d.jour || '')}" data-h="${esc(d.h || '')}">${P('cocher')}${esc(c.name)}</button>`
           )
           .join('')}</div>`
       : '';

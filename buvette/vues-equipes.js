@@ -81,7 +81,7 @@
     );
   const choix = (eq, g) =>
     eq.length > 1
-      ? `<div class="filtres" role="group" aria-label="Équipe">${eq.map(x => `<button class="filtre" type="button" aria-pressed="${x === g}" data-a="equipeVue" data-v="${esc(x.id)}">${P('cocher')}${esc(BV.net(x.name) || 'Équipe')}</button>`).join('')}</div>`
+      ? `<div data-un-seul class="filtres" role="group" aria-label="Équipe">${eq.map(x => `<button class="filtre" type="button" aria-pressed="${x === g}" data-a="equipeVue" data-v="${esc(x.id)}">${P('cocher')}${esc(BV.net(x.name) || 'Équipe')}</button>`).join('')}</div>`
       : '';
   const resultatsClub = () => {
     const l = M.rencontres()

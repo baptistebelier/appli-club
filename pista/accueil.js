@@ -208,7 +208,7 @@
     ['tous', 'Tous']
   ];
   const filtres = () =>
-    `<div class="filtres pi-filtres" role="radiogroup" aria-label="Tournois à montrer">${FILTRES.map(([v, n]) => `<button class="filtre" type="button" role="radio" aria-checked="${ST.filtre === v}" data-a="filtreTournois" data-v="${v}">${n}</button>`).join('')}</div>`;
+    `<div data-un-seul class="filtres pi-filtres" role="radiogroup" aria-label="Tournois à montrer">${FILTRES.map(([v, n]) => `<button class="filtre" type="button" role="radio" aria-checked="${ST.filtre === v}" data-a="filtreTournois" data-v="${v}">${n}</button>`).join('')}</div>`;
   /* [[clé, tournois]] dans l'ordre où les clés arrivent */
   const grouper = (l, de) => {
     const m = new Map();

@@ -56,11 +56,32 @@
   matchMedia('(prefers-color-scheme: dark)').addEventListener('change', poseMode);
 
   /* ---------- Segments, Présent / Absent : le curseur glisse vers le choix ---------- */
-  function majSegments(g) {
-    const opts = $$('.segment', g);
+  /* Sa place est posée d'un coup ; seul un choix le fait glisser. Une transition CSS rejouait le trajet à chaque dessin. */
+  const DUREE = 280;
+  function majSegments(g, glisse) {
+    const opts = $$('.segment', g),
+      i = opts.findIndex(o => o.getAttribute('aria-checked') === 'true' || o.querySelector('input:checked')),
+      de = glisse === true && i >= 0 && !reduit() ? ouSegment(g) : null;
     g.style.setProperty('--n', opts.length);
-    const i = opts.findIndex(o => o.getAttribute('aria-checked') === 'true' || o.querySelector('input:checked'));
     if (i >= 0) g.style.setProperty('--i', i);
+    if (de !== null && Math.abs(de - i) > 0.01) courirSegment(g, de, i);
+  }
+  /* où est le curseur, en nombre de cases, même en route */
+  function ouSegment(g) {
+    const c = getComputedStyle(g, '::before'),
+      l = parseFloat(c.width);
+    return l ? new DOMMatrix(c.transform === 'none' ? '' : c.transform).m41 / l : null;
+  }
+  function courirSegment(g, de, vers, depuis = 0) {
+    const x = n => ({ transform: `translateX(${n * 100}%)` }),
+      a = g.animate([x(de), x(vers)], {
+        duration: DUREE,
+        easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
+        pseudoElement: '::before'
+      });
+    a.currentTime = depuis;
+    if (g._course) g._course.a.cancel();
+    g._course = { a, de, vers, t0: performance.now() - depuis };
   }
   function choisirSegment(seg) {
     const g = seg.closest('.segments');
@@ -70,7 +91,7 @@
       g.dataset.etat = seg.dataset.valeur;
       vibre(8);
     }
-    majSegments(g);
+    majSegments(g, true);
     g.dispatchEvent(
       new CustomEvent('choix', { bubbles: true, detail: { valeur: seg.dataset.valeur ?? seg.textContent.trim() } })
     );
@@ -80,11 +101,79 @@
   function majBarre(b, anime = true) {
     const cur = b.querySelector('.barre-bas__curseur');
     const actif = b.querySelector('.onglet-bas[aria-current="page"]');
-    if (!cur || !actif) return;
-    if (!anime) cur.style.transition = 'none';
-    cur.style.width = actif.offsetWidth + 'px';
-    cur.style.transform = `translateX(${actif.offsetLeft}px)`;
-    if (!anime) requestAnimationFrame(() => (cur.style.transition = ''));
+    // le doigt tient le curseur (sur la barre, ou en balayant la page) : il le lâchera
+    if (!cur || !actif || !actif.offsetWidth || 'glisse' in b.dataset || 'suit' in b.dataset) return;
+    const l = actif.offsetWidth + 'px',
+      t = `translateX(${actif.offsetLeft}px)`;
+    if (cur.style.width === l && cur.style.transform === t) return; // il y est, ou il y va déjà
+    if (!anime || !cur.style.width) {
+      cur.style.transition = 'none';
+      requestAnimationFrame(() => (cur.style.transition = ''));
+    }
+    cur.style.width = l;
+    cur.style.transform = t;
+  }
+  /* l'onglet ouvert prend de la place (son nom) : les pictos voisins glissent au lieu de sauter */
+  function etaler(b, faire) {
+    const l = $$('.onglet-bas > .picto', b),
+      x = l.map(e => e.getBoundingClientRect().left);
+    faire();
+    if (reduit() || !b.offsetWidth) return;
+    l.forEach((e, i) => {
+      if (!e.isConnected || Math.abs(e.getBoundingClientRect().left - x[i]) < 0.5) return;
+      if (e._va) e._va.cancel();
+      const d = x[i] - e.getBoundingClientRect().left;
+      e._va = e.animate([{ transform: `translateX(${d}px)` }, { transform: 'none' }], {
+        duration: 250,
+        easing: 'cubic-bezier(0.22, 1, 0.36, 1)'
+      });
+    });
+  }
+  const allumerOnglet = (b, o) =>
+    $$('.onglet-bas', b).forEach(e =>
+      e === o ? e.setAttribute('aria-current', 'page') : e.removeAttribute('aria-current')
+    );
+  /* la barre du bas garde ses éléments d'un dessin à l'autre : le curseur en route n'est jamais coupé */
+  function poserBarre(b, html) {
+    const m = doc.createElement('template');
+    m.innerHTML = html;
+    const neufs = [...m.content.children],
+      ici = [...b.children];
+    if (ici.length !== neufs.length || neufs.some((n, i) => n.localName !== ici[i].localName)) {
+      b.innerHTML = html;
+      [...b.children].forEach((e, i) => (e._dedans = neufs[i].innerHTML));
+      return;
+    }
+    etaler(b, () =>
+      neufs.forEach((n, i) => {
+        const v = ici[i];
+        if (v.matches('.barre-bas__curseur')) return;
+        ['href', 'class', 'aria-label', 'aria-current', 'data-a', 'title'].forEach(k => {
+          if (!n.hasAttribute(k)) v.removeAttribute(k);
+          else if (v.getAttribute(k) !== n.getAttribute(k)) v.setAttribute(k, n.getAttribute(k));
+        });
+        if (v._dedans !== n.innerHTML) v.innerHTML = v._dedans = n.innerHTML;
+      })
+    );
+  }
+  const ongletDe = (b, nom) => nom && b.querySelector(`.onglet-bas[href="#/${nom}"]`);
+  /* pendant qu'on balaye la page : part, de 0 (l'onglet ouvert) à 1 (l'onglet nom) */
+  function barreEntre(b, nom, part) {
+    const cur = b.querySelector('.barre-bas__curseur'),
+      a = b.querySelector('.onglet-bas[aria-current="page"]'),
+      v = ongletDe(b, nom) || a;
+    if (!cur || !a) return;
+    b.dataset.suit = '';
+    const entre = (x, y) => x + (y - x) * Math.min(1, part);
+    cur.style.width = entre(a.offsetWidth, v.offsetWidth) + 'px';
+    cur.style.transform = `translateX(${entre(a.offsetLeft, v.offsetLeft)}px)`;
+  }
+  /* on lâche : le curseur finit sa course sur l'onglet nom, ou revient */
+  function barreVers(b, nom) {
+    delete b.dataset.suit;
+    const o = ongletDe(b, nom);
+    if (o) etaler(b, () => allumerOnglet(b, o));
+    majBarre(b);
   }
 
   /* le message des longues attentes : posé après 10 s, la barre suit ce qui est vraiment fait */
@@ -603,6 +692,7 @@
   }
   function message(o) {
     const p = o.etat === 'reussi' && !o.local && confirmation && confirmation();
+    if (o.etat === 'erreur') dernier = null; // un refus se lit : l'issue d'un autre enregistrement ne le remplace pas
     return p ? messageConfirme(o, p) : poserMessage(o);
   }
   /* rien sous 1 s (l'écran, lui, a déjà changé), puis « Enregistrement… », puis la réussite ou ce qui l'empêche */
@@ -849,9 +939,7 @@
     if (ob && ob.closest('.barre-bas')) {
       const b = ob.closest('.barre-bas');
       if (ob.tagName === 'BUTTON' || ob.getAttribute('href') === '#') e.preventDefault();
-      $$('.onglet-bas', b).forEach(o =>
-        o === ob ? o.setAttribute('aria-current', 'page') : o.removeAttribute('aria-current')
-      );
+      etaler(b, () => allumerOnglet(b, ob));
       majBarre(b);
       vibre(6);
     }
@@ -875,7 +963,8 @@
     const fi = t.closest('.filtre');
     if (fi) {
       const g = fi.closest('.filtres');
-      if (g?.hasAttribute('data-un-seul')) choisir(g, '.filtre', 'aria-pressed', fi);
+      if (g?.hasAttribute('data-un-seul'))
+        choisir(g, '.filtre', fi.hasAttribute('aria-checked') ? 'aria-checked' : 'aria-pressed', fi);
       else fi.setAttribute('aria-pressed', String(fi.getAttribute('aria-pressed') !== 'true'));
     }
 
@@ -963,7 +1052,7 @@
 
   doc.addEventListener('change', e => {
     const g = e.target.closest('.segments');
-    if (g) majSegments(g);
+    if (g) majSegments(g, true);
   });
 
   doc.addEventListener('input', e => {
@@ -1082,16 +1171,14 @@
       $$(h, racine).forEach((hote, i) => {
         if (hote.scrollLeft) defile.set(g + ':' + i, hote.scrollLeft);
         const l = choisisDe(hote, item, etat),
-          past = hote.querySelector(':scope > .glisse');
+          course = hote._course;
         if (l.length === 1 && l[0].offsetWidth)
-          notes.set(g + ':' + i, { id: identite(l[0]), enRoute: !!past, ...place(past || l[0], hote) });
+          notes.set(g + ':' + i, { id: identite(l[0]), course, ...place(course ? course.p : l[0], hote) });
       })
     );
     $$('.segments', racine).forEach((s, i) => {
-      const c = getComputedStyle(s, '::before'),
-        x = new DOMMatrix(c.transform === 'none' ? '' : c.transform).m41,
-        l = parseFloat(c.width);
-      if (l) segs.set(i + (s.getAttribute('aria-label') || ''), x / l);
+      const ou = ouSegment(s);
+      if (ou !== null) segs.set(i + (s.getAttribute('aria-label') || ''), { ou, course: s._course });
     });
     const cur = racine.querySelector('.barre-bas__curseur'),
       barre = cur && cur.offsetWidth ? [getComputedStyle(cur).transform, cur.offsetWidth + 'px'] : null;
@@ -1111,8 +1198,13 @@
           const de = notes.get(g + ':' + i),
             l = choisisDe(hote, item, etat);
           if (!de || l.length !== 1 || !l[0].offsetWidth) return;
-          if (identite(l[0]) === de.id && !de.enRoute) return;
-          const vers = place(l[0], hote);
+          const vers = place(l[0], hote),
+            id = identite(l[0]),
+            fait = de.course ? performance.now() - de.course.t0 : DUREE;
+          // redessiné en route : la pastille continue sa course, elle ne la recommence pas
+          if (de.course && de.course.id === id)
+            return fait < DUREE ? glisser(hote, item, l[0], de.course.de, vers, fait) : de.course.fin();
+          if (id === de.id) return;
           if (Math.abs(vers.x - de.x) + Math.abs(vers.y - de.y) > 1) glisser(hote, item, l[0], de, vers);
         });
       });
@@ -1120,14 +1212,16 @@
         $$('.segments', racine).forEach((s, i) => {
           const de = segs.get(i + (s.getAttribute('aria-label') || '')),
             vers = s.style.getPropertyValue('--i');
-          if (de === undefined || Math.abs(de - vers) < 0.01) return;
-          s.style.setProperty('--i', de);
-          void getComputedStyle(s, '::before').transform;
-          s.style.setProperty('--i', vers);
+          if (!de || !vers) return;
+          const c = de.course,
+            fait = c && c.vers === +vers ? performance.now() - c.t0 : DUREE;
+          if (fait < DUREE) courirSegment(s, c.de, +vers, fait);
+          else if (Math.abs(de.ou - vers) > 0.01) courirSegment(s, de.ou, +vers);
         });
       const b = racine.querySelector('.barre-bas'),
         c = b && b.querySelector('.barre-bas__curseur');
-      if (barre && c) {
+      if (c && c === cur) majBarre(b);
+      else if (barre && c) {
         c.style.transition = 'none';
         [c.style.transform, c.style.width] = barre;
         void c.offsetWidth;
@@ -1155,9 +1249,14 @@
       const item = lien.matches('.lien-menu') ? '.lien-menu' : '.onglet-bas',
         hote = lien.closest('.laterale, .barre-bas');
       if (!hote || lien.getAttribute('aria-current') === 'page') return;
-      $$(item, hote).forEach(o => o.removeAttribute('aria-current'));
-      lien.setAttribute('aria-current', 'page');
-      if (hote.matches('.barre-bas')) majBarre(hote);
+      const allume = () => {
+        $$(item, hote).forEach(o => o.removeAttribute('aria-current'));
+        lien.setAttribute('aria-current', 'page');
+      };
+      if (hote.matches('.barre-bas')) {
+        etaler(hote, allume);
+        majBarre(hote);
+      } else allume();
       return noterGeste(null, 'page');
     }
     const ligne = t.closest('.liste a.ligne[href^="#/"]'),
@@ -1180,9 +1279,13 @@
     requestAnimationFrame(() => setTimeout(go));
     setTimeout(go, 100);
   }
-  function dessinerApres(f, { cle = '', page, detail } = {}) {
+  function dessinerApres(f, o = {}) {
+    if (window.Socle.pages && window.Socle.pages.occupe(() => dessinerApres(f, o))) return;
+    const { cle = '', page, detail } = o;
     const g = geste && performance.now() - geste.t < 400 ? geste : null,
       mesure = () => {
+        // le doigt s'est posé depuis la demande : on attend encore
+        if (window.Socle.pages && window.Socle.pages.occupe(mesure)) return;
         const t = performance.now();
         f();
         couts[cle] = performance.now() - t;
@@ -1202,16 +1305,18 @@
   }
   /* un seul choix dans une bande : la pastille part au toucher, avant même que l'appli redessine */
   function choisir(hote, item, etat, el, vrai = 'true') {
+    // une pastille encore en route repart de là où elle est
     const avant = $$(item, hote).filter(o => o.getAttribute(etat) === vrai),
       de =
         avant.length === 1 && avant[0] !== el && avant[0].offsetWidth
-          ? { id: identite(avant[0]), ...place(avant[0], hote) }
+          ? { id: identite(avant[0]), ...place(hote._course ? hote._course.p : avant[0], hote) }
           : null;
     $$(item, hote).forEach(o => o.setAttribute(etat, o === el ? vrai : 'false'));
     coinsPoses(hote);
     if (de && !reduit()) glisser(hote, item, el, de, place(el, hote));
   }
-  function glisser(hote, item, el, de, vers) {
+  function glisser(hote, item, el, de, vers, depuis = 0) {
+    if (hote._course) hote._course.fin(); // une seule pastille à la fois
     el.style.transition = 'none'; // la couleur d'arrivée se lit tout de suite, pas au milieu d'un fondu
     const s = getComputedStyle(el),
       vu = touche && touche.id === identite(el) && performance.now() - touche.t < 1000 ? touche : null,
@@ -1234,13 +1339,16 @@
     el.dataset.arrive = '';
     // l'encre change en même temps que la pastille passe : celle de l'ancien choix s'en va, celle du nouveau arrive
     const parti = $$(item, hote).find(x => x !== el && identite(x) === de.id);
-    if (parti) parti.animate([{ color: s.color }, { color: getComputedStyle(parti).color }], { duration: 140 });
+    const encre = (e, a, b) => (e.animate([{ color: a }, { color: b }], { duration: 140 }).currentTime = depuis);
+    if (parti) encre(parti, s.color, getComputedStyle(parti).color);
     if (vu) {
       el.style.backgroundColor = vu.fond;
-      el.animate([{ color: vu.encre }, { color: s.color }], { duration: 140 });
+      encre(el, vu.encre, s.color);
     }
     const pose = r => ({ transform: `translate(${r.x}px, ${r.y}px)`, width: r.l + 'px', height: r.h + 'px' });
     const fin = () => {
+      if (hote._course !== course) return;
+      hote._course = null;
       // le vrai fond reprend la place de la pastille d'un coup : en fondu, il repartirait du transparent et clignoterait
       el.style.backgroundColor = '';
       p.remove();
@@ -1249,9 +1357,12 @@
       void getComputedStyle(el).backgroundColor;
       el.style.transition = '';
     };
-    const temps = { duration: 280, easing: 'cubic-bezier(0.2, 0.9, 0.3, 1)' };
-    coinsDuPanneau(hote, de, vers, temps);
-    p.animate([pose(de), pose(vers)], { ...temps, fill: 'both' }).finished.then(fin, fin);
+    const temps = { duration: DUREE, easing: 'cubic-bezier(0.2, 0.9, 0.3, 1)' },
+      course = (hote._course = { p, de, id: identite(el), t0: performance.now() - depuis, fin });
+    coinsDuPanneau(hote, de, vers, temps, depuis);
+    const a = p.animate([pose(de), pose(vers)], { ...temps, fill: 'both' });
+    a.currentTime = depuis;
+    a.finished.then(fin, fin);
   }
   /* onglets dossier : un coin haut de la carte est carré quand l'onglet ouvert touche ce bord, arrondi sinon ;
      il s'ouvre et se ferme au passage de l'onglet, sans trou ni saut */
@@ -1277,7 +1388,7 @@
     capture: true,
     passive: true
   });
-  function coinsDuPanneau(hote, de, vers, temps) {
+  function coinsDuPanneau(hote, de, vers, temps, depuis) {
     const m = mesureCarte(hote);
     if (!m) return;
     const { carte, r, gauche, droite, coin } = m;
@@ -1291,7 +1402,7 @@
       carte.animate(
         [0, ...etapes.sort((x, y) => x - y), 1].map(t => ({ offset: t, [cote]: coin(a + (b - a) * t) })),
         temps
-      );
+      ).currentTime = depuis;
     });
   }
 
@@ -1393,9 +1504,10 @@
       };
     return `<div class="squelette" role="status" aria-label="Chargement" style="${apres(SEUIL)}">${html ? (liste ? cote(chercher + filtres + lignes(8, true), html, 'os-deux--fiche') : html) : (corps[forme] || corps.page)()}<p class="squelette__long" style="${apres(LONGTEMPS)}">C’est plus long que d’habitude, ça continue.</p></div>`;
   }
-  /* une seule carte attend : la roue reste dedans, à la place du texte qui arrive */
-  function roue(texteAttente) {
-    return `<p class="attente" role="status">${picto('chargement')}<span>${texte(texteAttente)}</span></p>`;
+  /* un panneau ou une carte attend : ouvert tout de suite, ses lignes d'abord en squelette (demande du 28/12/2026).
+     Le texte est lu par les lecteurs d'écran, il ne se voit pas. */
+  function attendre(texteAttente, n = 4) {
+    return `<div class="squelette squelette--zone" role="status" aria-label="${texte(texteAttente)}"><div class="os-rangs">${'<div><span class="os" style="--l:45%"></span></div>'.repeat(n)}</div></div>`;
   }
 
   /* une rangée qui défile s'ouvre sur ce qui est choisi, jamais coupé au bord */
@@ -1557,6 +1669,8 @@
     for (let i = 0; i < e.l.length; i += 6) {
       const [ton, x, y, w, h, a] = e.l.slice(i, i + 6);
       if (y < dy - 4) continue;
+      // un picto ou un dessin (sans arrondi, plus haut qu'une ligne de texte) ne se devine pas : un carré gris ne dit rien
+      if (!a && /[tug]/.test(ton) && (h > 20 || Math.abs(w - h) < 3)) continue;
       html += `<i class="em em--${ton}" style="left:${Math.round(x * k)}px;top:${y - dy}px;width:${Math.round(w * k)}px;height:${h}px;border-radius:${a}px"></i>`;
     }
     if (!html) return;
@@ -1583,8 +1697,7 @@
     clearTimeout(aRelever);
     aRelever = setTimeout(() => {
       const nom = nomEmpreinte(page);
-      if (!page.isConnected || page.querySelector('.squelette, .attente, .etat--erreur') || !page.childElementCount)
-        return;
+      if (!page.isConnected || page.querySelector('.squelette, .etat--erreur') || !page.childElementCount) return;
       // une entrée en cours déplace les blocs : on attend qu'ils soient posés
       if (
         page
@@ -1630,7 +1743,7 @@
     remettreTenus(el);
     suivreForme(el);
     $$('.filtres, .etapes', el).forEach(montrerChoisi);
-    $$('.segments', el).forEach(majSegments);
+    $$('.segments', el).forEach(g => majSegments(g));
     $$('.barre-bas', el).forEach(b => majBarre(b, false));
     $$('.dossier__onglets', el).forEach(coinsPoses);
     $$('.roule[data-valeur]', el).forEach(r => roule(r, r.dataset.valeur));
@@ -1673,6 +1786,10 @@
   window.Socle = {
     accorder,
     majBarre,
+    poserBarre,
+    etaler,
+    barreEntre,
+    barreVers,
     picto,
     pictos,
     mode,
@@ -1700,7 +1817,7 @@
     dessinerApres,
     squelette,
     formes: { relever, nom: nomEmpreinte, oublier: oublierFormes },
-    roue,
+    attendre,
     ko,
     jourNuit,
     menuTel,

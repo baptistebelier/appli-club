@@ -53,7 +53,7 @@
       ['message', 'photo', 'Message ou photo', 'Pour tout le club'],
       ['resultat', 'trophee', 'Résultat d’un match', 'Il s’ajoute à ton palmarès'],
       ['sondage', 'statistiques', 'Sondage', 'Demander l’avis du club']
-    ].concat(M.equipe() ? [['annonce', 'agenda', 'Annonce ou événement', 'Au nom du club']] : []);
+    ].concat(M.auNomDuClub() ? [['annonce', 'agenda', 'Annonce ou événement', 'Au nom du club']] : []);
   BV.A.publier = () =>
     BV.panneau(
       'Publier',
@@ -182,7 +182,7 @@
     hommes: ['Les hommes', { gen: 'Hommes' }]
   };
   const qui = () =>
-    M.equipe()
+    M.auNomDuClub()
       ? BV.choix(
           'qui',
           'Qui le voit',
@@ -293,7 +293,7 @@
       const d = f.elements.d.value;
       if (d) Object.assign(FORM, { prog: PR.decaler(FORM.prog, FORM.base, d), base: d });
     };
-  BV.peutProgrammer = p => p.by === D.moi || p.wr === D.moi || M.equipe();
+  BV.peutProgrammer = p => p.by === D.moi || p.wr === D.moi || M.modifiable(p);
   function annonce(p) {
     FORM = { id: p ? p.id : 'nouveau', base: (p && p.d) || '', prog: (p && p.prog) || {} };
     const e = p || {},

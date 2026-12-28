@@ -300,6 +300,16 @@
   };
 
   /* ---------- l'index et les pages ---------- */
+  window.MaFormule.brancher({
+    appli: 'buvette',
+    connecte: () => D.mode === 'live',
+    qui: () => D.moi,
+    connexion: () => D.adresseConnexion(),
+    club: () => D.club,
+    page: id => '#/reglage/' + id,
+    aller: (vue, id) => BV.aller(vue, id),
+    redessiner: () => BV.redessiner()
+  });
   const PAGES = {
     trophees: ['Trophées', trophees],
     jeu: ['Mon jeu', jeu],
@@ -309,8 +319,11 @@
     cotisation: ['Ma cotisation', cotisation],
     notifications: ['Notifications', notifications],
     apparence: ['Apparence', () => R.apparence()],
-    compte: ['Compte', compte]
+    compte: ['Compte', compte],
+    ...window.MaFormule.PAGES('buvette'),
+    ...window.Administration.PAGES
   };
+  const mere = id => (PAGES[id] || [])[2];
   let choisi = 'trophees';
   /* une ligne de réglage : [picto, nom, valeur] */
   const VALEURS = {
@@ -320,6 +333,7 @@
     infos: () => ['joueur', 'Mes infos', ''],
     favoris: () => ['etoile', 'Favoris', ''],
     cotisation: () => ['argent', 'Ma cotisation', D.valide ? 'À jour' : 'À valider'],
+    formule: () => ['etoile', 'Formule du club', window.MaFormule.valeur()],
     notifications: () => ['cloche', 'Notifications', window.Appareil.resume()],
     apparence: () => ['lune', 'Apparence', R.nomMode()],
     compte: () => ['cadenas', 'Compte', D.mode === 'live' ? 'Connecté' : 'Démonstration']
@@ -341,7 +355,7 @@
       ? BV.ligne({ a: 'choisirClub', picto: 'echange', titre: 'Changer de club', detail: M.nomClub() })
       : '',
     BV.ligne({ href: '#/rejoindre', picto: 'plus', titre: 'Rejoindre un club' }),
-    M.bureau() ? BV.ligne({ href: '#/gerer', picto: 'reglages', titre: 'Gérer le club' }) : ''
+    BV.pagesGerer().length ? BV.ligne({ href: '#/gerer', picto: 'reglages', titre: 'Gérer le club' }) : ''
   ];
   const vue = () => {
     const pts = M.points(D.moi),
@@ -350,6 +364,9 @@
       ici: BV.grand() ? choisi : '',
       ligne: id => BV.ligneReglage('reglage', id, VALEURS[id](), choisi),
       raccourcis: raccourcis(),
+      admin: window.MaFormule.admin()
+        ? window.Administration.lignes().map(x => BV.ligne({ ...x, choisi: BV.grand() && choisi === x.id }))
+        : null,
       trophees: mesTrophees(),
       paliers: PALIERS,
       points: pts,
@@ -366,14 +383,23 @@
     outilsTel: true,
     outils: () => BV.boutonAffichage('moi'),
     choisir: id => (choisi = PAGES[id] ? id : 'trophees'),
-    corps: () => (BV.grand() ? BV.deuxReglages(vue(), PAGES[choisi][0], PAGES[choisi][1]()) : vue())
+    corps: () =>
+      BV.grand()
+        ? BV.deuxReglages(
+            vue(),
+            PAGES[choisi][0],
+            (mere(choisi) ? R.retour(mere(choisi), PAGES[mere(choisi)][0]) : '') + PAGES[choisi][1]()
+          )
+        : vue()
   };
   BV.ECRANS.reglage = {
     parent: 'reglages',
     menu: 'reglages',
+    retour: id => (mere(id) ? ['reglage', mere(id)] : ['reglages']),
     titre: id => [(PAGES[id] || PAGES.trophees)[0], M.nomClub()],
     corps: id => R.seul((PAGES[id] || PAGES.trophees)[1]())
   };
+  BV.ECRANS.acces = window.Administration.ecran('reglages');
 
   /* ---------- rejoindre ou créer un club ---------- */
   BV.ECRANS.rejoindre = {

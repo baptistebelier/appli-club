@@ -24,7 +24,7 @@
       if (!D.amis)
         return D.erreurAmis
           ? `<div class="carte ve-pile"><h2 class="t-section">Tes amis ne s’affichent pas</h2><p class="t-petit t-second">${esc(D.erreurAmis)}</p>${VE.bouton('Réessayer', 'relireAmis')}</div>`
-          : `<div class="attente"><span>Chargement de tes amis</span></div>`;
+          : window.Socle.attendre('Chargement de tes amis');
       const vu = partages().length
         ? ''
         : VE.section(
@@ -113,16 +113,21 @@
   });
 
   /* ---------- inviter : un lien à envoyer soi-même ---------- */
-  A.inviter = async (d, b) => {
+  A.inviter = async () => {
     if (!VE.connecte('inviter un ami')) return;
+    const p = VE.panneau('Inviter un ami', `<div data-attend>${window.Socle.attendre('Préparation du lien', 2)}</div>`),
+      zone = p.querySelector('[data-attend]'),
+      la = () => zone.isConnected && p.open && p.dataset.sortie === undefined;
     try {
-      const { jeton } = await window.Socle.occupe(b, () => D.api('/invitation')),
-        url = `${location.origin}/vestiaire/?ami=${encodeURIComponent(jeton)}`;
+      const { jeton } = await D.api('/invitation');
+      if (!la()) return;
+      const url = `${location.origin}/vestiaire/?ami=${encodeURIComponent(jeton)}`;
       VE.panneau(
         'Inviter un ami',
         `<p>Envoie-lui ce lien. Il marche trente jours, avec un compte de n’importe laquelle de nos applis.</p><div class="champ"><label class="champ__boite"><span class="champ__contenu"><input class="champ__saisie" id="ve-lien" readonly value="${esc(url)}"><span class="champ__nom">Lien d’invitation</span></span></label></div>${navigator.share ? VE.bouton('Envoyer le lien', 'envoyerLien', { genre: 'principal', picto: 'partager' }) : ''}${VE.bouton('Copier le lien', 'copierLien', { genre: navigator.share ? 'surface' : 'principal' })}`
       );
     } catch (x) {
+      if (la()) VE.fermer();
       VE.dire('Pas d’invitation', x.message, 'erreur');
     }
   };
@@ -186,6 +191,7 @@
       VE.dire(`${nom} et toi, c’est fait`, 'Choisis les séries que tu lui montres.');
       VE.feter();
       VE.aller('amis');
+      VE.tope();
     } catch (x) {
       VE.dire('Pas encore amis', x.message, 'erreur');
     }

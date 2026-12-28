@@ -33,10 +33,10 @@
         return BV.etat(
           'bar',
           'La carte est vide',
-          M.bureau()
+          M.peut('bar')
             ? 'Ajoute les premiers produits dans Gérer le club.'
             : 'Le club n’a pas encore mis sa carte en ligne.',
-          M.bureau() ? `<a class="bouton bouton--surface" href="#/gestion/bar">Gérer le bar</a>` : ''
+          M.peut('bar') ? `<a class="bouton bouton--surface" href="#/gestion/bar">Gérer le bar</a>` : ''
         );
       return BV.vue('bar', {
         jours: l,

@@ -1,0 +1,76 @@
+/* Socle — formules.css : « Ma formule » et l'administration, dans les quatre applis */
+
+/* la carte de tête, dans la couleur du menu */
+.fo-tete { display: flex; flex-direction: column; gap: var(--space-1); padding: var(--space-4); border-radius: var(--radius-card); background: var(--c-structure); color: var(--c-on-structure); box-shadow: var(--elevation-1); }
+.fo-tete > p { margin: 0; color: var(--c-on-structure-secondary); overflow-wrap: anywhere; }
+.fo-tete > .fo-tete__nom { font: var(--t-affiche); font-size: clamp(2rem, 9vw, 3rem); line-height: 1.2; text-transform: uppercase; color: var(--c-on-structure); }
+
+/* un titre et une phrase : ce qui va se passer */
+.fo-dit { display: flex; flex-direction: column; gap: var(--space-1); padding: var(--space-4); }
+.fo-dit > * { margin: 0; overflow-wrap: anywhere; }
+.fo-note { margin: 0; padding-inline: var(--space-1); }
+
+/* un bouton dit tout son nom, sur deux lignes s'il le faut */
+.fo-bouton { white-space: normal; text-align: center; }
+.fo-bouton .bouton__nom { min-width: 0; overflow-wrap: anywhere; }
+
+/* ce qu'on utilise */
+.fo-usage { display: flex; flex-direction: column; gap: 0.75rem; padding: var(--space-4); }
+.fo-usage > * { margin: 0; }
+.fo-usage__ligne > p { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 var(--space-2); margin: 0; }
+.fo-usage__ligne b { font: var(--t-corps-fort); font-variant-numeric: tabular-nums; }
+.fo-jauge { display: block; height: 0.5rem; margin-top: var(--space-1); border-radius: var(--radius-pill); background: var(--c-sunken); overflow: hidden; }
+.fo-jauge > i { display: block; height: 100%; border-radius: inherit; background: var(--c-structure-raised); }
+[data-plein] b { color: var(--c-warning); }
+[data-plein] .fo-jauge > i { background: var(--c-warning); }
+
+.fo-coche { flex: none; display: inline-grid; place-items: center; color: var(--c-success); }
+.fo-coche .picto { width: 1.25rem; height: 1.25rem; }
+/* le choix d'une ligne parmi plusieurs : un rond, coché ou vide */
+.fo-coche--choix { width: 1.75rem; height: 1.75rem; border-radius: 50%; corner-shape: round; box-shadow: inset 0 0 0 2px var(--c-border); color: transparent; }
+[aria-checked="true"] > .fo-coche--choix { background: var(--c-text); box-shadow: none; color: var(--c-surface); }
+.fo-coche--choix .picto { width: 1rem; height: 1rem; }
+.fo-danger .ligne__titre, .fo-danger > .picto:first-child { color: var(--c-error); }
+
+/* ---------- comparer : la colonne de ma formule ressort ---------- */
+.fo-table { border-radius: var(--radius-card); background: var(--c-surface); box-shadow: var(--elevation-1); overflow: hidden; }
+.fo-table table { width: 100%; table-layout: fixed; border-collapse: collapse; text-align: center; }
+.fo-table thead th { padding: 0.75rem var(--space-1); background: var(--c-structure); color: var(--c-on-structure); vertical-align: top; font-weight: 400; }
+.fo-table__titre { display: block; font: var(--t-section); text-transform: uppercase; overflow-wrap: anywhere; }
+.fo-table__ici { display: block; font: var(--t-petit); }
+.fo-table thead [data-ici] { background: var(--c-structure-raised); }
+.fo-table__nom th { padding: 0.75rem var(--space-2) 0; font: var(--t-petit); color: var(--c-text-secondary); }
+.fo-table tbody td { padding: var(--space-1) var(--space-1) 0.75rem; font: var(--t-corps-fort); font-variant-numeric: tabular-nums; }
+.fo-table tbody tr:not(.fo-table__nom) + tr { border-top: 1px solid var(--c-border); }
+.fo-table td[data-ici] { box-shadow: inset 0 -3px 0 var(--c-structure-raised); }
+.fo-table td .t-second { font: var(--t-corps); }
+
+/* ---------- administration ---------- */
+.fo-liste, .fo-don { display: flex; flex-direction: column; gap: var(--space-4); min-width: 0; }
+.fo-liste:empty { display: none; }
+.fo-don > * { margin: 0; }
+.fo-don .rangs > .ligne, .fo .rangs > button.ligne { width: 100%; color: inherit; font: inherit; text-align: left; }
+.fo-durees { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.reglages__moi .ligne__detail { overflow-wrap: anywhere; }
+/* « Administrateur », sous mon nom */
+.fo-admin { align-self: flex-start; margin-top: var(--space-1); }
+
+/* /Vestiaire : la page garde son rythme */
+.ve .reglages__nom { font: var(--t-petit-fort); }
+.ve .rangs > .ligne { text-decoration: none; color: var(--c-text); }
+.ve .rangs > .fo-danger { color: var(--c-error); }
+/* la croix reste dans la pilule de recherche */
+.fo .recherche__effacer { background: none; box-shadow: none; color: var(--c-text); }
+.fo .reglages__retour { align-self: flex-start; }
+/* « Comptes et accès » : la liste et la fiche côte à côte dès que la place le permet, sinon l'une puis l'autre */
+.fo-paires { container-type: inline-size; min-width: 0; }
+.fo-paire { display: grid; gap: var(--space-6); align-items: start; }
+.fo-paire > * { min-width: 0; }
+.fo-paire[data-ouverte] > :first-child, .fo-paire:not([data-ouverte]) > :last-child { display: none; }
+.fo-paire__retour { display: none; }
+.reglages-deux .fo-paire__retour { display: inline-flex; }
+@container (min-width: 44rem) {
+  .fo-paire { grid-template-columns: minmax(16rem, 22rem) minmax(0, 1fr); }
+  .fo-paire.fo-paire > * { display: flex; }
+  .reglages-deux .fo-paire__retour[data-vers='liste'] { display: none; }
+}

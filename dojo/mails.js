@@ -58,7 +58,7 @@
   const attente = () =>
     E.rate
       ? `<p class="t-corps">Impossible de lire ce réglage.</p><button class="bouton bouton--surface" type="button" data-a="relireMails"><span class="bouton__nom">Réessayer</span></button>`
-      : window.Socle.roue('Lecture de tes e-mails…');
+      : window.Socle.attendre('Lecture de tes e-mails…');
 
   /* ---------- la page E-mails ---------- */
   const ligne = k => {
@@ -249,7 +249,7 @@
     if (!E.invites)
       return E.rateInv
         ? `<p class="t-corps">Impossible de lire tes élèves.</p><button class="bouton bouton--surface" type="button" data-a="relireMails"><span class="bouton__nom">Réessayer</span></button>`
-        : window.Socle.roue('Lecture de tes élèves…');
+        : window.Socle.attendre('Lecture de tes élèves…');
     const sans = E.invites.filter(x => x.etat !== 'compte'),
       prets = sans.filter(x => x.etat === 'pret'),
       avec = sans.filter(x => x.mail).length;

@@ -75,7 +75,7 @@
   /* un panneau dont le contenu vient du serveur : il s'ouvre au toucher et se remplit ensuite. Rend son corps et ce qui a
      été lu, ou rien s'il a été fermé ou si la lecture a échoué. */
   const panneauLu = async (titre, demander) => {
-    const p = BV.panneau(titre, `<div data-lu>${window.Socle.roue('Chargement')}</div>`),
+    const p = BV.panneau(titre, `<div data-lu>${window.Socle.attendre('Chargement')}</div>`),
       zone = p.querySelector('[data-lu]'),
       la = () => zone.isConnected && p.open && p.dataset.sortie === undefined;
     try {

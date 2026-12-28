@@ -424,7 +424,7 @@
     const k = M.auteur(p),
       msg = BV.MUR.estMessage(p),
       il = BV.depuis(M.surMurLe(p)),
-      dedans = `${BV.visage(k)}<span class="ligne__textes"><span class="ligne__titre">${esc(M.nom(k))}</span><span class="ligne__detail">${esc([msg ? '' : M.sorte(p)[1], msg ? il : il.charAt(0).toLowerCase() + il.slice(1)].filter(Boolean).join(', '))}</span></span>`;
+      dedans = `${BV.visage(k)}<span class="ligne__textes"><span class="bv-nom-role"><span class="ligne__titre">${esc(M.nom(k))}</span>${k === 'club' ? '' : BV.roleCourt(k)}</span><span class="ligne__detail">${esc([msg ? '' : M.sorte(p)[1], msg ? il : il.charAt(0).toLowerCase() + il.slice(1)].filter(Boolean).join(', '))}</span></span>`;
     return `<header class="bv-pub__tete">${k === 'club' ? `<span class="bv-pub__auteur">${dedans}</span>` : `<a class="bv-pub__auteur" href="#/adherent/${esc(k)}">${dedans}</a>`}${fin}</header>`;
   };
   /* le lien du pied : ce qu'on trouve en ouvrant */

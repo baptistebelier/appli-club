@@ -49,7 +49,7 @@
   const attente = () =>
     E.rate
       ? `<p class="t-corps">Impossible de lire tes avis.</p><button class="bouton bouton--surface" type="button" data-a="relireAvisEleves"><span class="bouton__nom">Réessayer</span></button>`
-      : S.roue('Lecture de tes avis…');
+      : S.attendre('Lecture de tes avis…');
   DJ.A.relireAvisEleves = () => {
     charger(true);
     DJ.redessiner();

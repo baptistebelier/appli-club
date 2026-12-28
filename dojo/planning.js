@@ -33,7 +33,7 @@
   }
 
   const boutonTous = () =>
-    `<button class="filtre" type="button" aria-pressed="${S.tous}" data-a="planTous">${S.tous ? P('cocher') : ''}Tout le club</button>`;
+    `<button class="filtre" type="button" aria-pressed="${S.tous}" data-a="planTous">${P('cocher')}Tout le club</button>`;
   /* au téléphone, « Tout le club » se règle dans le panneau « Affichage » */
   DJ.affichagePlus.planning = () =>
     DJ.large()
@@ -44,7 +44,7 @@
         ]
           .map(
             ([v, nom]) =>
-              `<button class="filtre" type="button" aria-pressed="${S.tous === v}" data-a="planTous" data-v="${v ? 1 : 0}">${S.tous === v ? P('cocher') : ''}${nom}</button>`
+              `<button class="filtre" type="button" aria-pressed="${S.tous === v}" data-a="planTous" data-v="${v ? 1 : 0}">${P('cocher')}${nom}</button>`
           )
           .join('')}</div>`;
   function barre() {

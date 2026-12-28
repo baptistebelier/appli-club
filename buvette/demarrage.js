@@ -12,6 +12,7 @@
     ouvrir: BV.ouvrirLien,
     redessiner: BV.redessiner
   });
+  BV.apresDessin.push(() => D.mode === 'live' && window.Appareil.club(D.club));
   D.demarrer().then(
     () => {
       BV.lireAdresse();

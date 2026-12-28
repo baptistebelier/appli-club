@@ -193,16 +193,16 @@
             })
           : '',
         l('partager', 'partager', 'Partager'),
-        M.equipe() ? l('epingler', 'haut', p.pin ? 'Ne plus épingler' : 'Épingler en haut du mur') : '',
-        M.equipe() && (M.estTournoi(p) || p.mur === false)
+        M.modifiable(p) ? l('epingler', 'haut', p.pin ? 'Ne plus épingler' : 'Épingler en haut du mur') : '',
+        M.modifiable(p) && (M.estTournoi(p) || p.mur === false)
           ? l('promouvoir', 'accueil', p.promo ? 'Retirer du mur' : 'Mettre sur le mur')
           : '',
-        (moi || M.equipe()) && ['annonce', 'event'].includes(p.kind) && !p.trn
+        (moi || M.modifiable(p)) && ['annonce', 'event'].includes(p.kind) && !p.trn
           ? l('modifierPub', 'crayon', 'Modifier')
           : '',
         moi ? '' : l('masquer', 'oeil', 'Masquer pour moi'),
         moi ? '' : l('signaler', 'attention', 'Signaler au bureau', ' data-danger'),
-        (moi || M.bureau()) && !['jatour', 'jaint'].includes(p.kind)
+        (moi || M.supprimable(p)) && !['jatour', 'jaint'].includes(p.kind)
           ? l('supprimerPub', 'corbeille', 'Supprimer', ' data-danger')
           : ''
       ])

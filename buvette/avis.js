@@ -11,7 +11,12 @@
     D.api('/api/ram/notifs?app=club').then(
       r => {
         if (club !== D.club) return;
-        recus = (r.items || []).map(n => ({ at: n.at, url: n.url || '', ...window.Avis.couper(n.body) }));
+        recus = (r.items || []).map(n => ({
+          at: n.at,
+          url: n.url || '',
+          club: window.Avis.clubDe(n.url),
+          ...window.Avis.couper(n.body)
+        }));
         BV.redessiner();
       },
       () => {}
@@ -76,7 +81,7 @@
           d: { vers: 'formulaire', id: f.id }
         })
       );
-      if (M.bureau() && BV.aGerer())
+      if (BV.aGerer())
         l.push({
           cle: 'gerer-' + BV.aGerer(),
           picto: 'reglages',
@@ -86,7 +91,8 @@
           d: { vers: 'gerer', id: '' }
         });
       // les notifications déjà gardées par l'appli actuelle : une seule fois si le serveur les a aussi
-      const deja = new Set(recus.map(n => n.titre + n.detail));
+      const miens = recus.filter(n => !n.club || n.club === D.club),
+        deja = new Set(miens.map(n => n.titre + n.detail));
       const gardees = Object.values((D.prefs().nh || {}).notifs || {})
         .map(n => ({
           at: n.at,
@@ -97,10 +103,11 @@
         }))
         .filter(x => x.at && !deja.has(x.titre + x.detail));
       return l.concat(
-        recus.map(n => ({ ...n, picto: pictoDe(n.url), a: 'suivreAvis', d: { url: n.url } })),
+        miens.map(n => ({ ...n, picto: pictoDe(n.url), a: 'suivreAvis', d: { url: n.url } })),
         gardees.slice(-60).map(x => ({
           at: x.at,
           cle: x.cle,
+          club: D.club,
           picto: 'cloche',
           titre: x.titre,
           detail: x.detail,
@@ -109,16 +116,18 @@
         }))
       );
     });
-  BV.nNotifs = () => A.nouvelles(liste());
+  // chaque club a les siennes ; des autres, seulement « il y a du nouveau »
+  const tout = () => liste().concat(A.autres(recus, D.club, D.clubs || []));
+  BV.nNotifs = () => A.nouvelles(tout());
   BV.A.notifications = () => {
-    const l = liste();
+    const l = tout();
     if (!l.length)
       return BV.panneau('Notifications', BV.etat('cloche', 'Rien de neuf', 'Les nouvelles du club s’afficheront ici.'));
     const p = A.panneau(l);
     BV.panneau('Notifications', p.corps, '', { sous: p.sous, outil: p.outil });
   };
   BV.A.toutLu = () => {
-    A.toutLu(liste());
+    A.toutLu(tout());
     BV.A.notifications();
     BV.redessiner();
   };

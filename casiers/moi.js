@@ -18,6 +18,17 @@
   const trophees = () => V.trophees(D.etat, D.auj());
   const prochain = l => l.filter(t => !t.gagne).sort((a, b) => b.v / b.cible - a.v / a.cible || a.cible - b.cible)[0];
   const ligne = (picto, titre, detail, o) => VE.ligne({ avant: VE.case(picto), titre, detail, ...o });
+  window.MaFormule.brancher({
+    appli: 'vestiaire',
+    connecte: () => D.mode === 'live',
+    qui: () => D.moi.id,
+    connexion: () => D.adresseConnexion(),
+    club: () => '',
+    page: id => '#/' + id,
+    aller: (vue, id) => VE.aller(vue, id),
+    redessiner: () => VE.redessiner()
+  });
+  const admin = () => window.MaFormule.admin();
 
   VE.ECRANS.moi = {
     parent: 'aujourdhui',
@@ -32,7 +43,7 @@
         pauses = e.casiers.length - n,
         theme = THEMES.find(t => t[0] === VE.theme()) || THEMES[0];
       return (
-        `<section class="ve-fonce"><div class="ve-rang">${VE.monVisage()}<div class="ligne__textes"><p class="ve-grand">${esc(D.moi.nom)}</p>${e.depuis ? `<p class="t-petit t-second">Depuis le ${esc(VE.date.court(e.depuis))} ${e.depuis.slice(0, 4)}</p>` : ''}</div></div>${VE.chiffres(
+        `<section class="ve-fonce"><div class="ve-rang">${VE.monVisage()}<div class="ligne__textes"><p class="ve-grand">${esc(D.moi.nom)}</p>${e.depuis ? `<p class="t-petit t-second">Depuis le ${esc(VE.date.court(e.depuis))} ${e.depuis.slice(0, 4)}</p>` : ''}${admin() ? `<span class="etiquette etiquette--neutre fo-admin">${P('cadenas')}Administrateur</span>` : ''}</div></div>${VE.chiffres(
           [
             [s, s > 1 ? 'jours de suite' : 'jour de suite'],
             [n, n > 1 ? 'casiers' : 'casier'],
@@ -50,10 +61,17 @@
             })
           ])
         ) +
+        (admin()
+          ? VE.section(
+              'Administrateur',
+              VE.liste(window.Administration.lignes().map(x => ligne(x.picto, x.titre, x.detail, { href: x.href })))
+            )
+          : '') +
         VE.section(
           'Appli',
           VE.liste([
             ligne('reglages', 'Réglages', `Série, partage, ${theme[1].toLowerCase()}`, { href: '#/reglages' }),
+            ligne('etoile', 'Ma formule', 'Tout est inclus', { href: '#/formule' }),
             ligne('joueur', 'Mon compte', 'Le même que tes autres applis', { a: 'compte' })
           ])
         )
@@ -61,9 +79,22 @@
     }
   };
 
+  /* ---------- ma formule, et l'administration (socle/) ---------- */
+  const page = html => `<div class="reglages reglages__page fo">${html}</div>`;
+  Object.entries({ ...window.MaFormule.PAGES('vestiaire'), ...window.Administration.PAGES }).forEach(
+    ([id, [nom, corps]]) => (VE.ECRANS[id] = { parent: 'moi', titre: () => [nom, ''], corps: () => page(corps()) })
+  );
+  VE.ECRANS.acces = window.Administration.ecran('moi', {
+    parent: id => (/-retirer$/.test(id) ? 'acces/' + id.replace(/-retirer$/, '') : id ? 'acces' : 'moi')
+  });
+
   /* ---------- trophées ---------- */
+  const chiffre = t =>
+    t.cible === 1
+      ? P({ ami: 'groupe', retour: 'recharger', objectif: 'etoile' }[t.quoi] || 'cocher')
+      : VE.nombre(t.cible);
   const plaque = t =>
-    `<button class="ve-plaque" type="button" data-a="trophee" data-v="${t.id}"${t.gagne ? ' data-gagne' : ''} aria-label="${esc(t.nom)}, ${t.gagne ? 'gagné' : 'pas encore gagné'}"><b>${t.cible === 1 ? P({ ami: 'groupe', retour: 'recharger', objectif: 'etoile' }[t.quoi] || 'cocher') : VE.nombre(t.cible)}</b><span>${esc(t.nom)}</span></button>`;
+    `<button class="ve-plaque" type="button" data-a="trophee" data-v="${t.id}"${t.gagne ? ' data-gagne' : ''} aria-label="${esc(t.nom)}, ${t.gagne ? 'gagné' : 'pas encore gagné'}"><b>${chiffre(t)}</b><span>${esc(t.nom)}</span></button>`;
   VE.ECRANS.trophees = {
     parent: 'moi',
     titre: () => {
@@ -76,7 +107,7 @@
         groupes = [...new Set(l.map(t => t.groupe))];
       return (
         (p
-          ? `<section class="ve-fonce"><p class="t-petit-fort t-second">Le prochain</p><p class="ve-grand">${esc(p.phrase.replace(/\.$/, ''))}</p>${VE.jauge(p.v / p.cible)}<p class="t-petit t-second">${p.cible > 1 ? `${VE.nombre(p.v)} ${esc(p.unite)} sur ${VE.nombre(p.cible)}` : esc(p.phrase)}</p></section>`
+          ? `<section class="ve-fonce"><p class="t-petit-fort t-second">Le prochain</p><p class="ve-grand">${esc(p.phrase.replace(/\.$/, ''))}</p><div class="ve-course" style="--ou:${Math.round((100 * p.v) / p.cible)}%">${VE.ko('je-cours', 56)}${VE.jauge(p.v / p.cible)}</div><p class="t-petit t-second">${p.cible > 1 ? `${VE.nombre(p.v)} ${esc(p.unite)} sur ${VE.nombre(p.cible)}` : esc(p.phrase)}</p></section>`
           : '') +
         groupes
           .map(
@@ -94,7 +125,7 @@
     const t = trophees().find(x => x.id === d.v);
     VE.panneau(
       t.nom,
-      `<div class="carte ve-pile ve-vide">${VE.ko(t.gagne ? 'champion' : 'emoji-je-croise-les-doigts', 128)}<p>${esc(t.phrase)}.</p>${t.gagne ? `<p class="t-petit t-second">Gagné le ${esc(VE.date.court(t.gagne))} ${t.gagne.slice(0, 4)}. Il est à toi pour toujours.</p>` : `${VE.jauge(t.v / t.cible)}<p class="t-petit t-second">${VE.nombre(t.v)} sur ${VE.nombre(t.cible)}</p>`}</div>`
+      `<div class="carte ve-pile ve-vide">${t.gagne ? `<div class="ve-plaque--grande" aria-hidden="true">${chiffre(t)}<i></i></div>` : VE.ko('emoji-je-croise-les-doigts', 128)}<p>${esc(t.phrase)}.</p>${t.gagne ? `<p class="t-petit t-second">Gagné le ${esc(VE.date.court(t.gagne))} ${t.gagne.slice(0, 4)}. Il est à toi pour toujours.</p>` : `${VE.jauge(t.v / t.cible)}<p class="t-petit t-second">${VE.nombre(t.v)} sur ${VE.nombre(t.cible)}</p>`}</div>`
     );
   };
 

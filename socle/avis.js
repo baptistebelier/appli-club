@@ -2,7 +2,8 @@
    Une notification : { at (ms ; absent = vrai en ce moment), cle, picto, titre, detail, a (action au toucher), d (ses données), reste (le panneau reste ouvert) }.
    Usage : const A = Avis.creer('dojo'); A.nouvelles(liste) ; A.panneau(liste) → { sous, outil, corps } ; A.lue(cle) ; A.toutLu(liste).
    Refermer le panneau vaut « tout lu » : creer('dojo', () => …) prévient l'appli, qui redessine sa cloche.
-   Ce qui est lu est gardé sur l'appareil. */
+   Ce qui est lu est gardé sur l'appareil, club par club : x.club, le club d'une notification (Avis.clubDe(url)).
+   A.autres(toutes, monClub, clubs) : une seule ligne par autre club où il y a du nouveau, sans son contenu. */
 (function () {
   const esc = s =>
       String(s ?? '').replace(
@@ -42,12 +43,13 @@
     const lire = () => {
       try {
         return {
-          // première ouverture : ce qui a plus de deux jours n'est pas « nouveau »
-          vu: +localStorage.getItem(VU) || Date.now() - 2 * 864e5,
+          // première ouverture : ce qui a plus de deux jours n'est pas « nouveau » ; VU seul : la date d'avant les clubs séparés
+          vu: club =>
+            +localStorage.getItem(VU + '-' + (club || '')) || +localStorage.getItem(VU) || Date.now() - 2 * 864e5,
           lus: JSON.parse(localStorage.getItem(LUS) || '[]')
         };
       } catch (e) {
-        return { vu: Date.now() - 2 * 864e5, lus: [] };
+        return { vu: () => Date.now() - 2 * 864e5, lus: [] };
       }
     };
     const garder = (cle, v) => {
@@ -58,7 +60,7 @@
       }
     };
     const cleDe = x => String(x.cle || x.at),
-      neuve = (x, { vu, lus }) => !(x.at && x.at <= vu) && !lus.includes(cleDe(x));
+      neuve = (x, { vu, lus }) => !(x.at && x.at <= vu(x.club)) && !lus.includes(cleDe(x));
     const ligne = (x, neuf, quand) => {
       const donnees = Object.entries(x.d || {})
           .map(([k, v]) => ` data-${k}="${esc(v)}"`)
@@ -80,7 +82,7 @@
       true
     );
     const toutLu = (l, at = Date.now()) => {
-      garder(VU, String(at));
+      new Set(l.map(x => x.club || '')).forEach(c => garder(VU + '-' + c, String(at)));
       garder(LUS, JSON.stringify(l.filter(x => !x.at || x.at > at).map(cleDe)));
     };
     /* panneau refermé (croix, fond, retour, glissement) : ce qu'il montrait est vu. Ce qui arrive pendant qu'il est ouvert reste neuf. */
@@ -105,6 +107,27 @@
       nouvelles: l => {
         const e = lire();
         return l.filter(x => neuve(x, e)).length;
+      },
+      autres: (l, ici, clubs) => {
+        const e = lire();
+        return clubs
+          .filter(c => c.id !== ici)
+          .map(c => {
+            const neuves = l.filter(x => x.club === c.id && neuve(x, e));
+            if (!neuves.length) return null;
+            const at = Math.max(...neuves.map(x => x.at || 0));
+            return {
+              at,
+              cle: `autre-${c.id}-${at}`,
+              club: 'autre-' + c.id,
+              picto: 'maison',
+              titre: c.name,
+              detail: `${neuves.length} nouveauté${neuves.length > 1 ? 's' : ''} dans ton autre club`,
+              a: 'ouvrirClub',
+              d: { id: c.id }
+            };
+          })
+          .filter(Boolean);
       },
       lue,
       toutLu: l => toutLu(l),
@@ -139,5 +162,7 @@
     };
   }
 
-  window.Avis = { creer, couper, place };
+  const clubDe = url => (/[?&]club=([\w-]+)/.exec(url || '') || [])[1] || '';
+
+  window.Avis = { creer, couper, place, clubDe };
 })();

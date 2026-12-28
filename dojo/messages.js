@@ -103,7 +103,7 @@
     ['eleves', 'Élèves', c => c.sorte === 'eleve']
   ];
   const filtres = l =>
-    `<div class="filtres" role="group" aria-label="Quelles conversations">${FILTRES.map(([v, nom, garde]) => `<button class="filtre" type="button" aria-pressed="${S.filtre === v}" data-a="messagesFiltre" data-id="${v}">${nom} <span class="filtre__nombre">${l.filter(garde).length}</span></button>`).join('')}</div>`;
+    `<div data-un-seul class="filtres" role="group" aria-label="Quelles conversations">${FILTRES.map(([v, nom, garde]) => `<button class="filtre" type="button" aria-pressed="${S.filtre === v}" data-a="messagesFiltre" data-id="${v}">${nom} <span class="filtre__nombre">${l.filter(garde).length}</span></button>`).join('')}</div>`;
   DJ.A.messagesFiltre = d => {
     S.filtre = d.id;
     DJ.redessiner();

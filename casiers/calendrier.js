@@ -178,6 +178,7 @@
   document.addEventListener('pointerdown', e => {
     const b = e.target.closest('[data-long]');
     lacher();
+    VE.appuiLong = 0; // un nouveau toucher compte toujours
     if (b && !b.disabled && e.isPrimary && !e.button)
       appui = { x: e.clientX, y: e.clientY, t: setTimeout(() => ouvrir(b), 480) };
   });

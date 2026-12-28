@@ -38,6 +38,7 @@
       if (PALIERS.includes(suite)) return m('champion', `${jours(suite)} de suite !`, 'Et tout est coché. Chapeau.');
       if (prevus.length === 1) return m('high-five', 'C’est coché !', `${prevus[0].nom}, c’est fait pour aujourd’hui.`);
       const fin = suite > 1 ? `${jours(suite)} de suite. À demain.` : 'Tu peux souffler. À demain.';
+      if (heure >= 21) return m('dodo', 'Bonne nuit', `Tout est coché. ${fin}`);
       return auChoix([
         m('trop-content', 'Tout est coché !', fin),
         m('emoji-confettis', 'Journée pleine !', fin),

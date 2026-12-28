@@ -241,6 +241,7 @@
   const CLES = ['jour', 'heure', 'formule', 'filtre', 'a', 'retirer', 'nvdate', 'nvtier'];
   /* nom : l'écran, quand il peut attendre le serveur ; le socle retient alors la place de ses blocs pour son squelette */
   const page = (html, nom = '') => {
+    delete $('.rs').dataset.attend;
     const p = $('#rs-page'),
       ecran = ($('.entete__titre') || {}).textContent || '',
       garde = !!ecran && ecran === dernierEcran,
@@ -274,8 +275,8 @@
     p.focus({ preventScroll: true });
     scrollTo(0, 0);
   };
-  /* l'attente a la forme de l'écran qui arrive ; son bouton principal est déjà à sa place, en bas */
-  const charge = (nom = '') =>
+  /* l'attente a la forme de l'écran qui arrive, sans picto ni texte ; tout paraît d'un coup (data-attend, reserver.css) */
+  const charge = (nom = '') => {
     page(
       S.squelette('choix') +
         (nom
@@ -283,9 +284,11 @@
           : ''),
       nom
     );
+    $('.rs').dataset.attend = '';
+  };
   /* la page de réservation : le titre et les étapes sont connus d'avance ; l'affiche garde sa place, à la hauteur qu'elle
      avait la dernière fois sur cet appareil */
-  const PLACE_AFFICHE = 'rs-affiche',
+  const PLACE_AFFICHE = 'rs-affiche-2',
     rangeAffiche = () => [768, 1100].filter(x => innerWidth >= x).length;
   const lireAffiche = () => {
     try {
@@ -299,10 +302,10 @@
     $('#rs-entete').insertAdjacentHTML('beforeend', '<span class="rs-compte rs-compte--attend"></span>');
     const n = $('#rs-prof'),
       os = l => `<i class="rs-os" style="--l:${l}">&nbsp;</i>`,
-      h = lireAffiche()[rangeAffiche()];
+      a = lireAffiche()[rangeAffiche()] || { gestes: 2, avis: 1 }; // sa hauteur, ses boutons et sa ligne d'avis la dernière fois
     S.accorder(
       n,
-      `<section class="rs-prof rs-prof--attend" id="rs-prof" aria-hidden="true"${h ? ` style="height:${+h}px"` : ''}><div class="rs-prof__qui"><span class="rs-prof__role">${os('6rem')}</span><span class="rs-prof__nom">${os('10rem')}</span><span class="rs-prof__club">${os('8rem')}</span><span class="rs-prof__avis">${os('7rem')}</span></div><div class="rs-prof__cote"><span class="avatar rs-avatar"></span><span class="rs-prof__gestes"><i class="rs-prof__geste"></i><i class="rs-prof__geste"></i></span></div></section>`
+      `<section class="rs-prof rs-prof--attend" id="rs-prof" aria-hidden="true"${a.h ? ` style="height:${+a.h}px"` : ''}><div class="rs-prof__qui"><span class="rs-prof__role">${os('6rem')}</span><span class="rs-prof__nom">${os('10rem')}</span><span class="rs-prof__club">${os('8rem')}</span>${a.avis ? `<span class="rs-prof__avis">${os('7rem')}</span>` : ''}</div><div class="rs-prof__cote"><span class="avatar rs-avatar"></span>${a.gestes ? `<span class="rs-prof__gestes">${'<i class="rs-prof__geste"></i>'.repeat(Math.min(3, +a.gestes))}</span>` : ''}</div></section>`
     );
     parcoursResa(0, { type: 'f', nom: '\u00a0' }); // la ligne du choix garde sa hauteur
     charge('formule');
@@ -310,10 +313,15 @@
   function retenirAffiche() {
     setTimeout(() => {
       const n = $('#rs-prof'),
-        l = lireAffiche();
-      if (n.hidden || n.matches('.rs-prof--attend') || l[rangeAffiche()] === n.offsetHeight) return;
+        l = lireAffiche(),
+        a = {
+          h: n.offsetHeight,
+          gestes: n.querySelectorAll('.rs-prof__geste').length,
+          avis: n.querySelector('.rs-prof__avis') ? 1 : 0
+        };
+      if (n.hidden || n.matches('.rs-prof--attend') || JSON.stringify(l[rangeAffiche()]) === JSON.stringify(a)) return;
       try {
-        localStorage.setItem(PLACE_AFFICHE, JSON.stringify({ ...l, [rangeAffiche()]: n.offsetHeight }));
+        localStorage.setItem(PLACE_AFFICHE, JSON.stringify({ ...l, [rangeAffiche()]: a }));
       } catch (e) {
         /* stockage plein ou interdit : la hauteur courante servira */
       }
@@ -1421,7 +1429,7 @@
       nom = m.nom || ((m.fiches || [])[0] || {}).nom || 'Mon compte';
     panneau(
       'Mon compte',
-      `<div class="rs-coach rs-moi"><span class="avatar rs-avatar">${m.avatar ? '<img src="/api/public/resa/avatar" alt="">' : esc(initiales(nom))}</span><div class="ligne__textes"><p class="rs-carte__titre">${esc(nom)}</p><p class="rs-carte__sous">${esc(m.email || '')}</p></div></div><div class="rs-gestes">${bouton(m.verifie ? 'Mes formules' : 'Confirmer mon adresse', m.verifie ? 'agenda' : 'message', { classe: 'bouton--surface rs-large', a: 'mesFormules' })}${bouton('Changer de compte', 'joueur', { classe: 'bouton--surface rs-large', a: 'autreAdresse' })}${bouton('Se déconnecter', 'sortie', { classe: 'bouton--discret rs-large', a: 'deconnexion' })}</div>${m.session ? '<p class="rs-texte rs-petit">Te déconnecter ici te déconnecte aussi de tes applis dans ce navigateur.</p>' : ''}`
+      `<div class="rs-coach rs-moi"><span class="avatar rs-avatar">${m.avatar ? '<img src="/api/public/resa/avatar" alt="">' : esc(initiales(nom))}</span><div class="ligne__textes"><p class="rs-carte__titre">${esc(nom)}</p><p class="rs-carte__sous">${esc(m.email || '')}</p></div></div><div class="rs-gestes">${etape === 'mesFormules' ? '' : bouton(m.verifie ? 'Mes formules' : 'Confirmer mon adresse', m.verifie ? 'agenda' : 'message', { classe: 'bouton--surface rs-large', a: 'mesFormules' })}${bouton('Changer de compte', 'joueur', { classe: 'bouton--surface rs-large', a: 'autreAdresse' })}${bouton('Se déconnecter', 'sortie', { classe: 'bouton--discret rs-large', a: 'deconnexion' })}</div>${m.session ? '<p class="rs-texte rs-petit">Te déconnecter ici te déconnecte aussi de tes applis dans ce navigateur.</p>' : ''}`
     );
   }
 
@@ -1437,6 +1445,27 @@
   }
 
   /* ---------- Mes formules (adresse prouvée) : ce qu'il reste à poser, puis les prochaines séances ---------- */
+  /* rien en cours : Kō accueille, et les formules de l'enseignant se choisissent d'ici (demande du 28/12/2026) */
+  const sansFormule = () => {
+    const coach = prenomDe(E.o.coach),
+      l = offres(),
+      ecrire = joindre(E.o.prof || {}).pop();
+    return `<section class="rs-accueil"><img class="rs-accueil__ko" src="${ko('je-reserve')}" alt="" width="128" height="128"><div class="rs-accueil__textes"><h2 class="rs-accueil__titre">Pas encore de formule</h2><p>Tes packs et tes abonnements avec ${esc(coach)} s’afficheront ici, avec tes séances.</p></div>${bouton('Voir les formules', 'agenda', { classe: 'bouton--principal rs-large', a: 'formule' })}</section>${
+      l.length
+        ? `<h2 class="rs-section">À choisir avec ${esc(coach)}</h2><div class="liste">${l
+            .slice(0, 3)
+            .map(
+              x =>
+                `<button class="ligne rs-choix" type="button" data-a="prendre" data-v="${x.type}:${esc(x.id)}"><span class="ligne__textes"><span class="ligne__titre">${esc(x.nom)}</span><span class="ligne__detail">${esc([x.max > 1 && x.type === 'p' ? `${x.max} séances` : '', durTxt(x.duree || 60)].filter(Boolean).join(' · '))}</span></span><span class="rs-choix__prix">${esc(x.prix)}</span>${P('droite', 'ligne__chevron')}</button>`
+            )
+            .join('')}</div>`
+        : ''
+    }${
+      ecrire
+        ? `<a class="ligne rs-choix rs-aide" href="${esc(ecrire[2])}">${P(ecrire[0])}<span class="ligne__textes"><span class="ligne__titre">Tu as déjà un pack ?</span><span class="ligne__detail">${ecrire[3] === 'Appeler' ? 'Appelle' : 'Écris à'} ${esc(coach)} : il le reliera à ton adresse.</span></span></a>`
+        : ''
+    }`;
+  };
   function mesFormules() {
     etape = 'mesFormules';
     const o = E.o,
@@ -1448,7 +1477,9 @@
     const droits = mesDroits(),
       seances = m.fiches.flatMap(f => (f.cours || []).map(c => ({ ...c, f }))).sort((a, b) => a.d.localeCompare(b.d)),
       plusieurs = m.fiches.length > 1,
-      qui = `<div class="rs-carte rs-qui"><p class="rs-carte__titre">${esc((m.fiches[0] || {}).nom || m.nom || 'Connecté')}</p><p class="rs-carte__sous">${esc(m.email)}</p><div class="rs-qui__gestes"><button class="rs-lien" type="button" data-a="autreAdresse">Changer de compte</button><button class="rs-lien" type="button" data-a="deconnexion">Se déconnecter</button></div></div>`;
+      nom = (m.fiches[0] || {}).nom || m.nom || 'Connecté',
+      // une ligne : la toucher ouvre « Mon compte » (changer de compte, se déconnecter)
+      qui = `<button class="rs-carte rs-coach rs-qui" type="button" data-a="compte" aria-label="Mon compte, ${esc(nom)}"><span class="avatar rs-avatar">${m.avatar ? '<img src="/api/public/resa/avatar" alt="">' : esc(initiales(nom))}</span><span class="ligne__textes"><span class="rs-carte__titre">${esc(nom)}</span><span class="rs-carte__sous">${esc(m.email)}</span></span>${P('droite', 'ligne__chevron')}</button>`;
     let principal = false;
     page(
       grille(
@@ -1474,11 +1505,7 @@
                     )}</p>${d.reste > 0 ? bouton('Poser mes dates', 'agenda', { classe: classe + ' rs-large', a: 'poser1', v: f.id + '|' + d.k }) : ''}</article>`;
                 })
                 .join('')
-            : vide(
-                'cours',
-                'Aucune formule en cours',
-                `${prenomDe(o.coach)} n’a pas de pack ni d’abonnement en cours à cette adresse.`
-              )
+            : sansFormule()
         }${
           seances.length
             ? `<h2 class="rs-section">Mes prochaines séances</h2><div class="liste">${seances
@@ -1494,7 +1521,9 @@
             : ''
         }`,
         qui,
-        bouton('Prendre une nouvelle formule', 'plus', { classe: 'bouton--discret rs-large', a: 'formule' })
+        droits.length
+          ? bouton('Prendre une nouvelle formule', 'plus', { classe: 'bouton--surface rs-large', a: 'formule' })
+          : ''
       )
     );
   }
@@ -2113,6 +2142,18 @@
         return S.message({ etat: 'erreur', titre: e.message });
       }
     if (quoi === 'poser') return poser();
+    if (quoi === 'prendre') {
+      const [ty, id] = a.dataset.v.split(':');
+      Object.assign(E, {
+        droit: null,
+        choix: offres().find(x => x.type === ty && x.id === id),
+        pris: [],
+        perdu: null,
+        filtre: {}
+      });
+      E.jour = E.mois = '';
+      return aller('formule'); // sa carte est ouverte, avec ses variantes
+    }
     if (quoi === 'poser1') {
       const v = a.dataset.v,
         fid = v.slice(0, v.indexOf('|')),
