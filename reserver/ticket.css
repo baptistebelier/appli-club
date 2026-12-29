@@ -1,0 +1,48 @@
+/* Pages publiques de /Dojo — le ticket d'une séance partagée (Figma 363:390, 365:3, 365:45) */
+.rs-entete[hidden] { display: none; }
+.rs-duo { display: flex; flex: 1; flex-direction: column; gap: var(--space-4); }
+.rs-duo__suite { display: flex; flex: 1; flex-direction: column; gap: var(--space-4); min-width: 0; }
+.rs-ticket { padding-top: var(--space-2); }
+.rs-ticket p, .rs-ticket h1 { margin: 0; }
+.rs-ticket__date { padding: var(--space-4) var(--space-6); border-radius: var(--radius-card); background: var(--c-primary); color: var(--c-on-primary); font: var(--t-section); text-transform: uppercase; }
+.rs-ticket__date b { display: block; font: 400 clamp(3.5rem, 21vw, 5.5rem) / 1.15 var(--font-titre); white-space: nowrap; }
+.rs-ticket__heure { font: var(--t-ecran); }
+.rs-ticket__talon { position: relative; display: grid; gap: var(--space-2); padding: var(--space-6); border-radius: var(--radius-card); background: var(--c-structure); color: var(--c-on-structure); }
+/* la découpe : les deux morceaux se touchent, un trait pointillé entre eux */
+.rs-ticket__talon::before { content: ''; position: absolute; top: -1px; right: var(--radius-card); left: var(--radius-card); border-top: 2px dashed var(--c-background); }
+.rs-ticket__talon h1 { font: var(--t-ecran); text-transform: uppercase; overflow-wrap: anywhere; }
+.rs-ticket__talon p { color: var(--c-on-structure-secondary); font: var(--t-corps); }
+.rs-ticket__talon .rs-ticket__prix { color: var(--c-structure-accent); font: var(--t-corps-fort); }
+.rs-ticket__talon .rs-ticket__reste { color: var(--c-on-structure); font: var(--t-petit-fort); }
+.rs-ticket__places { display: flex; gap: var(--space-1); }
+.rs-ticket__places i { flex: 1; height: 0.75rem; border-radius: var(--radius-pill); background: var(--c-structure-raised); }
+.rs-ticket__places [data-prise] { background: var(--c-structure-accent); }
+.rs-ticket__tampon { justify-self: start; display: inline-flex; align-items: center; gap: var(--space-1); padding: var(--space-1) var(--space-2); border-radius: var(--radius-pill); background: var(--c-structure-accent); color: var(--c-on-primary); font: var(--t-petit-fort); }
+.rs-ticket__tampon .picto { width: 1rem; height: 1rem; }
+
+/* comment tu règles ? */
+.rs-regles { display: grid; gap: var(--space-2); min-width: 0; margin: 0; padding: 0; border: 0; }
+.rs-regles legend { margin-bottom: var(--space-2); padding: 0; }
+.rs-regle { display: flex; align-items: center; gap: 0.75rem; min-height: 4.5rem; padding: 0.75rem var(--space-4); border-radius: var(--radius-card); background: var(--c-surface); box-shadow: inset 0 0 0 1px var(--c-border); cursor: pointer; touch-action: manipulation; }
+.rs-regle:has(:checked) { box-shadow: inset 0 0 0 2px var(--c-text); }
+.rs-regle:has(:focus-visible) { outline: 3px solid var(--c-text); outline-offset: 2px; }
+.rs-regle span { min-width: 0; }
+.rs-regle b { display: block; font: var(--t-corps-fort); }
+.rs-regle small { display: block; color: var(--c-text-secondary); font: var(--t-petit); }
+.rs-regle input { appearance: none; flex: none; width: 1.5rem; height: 1.5rem; margin: 0; border: 2px solid var(--c-text-secondary); border-radius: 50%; corner-shape: round; outline: 0; }
+.rs-regle input:checked { border-color: var(--c-text); background: radial-gradient(circle, var(--c-on-primary) 0 0.25rem, var(--c-primary) 0.3rem); }
+.rs-oubli { margin: 0; color: var(--c-error); font: var(--t-corps-fort); }
+.rs-infos { width: 100%; max-width: 34rem; margin-inline: auto; }
+
+@media (min-width: 768px) {
+  .rs:has([data-ecran='ticket'], [data-ecran='ticket-regle'], [data-ecran='ticket-fait']) { max-width: 60rem; }
+  .rs-duo { display: grid; flex: none; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; gap: var(--space-6); padding-top: var(--space-8); }
+  .rs-ticket { padding-top: 0; }
+  .rs-ticket__date b { font-size: clamp(3.5rem, 8vw, 5.5rem); }
+  .rs-duo .rs-action { position: static; margin: 0; padding: 0; }
+  .rs-duo .rs-action::before { display: none; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .rs-ticket__tampon { animation: rs-tampon 220ms var(--ease-vif) 240ms both; }
+  .rs-regle { transition: box-shadow 160ms; }
+}

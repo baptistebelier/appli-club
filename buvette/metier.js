@@ -50,6 +50,14 @@
       .concat(D.liste('cours'));
   M.groupe = id => D.get('group', id) || D.get('cours', id);
   M.membres = g => (g.mem || []).concat(g.ext || []);
+  /* une seule date d'un groupe : ceux venus ce jour-là (seance.plus), sans ceux retirés (seance.out) */
+  const ceJour = (g, s) =>
+    g.once || !s || !((s.plus || []).length || (s.out || []).length)
+      ? g
+      : Object.assign({}, g, {
+          mem: [...new Set((g.mem || []).concat(s.plus || []))].filter(k => !(s.out || []).includes(k)),
+          ext: (g.ext || []).filter(k => !(s.out || []).includes(k))
+        });
   M.idSeance = (g, d) => g.id + '.' + d;
   M.reponse = (g, d, k) => ((g.resp || {})[d] || {})[k] || (((g.abs || {})[d] || []).includes(k) ? 'no' : '');
   const seance = (g, d) =>
@@ -59,13 +67,20 @@
     D.uneFois(`seances ${du} ${au} ${qui || ''}`, () => {
       const out = [],
         cles = qui ? [qui] : M.mes();
-      M.groupes().forEach(g => {
-        const miens = cles.filter(k => M.membres(g).includes(k) || (g.coach === k && k === D.moi));
-        if (!miens.length) return;
-        for (let d = g.once || du; d <= (g.once || au); d = BV.plus(d, 1)) {
-          if (d < du || d > au || !R.trainOn(g, d)) continue;
-          const s = seance(g, d);
-          miens.forEach(k =>
+      // les groupes où l'un de nous vient pour une seule date
+      const venus = new Set(
+        D.liste('seance')
+          .filter(s => (s.plus || []).some(k => cles.includes(k)))
+          .map(s => s.g)
+      );
+      M.groupes().forEach(g0 => {
+        const la = g => cles.filter(k => M.membres(g).includes(k) || (g.coach === k && k === D.moi));
+        if (!la(g0).length && !venus.has(g0.id)) return;
+        for (let d = g0.once || du; d <= (g0.once || au); d = BV.plus(d, 1)) {
+          if (d < du || d > au || !R.trainOn(g0, d)) continue;
+          const s = seance(g0, d),
+            g = ceJour(g0, s);
+          la(g).forEach(k =>
             out.push({
               g,
               d,

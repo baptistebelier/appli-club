@@ -19,6 +19,15 @@
   M.groupe = id => D.get('group', id) || D.get('cours', id);
   M.mesGroupes = () => M.groupes().filter(g => g.coach === D.moi);
   M.eleves = g => (g.mem || []).concat(g.ext || []);
+  /* le groupe vu d'une de ses dates : les élèves venus ce jour-là seulement (seance.plus), sans ceux retirés (seance.out).
+     Une copie : on écrit toujours sur le groupe lui-même, par son identifiant */
+  const ceJour = (g, s) => {
+    if (g.once || !s || !((s.plus || []).length || (s.out || []).length)) return g;
+    const la = l => (l || []).filter(k => !(s.out || []).includes(k)),
+      mem = la(g.mem),
+      ext = la(g.ext);
+    return Object.assign({}, g, { mem, ext: ext.concat(la(s.plus).filter(k => !mem.includes(k) && !ext.includes(k))) });
+  };
   /* terminé : sa dernière date est passée (ou l'enseignant l'a terminé) */
   // un groupe dont la période est passée continue s'il a encore des séances posées à la main
   M.termine = g =>
@@ -63,7 +72,7 @@
           coach = R.coachDe(g, d, s);
         if (qui === 'moi' && coach !== D.moi) continue;
         out.push({
-          g,
+          g: ceJour(g, s),
           d,
           s,
           id: M.idSeance(g, d),
@@ -101,7 +110,7 @@
             s = parId.get(id) || parJour.get(id) || null;
           if (R.coachDe(g, d, s) !== a.moi) continue;
           out.push({
-            g,
+            g: ceJour(g, s),
             d,
             s,
             id: a.id + '~' + id,
@@ -138,7 +147,7 @@
     if (!g) return null;
     const s = M.seance(g, d);
     return {
-      g,
+      g: ceJour(g, s),
       d,
       s,
       id,

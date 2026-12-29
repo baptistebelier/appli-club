@@ -47,8 +47,9 @@
       .map(k => {
         const v = pres[k],
           etat = v === 'P' ? 'present' : v === 'A' ? 'absent' : '',
-          nom = M.nom(k);
-        return `<div class="dj-appel__ligne"><a class="dj-appel__nom" href="#/eleve/${encodeURIComponent(D.ref(x, k))}"><span>${esc(nom)}</span></a><div class="segments presence"${etat ? ` data-etat="${etat}"` : ''} role="radiogroup" aria-label="${esc(nom)}" data-choix="presence" data-id="${esc(x.id)}"${ailleurs(x)} data-k="${esc(k)}"><button class="segment" type="button" role="radio" aria-checked="${v === 'P'}" data-valeur="present">${P('cocher')}Présent</button><button class="segment" type="button" role="radio" aria-checked="${v === 'A'}" data-valeur="absent">${P('fermer')}Absent</button></div></div>`;
+          nom = M.nom(k),
+          venu = DJ.parLien(x, k);
+        return `<div class="dj-appel__ligne"><a class="dj-appel__nom" href="#/eleve/${encodeURIComponent(D.ref(x, k))}"><span>${esc(nom)}${venu ? `<small class="dj-appel__lien">${venu}</small>` : ''}</span></a><div class="segments presence"${etat ? ` data-etat="${etat}"` : ''} role="radiogroup" aria-label="${esc(nom)}" data-choix="presence" data-id="${esc(x.id)}"${ailleurs(x)} data-k="${esc(k)}"><button class="segment" type="button" role="radio" aria-checked="${v === 'P'}" data-valeur="present">${P('cocher')}Présent</button><button class="segment" type="button" role="radio" aria-checked="${v === 'A'}" data-valeur="absent">${P('fermer')}Absent</button></div></div>`;
       })
       .join('')}</div>`;
   };

@@ -1,0 +1,50 @@
+/* Nouvelle /Dojo — les places d'une séance, l'ajout d'un élève, le partage par un lien (Figma 362:91, 363:6, 363:43) */
+.dj-places { display: grid; gap: var(--space-4); }
+.dj-places__tete { display: flex; align-items: center; gap: var(--space-2); }
+.dj-places__dit { flex: 1; min-width: 0; }
+.dj-places__dit h2 { margin: 0; font: var(--t-section); text-transform: uppercase; }
+.dj-places__dit p { margin: 0; }
+.dj-places .bouton-picto { flex: none; background: var(--c-sunken); }
+.dj-places .bouton-picto:disabled { opacity: 0.45; cursor: default; }
+.dj-places__max { min-width: 2.25rem; font: var(--t-ecran); text-align: center; }
+.dj-places__barres { display: flex; gap: var(--space-1); }
+.dj-places__barres i { flex: 1; height: 0.625rem; border-radius: var(--radius-pill); background: var(--c-sunken); }
+.dj-places__barres [data-prise] { background: var(--c-structure); }
+:root[data-mode='nuit'] .dj-places__barres [data-prise] { background: var(--c-structure-accent); }
+.dj-places__gestes { display: flex; gap: 0.75rem; }
+.dj-places__gestes .bouton { flex: 1; min-width: 0; }
+.dj-appel__lien { display: block; color: var(--c-structure-accent); font: var(--t-petit); }
+
+/* ---------- ajouter, retirer ---------- */
+.dj-ajout { display: grid; gap: var(--space-2); max-height: 17rem; overflow-y: auto; overscroll-behavior: contain; border-radius: var(--radius-inner); }
+.dj-ajout__eleve, .dj-ajout__ligne, .dj-ajout__neuf { display: flex; align-items: center; gap: var(--space-2); width: 100%; min-height: 3rem; padding: 0 var(--space-4); border: 0; border-radius: var(--radius-inner); background: var(--c-sunken); color: var(--c-text); font: var(--t-petit-fort); text-align: left; cursor: pointer; touch-action: manipulation; }
+.dj-ajout [hidden], .dj-ajout__neuf[hidden] { display: none; }
+.dj-ajout span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dj-ajout .picto { flex: none; width: 1.25rem; height: 1.25rem; }
+.dj-ajout__eleve .picto { visibility: hidden; color: var(--c-structure-accent); }
+.dj-ajout__eleve[aria-pressed='true'] { background: var(--c-structure); color: var(--c-on-structure); }
+.dj-ajout__eleve[aria-pressed='true'] .picto { visibility: visible; }
+.dj-ajout__neuf { border: 2px dashed var(--c-border); background: none; }
+:is(.dj-ajout__eleve, .dj-ajout__ligne, .dj-ajout__neuf):focus-visible { outline: 3px solid var(--c-text); outline-offset: -3px; }
+
+/* ---------- partager ---------- */
+.dj-pas__titre small, .dj-ouvert small { display: block; color: var(--c-text-secondary); font: var(--t-petit); }
+.dj-ouvert { display: flex; align-items: center; gap: var(--space-4); min-height: var(--size-tap); cursor: pointer; }
+.dj-ouvert > span:first-child { flex: 1; min-width: 0; }
+.dj-ouvert b { font: var(--t-petit-fort); }
+.dj-apercu { overflow: hidden; border-radius: var(--radius-inner); background: var(--c-sunken); }
+.dj-apercu__image { position: relative; display: grid; align-content: center; justify-items: start; gap: var(--space-1); aspect-ratio: 1200 / 630; padding: var(--space-4); overflow: hidden; background: #2a2140; color: #f6f4fa; }
+.dj-apercu__image > :not(i) { position: relative; z-index: 1; max-width: 62%; }
+.dj-apercu__image b { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 3; font: 400 1.5rem/1.15 var(--font-titre); text-transform: uppercase; overflow-wrap: anywhere; }
+.dj-apercu__image span { color: #c6ff34; font: 400 0.9375rem/1.2 var(--font-titre); text-transform: uppercase; }
+.dj-apercu__image small { font: var(--t-petit); }
+.dj-apercu__balle { position: absolute; top: 8%; left: 64%; width: 48%; aspect-ratio: 1; overflow: hidden; border-radius: 50%; corner-shape: round; background: #c6ff34; }
+.dj-apercu__balle::before, .dj-apercu__balle::after { content: ''; position: absolute; width: 100%; height: 100%; border: 0.5rem solid #fff; border-radius: 50%; corner-shape: round; }
+.dj-apercu__balle::before { top: -62%; left: -38%; }
+.dj-apercu__balle::after { top: 52%; left: 30%; }
+.dj-apercu__texte { padding: var(--space-2) var(--space-4) var(--space-4); }
+.dj-apercu__texte b { font: var(--t-petit-fort); }
+.dj-apercu__texte p { margin: 0; color: var(--c-text-secondary); font: var(--t-petit); }
+@media (prefers-reduced-motion: no-preference) {
+  .dj-places__barres i, .dj-ajout__eleve { transition: background-color 160ms, color 160ms; }
+}

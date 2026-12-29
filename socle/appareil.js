@@ -37,11 +37,12 @@
     navigator.serviceWorker.addEventListener('controllerchange', () => {
       if (!avant || fait) return;
       fait = true;
-      // nouvelle version : la page se recharge, jamais pendant une saisie ni un panneau ouvert
+      // nouvelle version : la page se recharge quand on quitte l'appli, jamais sous les yeux, ni pendant une saisie ou un panneau ouvert
       const recharger = () => {
+        if (!document.hidden) return;
         const a = document.activeElement;
-        if ((a && /^(INPUT|TEXTAREA)$/.test(a.tagName)) || document.querySelector('dialog[open]'))
-          return setTimeout(recharger, 4000);
+        if ((a && /^(INPUT|TEXTAREA)$/.test(a.tagName)) || document.querySelector('dialog[open]')) return;
+        document.removeEventListener('visibilitychange', recharger);
         try {
           sessionStorage.setItem('relance', '1'); // sans repasser par l'écran de lancement (socle/lancement.js)
         } catch (e) {
@@ -49,6 +50,7 @@
         }
         location.reload();
       };
+      document.addEventListener('visibilitychange', recharger);
       recharger();
     });
     navigator.serviceWorker.addEventListener('message', e => {

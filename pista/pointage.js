@@ -89,6 +89,7 @@
     ['standings', 'trophee', 'Classement'],
     ['draw', 'echange', 'Tirage au sort'],
     ['info', 'info', 'Fiche du tournoi'],
+    ['chiffres', 'statistiques', 'Tournoi en chiffres'],
     ['stats', 'statistiques', 'Stats du club'],
     ['month', 'club', 'Tournois du mois']
   ];

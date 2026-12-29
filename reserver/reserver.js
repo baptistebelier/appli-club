@@ -5,14 +5,16 @@
 (function () {
   const S = window.Socle;
   /* L'adresse dit quoi ouvrir. Adresses publiques (celles des e-mails et des liens déjà partagés) :
-     /r/<club>/<enseignant>, /reservation/<nom>[/<club>], /r/annuler?…, /i/<club>/<séance>/<jeton>, /i/annuler?…
+     /r/<club>/<enseignant>, /reservation/<nom>[/<club>], /r/annuler?…, /i/<club>/<séance>/<jeton>, /i/annuler?…,
+     /s/<club>/<séance>/<jeton> (une séance partagée), /s/annuler?…
      Elles deviennent les mêmes paramètres que reserver.html?c=&k=… */
   const q = new URLSearchParams(location.search);
   const morceaux = location.pathname.split('/').filter(Boolean).map(decoder);
-  const PROPRE = /^(r|i|reservation)$/.test(morceaux[0] || '');
+  const PROPRE = /^(r|i|s|reservation)$/.test(morceaux[0] || '');
   const [genre, un, deux, trois] = PROPRE ? morceaux : [];
   if (genre === 'r' && un === 'annuler') q.set('annuler', '');
   else if (genre === 'i' && un === 'annuler') q.set('desinscrire', '');
+  else if (genre === 's' && un === 'annuler') q.set('retrait', '');
   else if (genre === 'r' && !deux && /^(presence|compte|avis|stop)$/.test(un || '')) q.set('lien', un);
   else if (genre === 'r') {
     q.set('c', un || '');
@@ -23,6 +25,10 @@
   } else if (genre === 'i') {
     q.set('c', un || '');
     q.set('p', deux || '');
+    q.set('t', trois || '');
+  } else if (genre === 's') {
+    q.set('c', un || '');
+    q.set('s', deux || '');
     q.set('t', trois || '');
   }
   function decoder(x) {
@@ -132,18 +138,23 @@
   };
   const mode = q.has('annuler')
     ? 'annuler'
-    : q.has('desinscrire')
-      ? 'desinscrire'
-      : q.has('lien')
-        ? 'lien'
-        : q.get('p')
-          ? 'collectif'
-          : 'resa';
+    : q.has('retrait')
+      ? 'retrait'
+      : q.has('desinscrire')
+        ? 'desinscrire'
+        : q.has('lien')
+          ? 'lien'
+          : q.get('s')
+            ? 'seance'
+            : q.get('p')
+              ? 'collectif'
+              : 'resa';
 
   const M = window.Mouvements;
 
   /* ---------- briques ---------- */
   const entete = (titre, sous, retour, compte) => {
+    $('#rs-entete').hidden = false;
     $('#rs-parcours').hidden = $('#rs-prof').hidden = true; // les écrans du parcours les remontrent
     $('#rs-entete').innerHTML =
       `${retour ? `<button class="bouton-picto" type="button" data-aller="${esc(retour)}" aria-label="Retour">${P('gauche')}</button>` : ''}<div class="entete__titres"><h1 class="entete__titre">${esc(
@@ -240,6 +251,27 @@
   let dernierEcran = '';
   const CLES = ['jour', 'heure', 'formule', 'filtre', 'a', 'retirer', 'nvdate', 'nvtier'];
   /* nom : l'écran, quand il peut attendre le serveur ; le socle retient alors la place de ses blocs pour son squelette */
+  /* connecté : trois endroits, toujours à portée (Figma 353:2) ; la pastille dit ce que l'enseignant a envoyé de neuf */
+  const ONGLETS = [
+    ['formule', 'Réserver'],
+    ['seances', 'Mes séances'],
+    ['suivi', 'Suivi']
+  ];
+  const onglets = () => {
+    const n = $('#rs-onglets'),
+      ici = etape === 'mesFormules' ? 'formule' : etape,
+      i = ONGLETS.findIndex(o => o[0] === ici);
+    n.hidden = !(mode === 'resa' && E.moi && E.moi.verifie && !E.changer && i >= 0 && !vueSuivi.dansFil());
+    if (n.hidden) return;
+    const neufs = vueSuivi.neufs();
+    S.accorder(
+      n,
+      `<nav class="segments rs-onglets" id="rs-onglets" aria-label="Mon espace" style="--n:${ONGLETS.length};--i:${i}">${ONGLETS.map(
+        ([v, nom]) =>
+          `<button class="segment" type="button" data-aller="${v}"${v === ici ? ' aria-current="page"' : ''}>${nom}${v === 'suivi' && neufs ? `<span class="rs-pastille" aria-label="${neufs > 1 ? neufs + ' nouveautés' : '1 nouveauté'}">${neufs > 9 ? '9+' : neufs}</span>` : ''}</button>`
+      ).join('')}</nav>`
+    );
+  };
   const page = (html, nom = '') => {
     delete $('.rs').dataset.attend;
     const p = $('#rs-page'),
@@ -264,6 +296,7 @@
       );
     else p.innerHTML = html;
     S.init(p);
+    onglets();
     S.transitions.preparer(); // les mois d'à côté suivent ce qui vient de changer
     if (garde) {
       const vise =
@@ -685,29 +718,46 @@
       entete('Mes coordonnées', `Avec ${prenomDe(o.coach)}`, 'dates', true);
       parcoursResa(2, x);
       const tete = resume(x, esc(quand), 'dates');
-      if (E.moi && E.moi.membre && o.buvette && !E.formulaire)
-        return page(
+      const choixFiche =
+          f.length > 1
+            ? `<label class="champ"><span class="champ__boite"><span class="champ__contenu"><select class="champ__saisie" name="fiche">${f
+                .map(y => `<option value="${esc(y.id)}">${esc(y.nom)}</option>`)
+                .join('')}</select><span class="champ__nom">Pour qui</span></span></span></label>`
+            : '',
+        puces = `<div class="rs-puces">${['Débuter', 'Volée', 'Service', 'Tactique', 'Préparer un tournoi', 'Reprendre']
+          .map(
+            b =>
+              `<button class="rs-puce" type="button" data-objectif="${b}" aria-pressed="${E.objectifs.has(b)}">${b}</button>`
+          )
+          .join('')}</div>`,
+        regler = `Tu règles avec ${esc(prenomDe(o.coach))}, rien n’est débité ici.`;
+      /* connecté : on sait déjà qui réserve, il ne reste qu'à valider (et à remplir ce qui manquerait) */
+      if (E.moi && E.moi.connecte && E.moi.email && !E.formulaire) {
+        const nom = reste.join(' '),
+          tel = String(f0.tel || '').replace(/\D/g, '').length >= 6 ? f0.tel : '',
+          cache = (n, v) => `<input type="hidden" name="${n}" value="${esc(v)}">`,
+          manque = `${pre && nom ? cache('prenom', pre) + cache('nom', nom) : `<div class="rs-deux">${champ('prenom', 'Prénom', { auto: 'given-name', valeur: pre })}${champ('nom', 'Nom', { auto: 'family-name', valeur: nom })}</div>`}${cache('email', E.moi.email)}${
+            tel ? cache('tel', tel) : champ('tel', 'Téléphone', { type: 'tel', auto: 'tel', mode: 'tel' })
+          }`;
+        page(
           grille(
-            `<div class="rs-carte rs-membre"><p class="rs-titre rs-gauche">Salut ${esc(prenomDe(E.moi.nom) || 'toi')}</p><p class="rs-texte">Tu es membre de ${esc(o.club)} : pas de formulaire à remplir. Ton choix te suit dans /Buvette, il reste à confirmer.</p></div>${bouton('Réserver ici sans /Buvette', '', { classe: 'bouton--discret rs-large', a: 'formulaire' })}`,
+            `<div class="rs-carte rs-membre"><p class="rs-titre rs-gauche">Salut ${esc(prenomDe(E.moi.nom || f0.nom) || 'toi')}</p><p class="rs-texte">Ta confirmation arrive à ${esc(E.moi.email)}.</p></div>${choixFiche}${manque}<fieldset class="rs-objectif"><legend class="rs-section">Ton objectif (facultatif)</legend>${puces}</fieldset>${bouton('Modifier mes informations', '', { classe: 'bouton--discret rs-large', a: 'formulaire' })}`,
             tete,
-            action(
-              `<a class="bouton bouton--principal" href="${esc(versBuvette())}"><span class="bouton__nom">Continuer dans /Buvette</span></a>`
-            )
+            `${action(bouton('Valider ma réservation', '', { classe: 'bouton--principal', type: 'submit' }))}<p class="rs-texte rs-petit rs-centre">${regler} En validant, tu acceptes que ${esc(
+              prenomDe(o.coach)
+            )} garde tes informations pour tes cours, et l’annulation jusqu’à 24 h avant.</p>`,
+            'form id="f" data-connu novalidate'
           )
         );
+        return $('#f').addEventListener('submit', reserver);
+      }
       page(
         grille(
           `${
             !E.demo && !(E.moi && E.moi.connecte)
               ? `<a class="ligne rs-repeter" href="/connexion?retour=${encodeURIComponent(location.pathname + location.search)}" data-garder>${P('joueur')}<span class="ligne__textes"><span class="ligne__titre">Membre du club ?</span><span class="ligne__detail">Connecte-toi, tout se remplit seul.</span></span>${P('droite', 'ligne__chevron')}</a>`
               : ''
-          }${
-            f.length > 1
-              ? `<label class="champ"><span class="champ__boite"><span class="champ__contenu"><select class="champ__saisie" name="fiche">${f
-                  .map(y => `<option value="${esc(y.id)}">${esc(y.nom)}</option>`)
-                  .join('')}</select><span class="champ__nom">Pour qui</span></span></span></label>`
-              : ''
-          }<div class="rs-deux">${champ('prenom', 'Prénom', { auto: 'given-name', valeur: pre })}${champ('nom', 'Nom', { auto: 'family-name', valeur: reste.join(' ') })}</div>${champ(
+          }${choixFiche}<div class="rs-deux">${champ('prenom', 'Prénom', { auto: 'given-name', valeur: pre })}${champ('nom', 'Nom', { auto: 'family-name', valeur: reste.join(' ') })}</div>${champ(
             'email',
             'E-mail',
             {
@@ -717,26 +767,18 @@
               valeur: (E.moi && E.moi.verifie && E.moi.email) || '',
               aide: 'Le lien pour annuler arrive à cette adresse.'
             }
-          )}${champ('tel', 'Téléphone', { type: 'tel', auto: 'tel', mode: 'tel', valeur: f0.tel || '' })}<fieldset class="rs-objectif"><legend class="rs-section">Ton objectif</legend><div class="rs-puces">${[
-            'Débuter',
-            'Volée',
-            'Service',
-            'Tactique',
-            'Préparer un tournoi',
-            'Reprendre'
-          ]
-            .map(
-              b =>
-                `<button class="rs-puce" type="button" data-objectif="${b}" aria-pressed="${E.objectifs.has(b)}">${b}</button>`
-            )
-            .join('')}</div></fieldset>${champ('objectif', `Un mot pour ${prenomDe(o.coach)} (facultatif)`, {
-            long: true,
-            aide: 'Ton niveau, une blessure à signaler…'
-          })}<input type="text" name="site" tabindex="-1" autocomplete="off" class="rs-cache" aria-hidden="true"><label class="case"><input type="checkbox" name="accord">J’accepte que ${esc(
+          )}${champ('tel', 'Téléphone', { type: 'tel', auto: 'tel', mode: 'tel', valeur: f0.tel || '' })}<fieldset class="rs-objectif"><legend class="rs-section">Ton objectif</legend>${puces}</fieldset>${champ(
+            'objectif',
+            `Un mot pour ${prenomDe(o.coach)} (facultatif)`,
+            {
+              long: true,
+              aide: 'Ton niveau, une blessure à signaler…'
+            }
+          )}<input type="text" name="site" tabindex="-1" autocomplete="off" class="rs-cache" aria-hidden="true"><label class="case"><input type="checkbox" name="accord">J’accepte que ${esc(
             prenomDe(o.coach)
           )} garde ces informations pour mes cours, et l’annulation jusqu’à 24 h avant.</label>`,
           tete,
-          `${action(bouton('Réserver', '', { classe: 'bouton--principal', type: 'submit' }))}<p class="rs-texte rs-petit rs-centre">Tu règles avec ${esc(prenomDe(o.coach))}, rien n’est débité ici.</p>`,
+          `${action(bouton('Réserver', '', { classe: 'bouton--principal', type: 'submit' }))}<p class="rs-texte rs-petit rs-centre">${regler}</p>`,
           'form id="f" novalidate'
         )
       );
@@ -1013,9 +1055,6 @@
   const bandeauDemo = () =>
     `<div class="bandeau">${P('info')}<span class="bandeau__textes"><span class="bandeau__titre">Démonstration</span><span class="bandeau__detail">La vraie page s’ouvre avec le lien de l’enseignant. Rien n’est envoyé.</span></span></div>`;
 
-  /* ---------- /Buvette : le choix y continue, sans formulaire ---------- */
-  const versBuvette = () =>
-    `${E.o.buvette}#/reserver/${encodeURIComponent([E.k, E.choix.type + ':' + E.choix.id, ...triees().map(p => p.d + '@' + p.t)].join('~'))}?club=${encodeURIComponent(E.c)}`;
   /* parti se connecter : le choix attend sur l'appareil, le temps de revenir */
   const cleChoix = () => 'resa-choix|' + E.c + '|' + E.k;
   function garderChoix() {
@@ -1097,7 +1136,9 @@
     etape = e;
     if (e === 'mesFormules') return mesFormules();
     if (e === 'seances') return mesSeances();
+    if (e === 'suivi') return monSuivi();
     if (e === 'connexion') return connexion();
+    if (e === 'ticket') return vueTicket.aller();
     dessiner();
   }
   function dessiner() {
@@ -1115,14 +1156,20 @@
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v('email')))
       return erreurChamp(f, 'email', 'Cette adresse ne semble pas complète.');
     if (v('tel').replace(/\D/g, '').length < 6) return erreurChamp(f, 'tel', 'Écris ton numéro de téléphone.');
-    const objectif = [[...E.objectifs].join(', '), v('objectif')].filter(Boolean).join('. ');
+    const connu = 'connu' in f.dataset,
+      objectif =
+        [[...E.objectifs].join(', '), v('objectif')].filter(Boolean).join('. ') || (connu ? 'Pas précisé' : '');
     if (objectif.length < 3) return erreurChamp(f, 'objectif', 'Choisis un objectif ou écris quelques mots.');
-    if (!f.accord.checked) return S.message({ etat: 'erreur', titre: 'Coche la case pour accepter les conditions.' });
+    if (!connu && !f.accord.checked)
+      return S.message({ etat: 'erreur', titre: 'Coche la case pour accepter les conditions.' });
+    // une autre fiche du même compte (un enfant, par exemple) : son nom à elle
+    const autre = connu && f.fiche && E.moi.fiches.find(y => y.id === f.fiche.value),
+      [pre1, ...nom1] = String((autre && autre.nom) || '').split(' ');
     const corps = {
       c: E.c,
       k: E.k,
-      prenom: v('prenom'),
-      nom: v('nom'),
+      prenom: pre1 || v('prenom'),
+      nom: nom1.join(' ') || v('nom'),
       email: v('email'),
       tel: v('tel'),
       objectif,
@@ -1219,15 +1266,20 @@
   /* ---------- se connecter avec son e-mail : une adresse, un code à six chiffres, et c'est tout ----------
      Le serveur répond la même chose que l'adresse soit connue ou non ; la preuve ne vaut que pour ces pages. */
   const ADRESSE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
+  /* une séance partagée : le lien tient lieu d'enseignant (k : exigé par la connexion, sans valeur ici) */
+  const lienSeance = () => ({ c: E.c, s: q.get('s'), t: q.get('t'), k: 'seance' });
   const relireMoi = async () => {
-    E.seances = null; // relues au prochain « Mes séances »
+    E.seances = E.suivi = null; // relus à la prochaine ouverture
     if (E.demo) return;
-    E.moi = await appel(`moi?c=${encodeURIComponent(E.c)}&k=${encodeURIComponent(E.k)}`).catch(() => E.moi);
+    E.moi = await appel('moi?' + new URLSearchParams(mode === 'seance' ? lienSeance() : { c: E.c, k: E.k })).catch(
+      () => E.moi
+    );
     if (E.moi) habiller(E.moi.apparence);
   };
-  const demanderCode = email => (E.demo ? null : appel('code', { c: E.c, k: E.k, email }));
+  const demanderCode = email =>
+    E.demo ? null : appel('code', { ...(mode === 'seance' ? lienSeance() : { c: E.c, k: E.k }), email });
   /* revenir où il en était : ses coordonnées s'il avait déjà choisi une date, sinon l'écran des formules */
-  const avantConnexion = () => (E.pris.length && !E.droit ? 'infos' : 'formule');
+  const avantConnexion = () => (mode === 'seance' ? 'ticket' : E.pris.length && !E.droit ? 'infos' : 'formule');
   /* connecté, mais l'adresse du compte n'a jamais été prouvée : un code, une seule fois */
   const aConfirmer = () => !!(!E.changer && E.moi && E.moi.connecte && !E.moi.verifie);
   /* deux façons d'entrer : un code reçu par e-mail, ou son mot de passe /RAM. La dernière choisie revient la fois suivante */
@@ -1247,7 +1299,7 @@
     let m = confirme ? 'code' : maniere();
     entete(
       confirme ? 'Ton adresse' : 'Se connecter',
-      E.versAvis ? 'Pour donner ton avis' : 'Retrouve tes formules',
+      mode === 'seance' ? 'Pour t’inscrire' : E.versAvis ? 'Pour donner ton avis' : 'Retrouve tes formules',
       avantConnexion()
     );
     parcoursConnexion(0);
@@ -1391,6 +1443,7 @@
   function apresConnexion() {
     E.changer = false;
     E.adresse = '';
+    if (mode === 'seance') return E.moi && E.moi.verifie ? vueTicket.connecte() : connexion();
     if (avantConnexion() === 'infos' && !E.versAvis) return aller('infos');
     if (!E.moi || !E.moi.verifie) return connexion();
     if (E.versAvis) {
@@ -1406,7 +1459,14 @@
       email = f.email.value.trim();
     if (!ADRESSE.test(email)) return erreurChamp(f, 'email', 'Écris d’abord ton e-mail.');
     try {
-      if (!E.demo) await S.occupe(a, () => appel('acces', { c: E.c, k: E.k, email, chemin: location.pathname }));
+      if (!E.demo)
+        await S.occupe(a, () =>
+          appel('acces', {
+            ...(mode === 'seance' ? lienSeance() : { c: E.c, k: E.k }),
+            email,
+            chemin: location.pathname
+          })
+        );
       S.message({
         etat: 'reussi',
         titre: 'Regarde ta boîte e-mail',
@@ -1447,7 +1507,7 @@
       nom = m.nom || ((m.fiches || [])[0] || {}).nom || 'Mon compte';
     panneau(
       'Mon compte',
-      `<div class="rs-coach rs-moi"><span class="avatar rs-avatar">${m.avatar ? '<img src="/api/public/resa/avatar" alt="">' : esc(initiales(nom))}</span><div class="ligne__textes"><p class="rs-carte__titre">${esc(nom)}</p><p class="rs-carte__sous">${esc(m.email || '')}</p></div></div><div class="rs-gestes">${etape === 'mesFormules' ? '' : bouton(m.verifie ? 'Mes formules' : 'Confirmer mon adresse', m.verifie ? 'joueur' : 'message', { classe: 'bouton--surface rs-large', a: 'mesFormules' })}${m.verifie && etape !== 'seances' ? bouton('Mes séances', 'agenda', { classe: 'bouton--surface rs-large', a: 'mesSeances' }) : ''}${bouton('Changer de compte', 'joueur', { classe: 'bouton--surface rs-large', a: 'autreAdresse' })}${bouton('Se déconnecter', 'sortie', { classe: 'bouton--discret rs-large', a: 'deconnexion' })}</div>${m.session ? '<p class="rs-texte rs-petit">Te déconnecter ici te déconnecte aussi de tes applis dans ce navigateur.</p>' : ''}`
+      `<div class="rs-coach rs-moi"><span class="avatar rs-avatar">${m.avatar ? '<img src="/api/public/resa/avatar" alt="">' : esc(initiales(nom))}</span><div class="ligne__textes"><p class="rs-carte__titre">${esc(nom)}</p><p class="rs-carte__sous">${esc(m.email || '')}</p></div></div><div class="rs-gestes">${etape === 'mesFormules' ? '' : bouton(m.verifie ? 'Mes formules' : 'Confirmer mon adresse', m.verifie ? 'joueur' : 'message', { classe: 'bouton--surface rs-large', a: 'mesFormules' })}${m.verifie && etape !== 'seances' ? bouton('Mes séances', 'agenda', { classe: 'bouton--surface rs-large', a: 'mesSeances' }) : ''}${m.verifie && etape !== 'suivi' ? bouton('Suivi', 'message', { classe: 'bouton--surface rs-large', a: 'monSuivi' }) : ''}${bouton('Changer de compte', 'joueur', { classe: 'bouton--surface rs-large', a: 'autreAdresse' })}${bouton('Se déconnecter', 'sortie', { classe: 'bouton--discret rs-large', a: 'deconnexion' })}</div>${m.session ? '<p class="rs-texte rs-petit">Te déconnecter ici te déconnecte aussi de tes applis dans ce navigateur.</p>' : ''}`
     );
   }
 
@@ -1575,6 +1635,36 @@
     ici: () => etape === 'seances',
     aller: () => aller('seances')
   });
+  /* ---------- Suivi : bilans et discussion avec l'enseignant (suivi.js) ---------- */
+  const vueSuivi = window.MonSuivi({
+    S,
+    E,
+    P,
+    esc,
+    dt,
+    iso,
+    maj,
+    jourLong,
+    MOIS,
+    prenomDe,
+    entete,
+    page,
+    charge,
+    bouton,
+    vide,
+    appel,
+    photo: () => photo(),
+    pastille: () => onglets(),
+    ici: () => etape === 'suivi',
+    aller: () => aller('suivi')
+  });
+  function monSuivi() {
+    S.fermer($('#rs-panneau'));
+    if (!E.moi || !E.moi.verifie) return connexion();
+    if (etape === 'suivi' && vueSuivi.dansFil()) return vueSuivi.revenir();
+    etape = 'suivi';
+    return vueSuivi.ouvrir();
+  }
   function mesSeances(garde) {
     S.fermer($('#rs-panneau'));
     if (!E.moi || !E.moi.verifie) return connexion();
@@ -1694,7 +1784,8 @@
     q.delete('v');
     history.replaceState(null, '', location.pathname);
     S.message({ etat: 'reussi', titre: 'Adresse confirmée', detail: 'Tes formules et tes séances sont là.' });
-    if (mode === 'collectif') await collectif();
+    if (mode === 'seance') await vueTicket.ouvrir();
+    else if (mode === 'collectif') await collectif();
     else {
       await demarrerResa();
       if (E.moi && E.moi.verifie) mesFormules();
@@ -2073,6 +2164,39 @@
     );
   }
 
+  /* ---------- une séance partagée par un lien (ticket.js) ---------- */
+  const vueTicket = window.TicketSeance({
+    S,
+    E,
+    P,
+    q,
+    $,
+    esc,
+    jourLong,
+    MOIS,
+    JOURS,
+    dt,
+    maj,
+    hTxt,
+    euros,
+    initiales,
+    prenomDe,
+    entete,
+    page,
+    charge,
+    bouton,
+    action,
+    vide,
+    fait,
+    champ,
+    erreurChamp,
+    appel,
+    relireMoi,
+    connexion,
+    agenda,
+    lien: lienSeance
+  });
+
   /* ---------- gestes ---------- */
   document.addEventListener('click', async ev => {
     const t = ev.target;
@@ -2166,6 +2290,8 @@
       E.versAvis = E.changer = false;
       return mesFormules();
     }
+    if (Object.hasOwn(vueTicket.A, quoi)) return vueTicket.A[quoi](a.dataset.v, a);
+    if (Object.hasOwn(vueSuivi.A, quoi)) return vueSuivi.A[quoi](a.dataset.v);
     if (Object.hasOwn(vueSeances.A, quoi)) return vueSeances.A[quoi](a.dataset.v);
     if (quoi === 'formule') return ((E.droit = null), aller('formule'));
     if (quoi === 'agenda') return agenda();
@@ -2273,15 +2399,48 @@
       }
   });
 
-  if (q.get('v') && (mode === 'resa' || mode === 'collectif')) lienConfirmation();
+  /* tirer pour relire (socle/balle.js) : horaires, compte, séances et suivi ; ce qui s'écrit dans un formulaire reste */
+  async function relireTout() {
+    if (mode === 'seance') return $('.rs-ticket') && !vueTicket.occupe() ? vueTicket.ouvrir(true) : null;
+    if (mode === 'collectif') return $('#rs-page form') ? null : collectif();
+    if (mode !== 'resa' || (etape === 'suivi' && vueSuivi.dansFil())) return; // le fil se relit déjà tout seul
+    if (!E.o) return demarrerResa();
+    if (E.demo) return;
+    const de = iso(new Date()),
+      tranches = [];
+    for (let d = de; d < E.fin; d = plus(d, PAS)) tranches.push(d);
+    const lues = Promise.all(
+      tranches.map(d => appel(`creneaux?c=${encodeURIComponent(E.c)}&k=${encodeURIComponent(E.k)}&de=${d}&n=${PAS}`))
+    );
+    const ici = etape,
+      [l] = await Promise.all([lues, relireMoi(), relireAvis()]);
+    E.o = { ...l[0], jours: l.flatMap(x => x.jours || []) };
+    E.fin = plus(de, PAS * tranches.length);
+    // l'écran affiché reste en place pendant qu'on relit : pas de squelette
+    if (ici === 'seances') await vueSeances.lire();
+    if (ici === 'suivi') await vueSuivi.lire();
+    if (etape !== ici || $('#rs-page form') || document.querySelector('dialog[open]')) return;
+    if (ici === 'seances') return vueSeances.ouvrir(true);
+    if (/^(formule|dates|mesFormules|suivi)$/.test(ici)) aller(ici);
+  }
+  S.balle({
+    page: '.rs-onglets, .rs-prof, .rs-parcours, .rs-page',
+    zone: '.rs',
+    faire: () => relireTout().catch(e => S.message({ etat: 'erreur', titre: 'Pas de réponse', detail: e.message }))
+  });
+
+  if (q.get('v') && /^(resa|collectif|seance)$/.test(mode)) lienConfirmation();
   else if (mode === 'lien') lienMail();
   else if (mode === 'annuler') annulation();
   else if (mode === 'desinscrire') desinscription();
+  else if (mode === 'retrait') vueTicket.retrait();
+  else if (mode === 'seance') vueTicket.ouvrir();
   else if (mode === 'collectif') collectif();
   else
     demarrerResa().then(() => {
       // retour par le lien de l'e-mail (adresse confirmée) : directement Mes formules
       if (q.has('formules') && E.moi && E.moi.verifie) mesFormules();
       if (q.has('seances')) mesSeances();
+      if (q.has('suivi')) monSuivi();
     });
 })();

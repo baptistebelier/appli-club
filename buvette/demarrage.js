@@ -12,6 +12,12 @@
     ouvrir: BV.ouvrirLien,
     redessiner: BV.redessiner
   });
+  window.Socle.balle({
+    page: '.bv-page',
+    fixe: '.bv-flottant',
+    exclure: '[data-glisse], [data-balaye]',
+    faire: () => D.mode === 'live' && D.synchroniser(true)
+  });
   BV.apresDessin.push(() => D.mode === 'live' && window.Appareil.club(D.club));
   D.demarrer().then(
     () => {

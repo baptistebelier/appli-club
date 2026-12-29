@@ -15,8 +15,8 @@
   });
   D.demarrer().then(
     () => {
-      window.Lancement.fini();
       VE.dessiner(true);
+      window.Lancement.fini();
       D.lireAmis(); // lus d’avance : la page des amis est prête quand on y glisse
       if (!VE.premierLancement() || D.mode !== 'live') VE.lireInvitation();
     },

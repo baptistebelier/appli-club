@@ -36,6 +36,8 @@
     V.etat = 'pret';
     dessiner(premier ? 'vue' : 'direct');
   }
+  let relire = () => (V.etat === 'erreur' ? location.reload() : null);
+  window.Socle.balle({ page: '.sv-page', zone: '.sv', exclure: '.sv-nav', faire: () => relire() });
   async function demarrer() {
     if (!TID) {
       V.demo = true;
@@ -56,9 +58,11 @@
       if (!r) addEventListener('online', () => location.reload(), { once: true });
       return;
     }
-    let brut = null;
+    let brut = null,
+      f = null,
+      recu = null;
     const ouvrir = () => {
-      const f = new EventSource(base + '/events?diff=1&k=' + encodeURIComponent(CLE));
+      f = new EventSource(base + '/events?diff=1&k=' + encodeURIComponent(CLE));
       f.onmessage = ev => {
         const d = JSON.parse(ev.data);
         if (d.patch) {
@@ -72,6 +76,7 @@
         else return;
         V.horsLigne = false;
         poser(PI.copie(brut.state));
+        if (recu) recu();
       };
       f.onerror = () => {
         V.horsLigne = true;
@@ -79,6 +84,14 @@
       };
     };
     ouvrir();
+    // tirer pour relire : on repart d'un état complet, même si le direct s'est endormi
+    relire = () =>
+      new Promise(ok => {
+        recu = ok;
+        f.close();
+        brut = null;
+        ouvrir();
+      });
     setInterval(() => V.etat === 'pret' && dessiner('direct'), 30000);
   }
 

@@ -106,8 +106,11 @@
     );
   const ecrit = v => String(v).replace('.', ',');
   /* un nombre entre − et + ; il s'écrit aussi au clavier */
-  const pas = (nom, titre, v, { de = 0, a = 100000, par = 1, unite = '' } = {}) =>
-    `<div class="dj-nombre" data-pas-de="${de}" data-pas-a="${a}" data-pas-par="${par}"><span class="dj-pas__titre" id="dj-nombre-${nom}">${titre}</span><button class="bouton-picto" type="button" data-a="pasOffre" data-n="-1" aria-label="Moins">${P('moins')}</button><label class="dj-pas__valeur"><input name="${nom}" inputmode="decimal" autocomplete="off" aria-labelledby="dj-nombre-${nom}" value="${esc(ecrit(v))}" size="4">${unite ? `<span aria-hidden="true">${unite}</span>` : ''}</label><button class="bouton-picto" type="button" data-a="pasOffre" data-n="1" aria-label="Plus">${P('plus')}</button></div>`;
+  const pas = (nom, titre, v, { de = 0, a = 100000, par = 1, unite = '', aide = '' } = {}) =>
+    `<div class="dj-nombre" data-pas-de="${de}" data-pas-a="${a}" data-pas-par="${par}"><span class="dj-pas__titre" id="dj-nombre-${nom}">${titre}${aide ? `<small>${esc(aide)}</small>` : ''}</span><button class="bouton-picto" type="button" data-a="pasOffre" data-n="-1" aria-label="Moins">${P('moins')}</button><label class="dj-pas__valeur"><input name="${nom}" inputmode="decimal" autocomplete="off" aria-labelledby="dj-nombre-${nom}" value="${esc(ecrit(v))}" size="4">${unite ? `<span aria-hidden="true">${unite}</span>` : ''}</label><button class="bouton-picto" type="button" data-a="pasOffre" data-n="1" aria-label="Plus">${P('plus')}</button></div>`;
+  DJ.pas = pas;
+  DJ.nombre = nombre;
+  DJ.suivrePas = f => suivre(f);
   const DUREES = [60, 90, 120];
   const nomAuto = v =>
     `Cours ${v.joueurs === 1 ? 'individuel' : v.joueurs === 2 ? 'duo' : `collectif à ${v.joueurs},`} ${C.duree(v.duree)}`;
@@ -144,6 +147,11 @@
         ],
         x.par || (j > 1 && proche.par) || 'personne'
       )}</div>` +
+      pas('max', 'Places au maximum', Math.max(j, +x.max || 0), {
+        de: 1,
+        a: 60,
+        aide: 'Pour chaque séance réservée. Tu peux le changer séance par séance.'
+      }) +
       DJ.champ('nom', 'Nom', nom, { requis: true, max: 60 }) +
       DJ.segments(
         'sport',
@@ -221,6 +229,11 @@
         b.setAttribute('aria-checked', String(b.dataset.n === '5' ? large : !large && +b.dataset.n === v.joueurs))
       );
       montre('[data-plus-de-4]', large);
+      // jamais moins de places que d'élèves dans la formule
+      const z = f.elements.max.closest('.dj-nombre');
+      z.dataset.pasDe = v.joueurs;
+      if (nombre(v.max) < v.joueurs) f.elements.max.value = v.joueurs;
+      z.querySelector('button').disabled = !(nombre(f.elements.max.value) > v.joueurs);
       montre('[data-par]', v.joueurs > 1);
       montre('[data-autre-duree]', DJ.lire(f).duree === 'autre');
       if (f._auto && v.duree) f.elements.nom.value = nomAuto(v);
@@ -259,6 +272,7 @@
       suivant = +d.n > 0 ? (Math.floor(n / par + 1e-9) + 1) * par : (Math.ceil(n / par - 1e-9) - 1) * par;
     i.value = ecrit(Math.min(+z.dataset.pasA, Math.max(+z.dataset.pasDe, suivant)));
     suivre(z.closest('form'));
+    i.dispatchEvent(new Event('change', { bubbles: true }));
   };
   DJ.A.combienOffre = (d, b) => {
     const f = b.closest('form'),
@@ -285,6 +299,7 @@
         sport: v.sport,
         joueurs: v.joueurs,
         duree: v.duree,
+        max: Math.min(60, Math.max(v.joueurs, Math.round(nombre(v.max)) || 1)),
         par: v.joueurs > 1 ? v.par || 'seance' : 'seance'
       });
     }

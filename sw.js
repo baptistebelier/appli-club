@@ -1,6 +1,6 @@
 /* ---------- Service worker de l'appli du club : hors connexion + notifications push ----------
    Changer VERSION à chaque mise en ligne : l'ancien cache est supprimé à l'activation. */
-const VERSION = '2027-02-16-bande-calendriers';
+const VERSION = '2027-02-22-seance-partagee';
 /* /Dojo et /Vestiaire enregistrent ce même fichier avec « ?app=coach » et « ?app=vestiaire » : leur page et leurs fichiers à eux */
 const APPS = { coach: ['dojo', '/Dojo'], vestiaire: ['vestiaire', '/Vestiaire'], club: ['buvette', '/Buvette'] };
 const voulue = new URL(location.href).searchParams.get('app'),

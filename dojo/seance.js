@@ -29,7 +29,7 @@
       const infos = `<div class="carte dj-infos">
         <span class="dj-info">${P('horloge')}${esc(DJ.jourLong(x.d))} · ${esc(DJ.plage(x.h, x.dur))}</span>
         ${x.lieu ? `<span class="dj-info">${P('lieu')}${esc(x.lieu)}</span>` : ''}
-        <span class="dj-info">${P('groupe')}${esc(DJ.pluriel(M.eleves(x.g).length, 'élève'))}${x.g.max ? ' sur ' + x.g.max : ''}</span>
+        <span class="dj-info">${P('groupe')}${esc(DJ.pluriel(M.eleves(x.g).length, 'élève'))}</span>
         ${coach ? `<span class="dj-info">${P('joueur')}Avec ${esc(coach)}</span>` : ''}
       </div>`;
       const bilan = `<div class="carte dj-champ-bloc">
@@ -41,7 +41,7 @@
           ${DJ.carteSeance(x, false)}
           ${!x.annulee && M.eleves(x.g).some(k => !M.presences(x)[k]) ? `<div class="dj-pied" style="margin-top:var(--space-4)"><button class="bouton" type="button" data-a="tousPresents" data-id="${esc(x.id)}">${P('cocher')}<span class="bouton__nom">Tout le monde est présent</span></button></div>` : ''}
         </div>
-        <div class="pile">${infos}${DJ.blocReglements(x)}${bilan}
+        <div class="pile">${DJ.cartePlaces(x)}${infos}${DJ.blocReglements(x)}${bilan}
           <div class="dj-pied"><button class="bouton bouton--principal bouton--plein" type="button" data-a="enregistrerBilan" data-id="${esc(x.id)}">${P('crayon')}<span class="bouton__nom">Enregistrer le bilan</span></button></div>
         </div>
       </div>`;
@@ -72,7 +72,7 @@
     DJ.panneau(
       x.g.name || 'Séance',
       `<div class="panneau__actions">${action('bilan', 'crayon', 'Écrire le bilan', 'Ce qui a été travaillé')}</div>
-      <div class="panneau__actions">${action('reporter', 'reporter', 'Reporter', 'Les suivantes glissent d’autant')}${action('deplacer', 'fleche', 'Déplacer', 'Un autre jour ou une autre heure')}${action('remplacant', 'echange', 'Remplaçant', 'Un autre enseignant fait le cours')}</div>
+      <div class="panneau__actions">${action('reporter', 'reporter', 'Reporter', 'Les suivantes glissent d’autant')}${action('deplacer', 'fleche', 'Déplacer', 'Un autre jour ou une autre heure')}${action('remplacant', 'echange', 'Remplaçant', 'Un autre enseignant fait le cours')}${x.annulee || x.g.nv || !M.eleves(x.g).length ? '' : action('retirerDeLaSeance', 'joueur', 'Retirer un élève', x.g.once ? 'Sa place se libère' : 'Pour cette séance seulement')}</div>
       <div class="panneau__actions">${
         x.annulee
           ? action('retablir', 'recharger', 'Rétablir la séance', 'Elle revient au planning')

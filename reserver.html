@@ -9,7 +9,7 @@
 <!-- Pages publiques de /Dojo (21/12/2026), écrites de zéro : réservation sans compte en 3 étapes, Mes formules et
      Poser mes dates, annulation par le lien de l'e-mail, inscription à un collectif et désinscription.
      Adresses : ?c=<club>&k=<enseignant> ou ?n=<nom de la page>[&club=] ; ?annuler&c&id&t ; ?c&p&t (collectif) ;
-     ?desinscrire&c&p&k&d&t. Seulement le socle et reserver/. Serveur : /api/public/resa/*. -->
+     ?desinscrire&c&p&k&d&t ; ?c&s&t (séance partagée, ticket.js) ; ?retrait&c&i&k&t. Seulement le socle et reserver/. Serveur : /api/public/resa/*. -->
 <link rel="prefetch" as="image" id="rs-ko" href="buvette/ko/pret-a-jouer.webp">
 <link rel="preload" as="script" href="socle/formes-rs.js">
 <link rel="stylesheet" href="fonts/fonts.css">
@@ -19,15 +19,21 @@
 <link rel="stylesheet" href="socle/ambiance.css">
 <link rel="stylesheet" href="socle/cours.css">
 <link rel="stylesheet" href="socle/avis-eleves.css">
+<link rel="stylesheet" href="socle/autocollants.css">
+<link rel="stylesheet" href="socle/discussion.css">
+<link rel="stylesheet" href="socle/balle.css">
 <link rel="stylesheet" href="reserver/reserver.css">
+<link rel="stylesheet" href="reserver/ticket.css">
 <script src="socle/pictos.js"></script>
 <script src="socle/logos.js"></script>
 <script src="socle/socle.js"></script>
 <script src="socle/transitions.js"></script>
+<script src="socle/balle.js"></script>
 </head>
 <body>
 <div class="rs">
   <header class="entete rs-entete" id="rs-entete"></header>
+  <nav class="segments rs-onglets" id="rs-onglets" aria-label="Mon espace" hidden></nav>
   <section class="rs-prof" id="rs-prof" aria-label="Ton enseignant" hidden></section>
   <nav class="rs-parcours" id="rs-parcours" aria-label="Étapes" hidden></nav>
   <main class="rs-page" id="rs-page" tabindex="-1"></main>
@@ -41,6 +47,8 @@
 <script src="socle/avis-eleves.js"></script>
 <script src="reserver/mouvements.js"></script>
 <script src="reserver/seances.js"></script>
+<script src="reserver/suivi.js"></script>
+<script src="reserver/ticket.js"></script>
 <script src="reserver/reserver.js"></script>
 </body>
 </html>

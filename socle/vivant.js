@@ -1,5 +1,5 @@
 /* Socle /RAM — socle/vivant.js : ce qui rend /Dojo et /Pista vivantes (28/12/2026, les 65 animations choisies par Baptiste).
-   Ici, les neuf gestes communs et le guet ; ceux d'une appli sont dans dojo/vivant.js et pista/vivant.js (outils : effets.js).
+   Ici, les gestes communs et le guet ; ceux d'une appli sont dans dojo/vivant.js et pista/vivant.js (outils : effets.js).
    Les écrans n'en savent rien : on lit la page avant le dessin, on la relit après, et ce qui a changé s'anime.
      Vivant.suivre(nom, { avant(racine) → note, apres(racine, note, o) })   o : { meme, nouvel, premiere, vue }
      Vivant.tenir(nom, duree, jouer(racine, écoulé))   un dessin qui tombe pendant un mouvement le reprend où il en est
@@ -235,7 +235,7 @@
   doc.addEventListener(
     'click',
     e => {
-      if (!e.isTrusted || performance.now() - avale > 400) return;
+      if (!e.isTrusted || !avale || performance.now() - avale > 400) return;
       avale = 0; // le toucher qui finit un balayage n'ouvre rien
       e.preventDefault();
       e.stopPropagation();
@@ -248,167 +248,14 @@
       $$(r.sel, racine).forEach(l => l.dataset.balaye === 'glisse' || l.setAttribute('data-balaye', sens(l, r)))
     );
 
-  /* ---------- 57. tirer pour actualiser ---------- */
-  let actualiser = null,
-    tire = null;
-  const LOIN = 72;
-  const libre = e =>
-    actualiser &&
-    tel.matches &&
-    scrollY <= 0 &&
-    e.touches.length === 1 &&
-    !doc.querySelector('dialog[open], .squelette') &&
-    (!window.visualViewport || visualViewport.scale < 1.02) &&
-    e.target.closest(PAGE + ', .entete') &&
-    !e.target.closest(
-      '[data-glisse], [data-balaye="glisse"], .repertoire__alphabet, input, textarea, .discussion__fil'
-    );
-  doc.addEventListener(
-    'touchstart',
-    e => {
-      if (!tire && libre(e)) tire = { x: e.touches[0].clientX, y: e.touches[0].clientY, d: 0 };
-      else if (tire && !tire.va) finTirer(false);
-    },
-    { passive: true }
-  );
-  doc.addEventListener(
-    'touchmove',
-    e => {
-      if (!tire || tire.va) return;
-      const dx = Math.abs(e.touches[0].clientX - tire.x),
-        dy = e.touches[0].clientY - tire.y;
-      if (!tire.pris) {
-        if (dy < 0 || (dx > 10 && dx > dy)) return void (tire = null);
-        if (dy < 14) return;
-        if (scrollY > 0) return void (tire = null);
-        tire.pris = true;
-        tire.balle = doc.createElement('span');
-        tire.balle.className = 'balle-tiree';
-        tire.balle.setAttribute('aria-hidden', 'true');
-        tire.balle.innerHTML = BALLE;
-        tire.roule = 0.5;
-        tire.balle.style.top = `${solDe()}px`;
-        doc.body.append(tire.balle);
-      }
-      tire.d = Math.max(0, Math.min(120, (dy - 14) * 0.55));
-      suivreBalle(tire.d);
-    },
-    { passive: true }
-  );
-  const pageLibre = () => {
-    const p = doc.querySelector(PAGE); // une page qui porte un élément fixe ne se déplace pas : lui sauterait
-    return p && !p.querySelector('.dj-flottant, .di-composer') ? p : null;
-  };
-  /* la balle : sa couture est une seule courbe fermée posée sur une sphère ; elle passe derrière quand la balle roule */
-  const BALLE =
-      '<i></i><svg viewBox="-54 -54 108 108"><circle class="balle-tiree__feutre" r="48"/><path class="balle-tiree__bord"/><path class="balle-tiree__fil"/><circle class="balle-tiree__tour" r="48"/></svg>',
-    COUTURE = Array.from({ length: 97 }, (_, i) => {
-      const t = (i / 48) * Math.PI;
-      return [
-        0.72 * Math.cos(t) + 0.28 * Math.cos(3 * t),
-        0.72 * Math.sin(t) - 0.28 * Math.sin(3 * t),
-        0.898 * Math.sin(2 * t)
-      ];
+  /* ---------- 57. tirer pour actualiser : la balle est dans socle/balle.js ---------- */
+  const actualiser = faire =>
+    S.balle({
+      page: PAGE,
+      fixe: '.dj-flottant, .di-composer',
+      exclure: '[data-glisse], [data-balaye="glisse"]',
+      faire
     });
-  function rouler(balle, tour) {
-    const cx = Math.cos(tour),
-      sx = Math.sin(tour);
-    let d = '',
-      leve = true;
-    for (const [x, y, z] of COUTURE) {
-      const X = x * 0.8776 - y * 0.4794, // posée un peu de travers (0,5 radian)
-        Y = x * 0.4794 + y * 0.8776;
-      if (Y * sx + z * cx < -0.02) {
-        leve = true;
-        continue;
-      }
-      d += `${leve ? 'M' : 'L'}${(X * 45).toFixed(1)} ${((Y * cx - z * sx) * 45).toFixed(1)}`;
-      leve = false;
-    }
-    balle.querySelectorAll('path').forEach(p => p.setAttribute('d', d));
-  }
-  /* le sol : le haut du contenu, sous l'en-tête, qui lui ne bouge pas ; la balle vit dans l'espace qui s'ouvre */
-  function solDe() {
-    const p = doc.querySelector(PAGE),
-      tete = p && p.querySelector('.entete'),
-      bas = tete ? tete.getBoundingClientRect().bottom : 0,
-      suite = p && [...p.children].map(x => x.getBoundingClientRect()).find(x => x.height && x.top >= bas - 1);
-    return Math.max(0, suite ? suite.top - 6 : bas);
-  }
-  /* d : la page est descendue de d ; h : la balle est à h au-dessus d'elle ; e : elle s'écrase */
-  function poserBalle(balle, d, h, e) {
-    balle.style.transform = `translate(-50%, ${d}px)`;
-    balle.lastChild.style.transform = `translateY(${-h}px) scale(${1 + e}, ${1 - e})`;
-    balle.style.opacity = Math.min(1, d / 50);
-    balle.firstChild.style.transform = `scale(${1 - h / 60})`;
-    balle.firstChild.style.opacity = d < 20 ? 0 : 0.26 * (1 - h / 46);
-  }
-  function suivreBalle(d) {
-    poserBalle(tire.balle, d, 0, 0);
-    rouler(tire.balle, (tire.roule = 0.5 + d / 21));
-    tire.balle.toggleAttribute('data-pret', d >= LOIN * 0.55 + 12);
-    const p = pageLibre();
-    if (p && !reduit()) p.style.transform = d ? `translateY(${d}px)` : '';
-  }
-  async function finTirer(va) {
-    const t = tire,
-      page = pageLibre();
-    if (!t.pris) return void (tire = null);
-    t.va = true;
-    const pose = 72;
-    if (va) {
-      // elle rebondit sur la page tant que la réponse n'est pas là, en roulant un tour toutes les 1,6 s
-      const debut = performance.now(),
-        bond = 540;
-      let image = 0;
-      const sauter = quand => {
-        const dt = Math.max(0, quand - debut),
-          u = (Math.max(0, dt - 160) % bond) / bond,
-          bord = dt < 160 ? 1 : Math.min(u, 1 - u),
-          d = t.d + (pose - t.d) * Math.min(1, dt / 160);
-        poserBalle(t.balle, d, 128 * u * (1 - u), bord < 0.09 ? 0.16 * (1 - bord / 0.09) : 0);
-        rouler(t.balle, t.roule + dt / 260);
-        if (page) page.style.transform = `translateY(${d}px)`;
-        image = requestAnimationFrame(sauter);
-      };
-      if (reduit()) poserBalle(t.balle, pose, 0, 0);
-      else image = requestAnimationFrame(sauter);
-      const attend = ms => new Promise(ok => setTimeout(ok, ms));
-      await Promise.all([
-        Promise.race([Promise.resolve().then(actualiser), attend(8000)]).catch(() => {}),
-        attend(reduit() ? 0 : 1240)
-      ]);
-      cancelAnimationFrame(image);
-      poserBalle(t.balle, pose, 0, 0);
-      t.d = pose;
-    }
-    const p = pageLibre();
-    if (page) page.style.transform = '';
-    if (p) {
-      p.style.transform = '';
-      an(p, [{ transform: `translateY(${t.d}px)` }, { transform: 'none' }], 280);
-    }
-    const range = () => t.balle.remove(),
-      x = an(
-        t.balle,
-        [{ transform: `translate(-50%, ${t.d}px)` }, { transform: 'translate(-50%, 0)', opacity: 0 }],
-        280,
-        {
-          e: 'ease-in',
-          f: 'both'
-        }
-      );
-    if (x) x.finished.then(range, range);
-    else range();
-    tire = null;
-  }
-  ['touchend', 'touchcancel'].forEach(n =>
-    doc.addEventListener(
-      n,
-      () => tire && !tire.va && finTirer(n === 'touchend' && !!tire.pris && tire.balle.hasAttribute('data-pret')),
-      { passive: true }
-    )
-  );
 
   /* ---------- 58. annuler : l'anneau du temps qui reste ---------- */
   doc.addEventListener('message-pose', e => {
@@ -624,7 +471,7 @@
 
   S.vivant = {
     suivre: (nom, g) => guets.set(nom, g),
-    actualiser: f => (actualiser = f),
+    actualiser,
     tenir,
     enVue,
     enHauteur,
