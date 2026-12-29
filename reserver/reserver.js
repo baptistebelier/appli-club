@@ -264,6 +264,7 @@
       );
     else p.innerHTML = html;
     S.init(p);
+    S.transitions.preparer(); // les mois d'à côté suivent ce qui vient de changer
     if (garde) {
       const vise =
         cle &&
@@ -276,10 +277,10 @@
     scrollTo(0, 0);
   };
   /* l'attente a la forme de l'écran qui arrive, sans picto ni texte ; tout paraît d'un coup (data-attend, reserver.css) */
-  const charge = (nom = '') => {
+  const charge = (nom = '', sansBouton = false) => {
     page(
       S.squelette('choix') +
-        (nom
+        (nom && !sansBouton
           ? `<div class="rs-action rs-action--attend" aria-hidden="true">${'<span class="os"></span>'.repeat(nom === 'lien-presence' ? 2 : 1)}</div>`
           : ''),
       nom
@@ -782,19 +783,35 @@
   /* le mois affiché n'est pas encore tout lu : la suite arrive d'elle-même, le mois se complète sous les yeux */
   let lecture = false;
   async function completer() {
-    if (lecture || !encore() || E.fin > finMois(E.mois)) return;
+    if (lecture || !encore() || E.fin > finMois(moisPlus(E.mois, 1))) return;
     lecture = true;
+    const ouvert = () => E.o.jours.find(j => libresLe(j.d, E.droit || E.choix).length),
+      vide = !ouvert();
     try {
       await suite();
+      // rien n'était libre jusque-là : on ouvre au premier mois qui a un horaire
+      if (vide && ouvert()) E.mois = ouvert().d.slice(0, 7);
     } catch (e) {
       return S.message({ etat: 'erreur', titre: e.message });
     } finally {
       lecture = false;
     }
-    if (etape === 'dates') dessiner();
+    if (etape === 'dates') M.mois(dessiner);
   }
+  /* le mois d'à côté, prêt derrière le bord (et lu d'avance : completer) */
+  S.transitions.voisines(n => {
+    const g = $('#rs-page [data-genre="dates"]');
+    if (!g) return '';
+    const garde = E.mois;
+    E.mois = moisPlus(garde, n);
+    try {
+      return calendrier(E.droit || E.choix);
+    } finally {
+      E.mois = garde;
+    }
+  });
   const fleche = n =>
-    `<button class="bouton-picto bouton-picto--plat" type="button" data-a="mois" data-v="${n}" aria-label="Mois ${n < 0 ? 'd’avant' : 'd’après'}"${
+    `<button class="bouton-picto bouton-picto--plat" type="button" data-a="mois" data-v="${n}" data-pas="${n}" aria-label="Mois ${n < 0 ? 'd’avant' : 'd’après'}"${
       (n < 0 ? E.mois > iso(new Date()).slice(0, 7) : finMois(E.mois) < dernier() || encore()) ? '' : ' disabled'
     }>${P(n < 0 ? 'gauche' : 'droite')}</button>`;
   function calendrier(x) {
@@ -803,7 +820,7 @@
       auj = iso(new Date()),
       nb = +finMois(E.mois).slice(8),
       attend = encore() && E.fin <= finMois(E.mois);
-    return `<section class="rs-carte rs-cal" aria-label="Choisis un jour"${attend ? ' aria-busy="true"' : ''}><div class="rs-cal__tete">${fleche(-1)}<h2 class="rs-cal__titre" aria-live="polite">${maj(MOIS[m - 1])} ${a}</h2>${fleche(1)}</div><div class="rs-cal__grille">${[1, 2, 3, 4, 5, 6, 0].map(j => `<span class="rs-cal__nom" aria-hidden="true">${JOURS[j].slice(0, 3)}</span>`).join('')}${Array.from(
+    return `<section class="rs-carte rs-cal" aria-label="Choisis un jour"${attend ? ' aria-busy="true"' : ''}><div class="rs-cal__tete">${fleche(-1)}<h2 class="rs-cal__titre" aria-live="polite">${maj(MOIS[m - 1])} ${a}</h2>${fleche(1)}</div><div class="rs-cal__grille" data-periode="${E.mois}" data-genre="dates">${[1, 2, 3, 4, 5, 6, 0].map(j => `<span class="rs-cal__nom" aria-hidden="true">${JOURS[j].slice(0, 3)}</span>`).join('')}${Array.from(
       { length: nb },
       (_, i) => {
         const d = plus(un, i),
@@ -1079,6 +1096,7 @@
   function aller(e) {
     etape = e;
     if (e === 'mesFormules') return mesFormules();
+    if (e === 'seances') return mesSeances();
     if (e === 'connexion') return connexion();
     dessiner();
   }
@@ -1174,19 +1192,18 @@
   }
 
   /* ---------- fichier d'agenda (.ics), fait sur l'appareil ---------- */
-  function agenda() {
-    const r = E.fait,
-      o = E.o,
-      dur = E.choix.duree || 60;
+  function agenda(cours = E.fait.cours, x = E.choix) {
+    const o = E.o,
+      dur = x.duree || 60;
     const f = (d, t) =>
       d.replace(/-/g, '') + 'T' + String(Math.floor(t / 60)).padStart(2, '0') + String(t % 60).padStart(2, '0') + '00';
-    const ev = r.cours
+    const ev = cours
       .map(
         (c, i) =>
           `BEGIN:VEVENT\r\nUID:resa-${Date.now()}-${i}@riseandmove\r\nDTSTAMP:${new Date().toISOString().replace(/[-:]/g, '').slice(0, 15)}Z\r\nDTSTART;TZID=Europe/Paris:${f(c.d, c.t)}\r\nDTEND;TZID=Europe/Paris:${f(
             c.d,
             c.t + dur
-          )}\r\nSUMMARY:${E.choix.nom} avec ${prenomDe(o.coach)}\r\nLOCATION:${o.club}\r\n${c.annuler ? `DESCRIPTION:Annuler : ${location.origin}${c.annuler}\r\n` : ''}END:VEVENT`
+          )}\r\nSUMMARY:${x.nom} avec ${prenomDe(o.coach)}\r\nLOCATION:${o.club}\r\n${c.annuler ? `DESCRIPTION:Annuler : ${location.origin}${c.annuler}\r\n` : ''}END:VEVENT`
       )
       .join('\r\n');
     const blob = new Blob([`BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//RAM//Dojo//FR\r\n${ev}\r\nEND:VCALENDAR\r\n`], {
@@ -1203,6 +1220,7 @@
      Le serveur répond la même chose que l'adresse soit connue ou non ; la preuve ne vaut que pour ces pages. */
   const ADRESSE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
   const relireMoi = async () => {
+    E.seances = null; // relues au prochain « Mes séances »
     if (E.demo) return;
     E.moi = await appel(`moi?c=${encodeURIComponent(E.c)}&k=${encodeURIComponent(E.k)}`).catch(() => E.moi);
     if (E.moi) habiller(E.moi.apparence);
@@ -1429,7 +1447,7 @@
       nom = m.nom || ((m.fiches || [])[0] || {}).nom || 'Mon compte';
     panneau(
       'Mon compte',
-      `<div class="rs-coach rs-moi"><span class="avatar rs-avatar">${m.avatar ? '<img src="/api/public/resa/avatar" alt="">' : esc(initiales(nom))}</span><div class="ligne__textes"><p class="rs-carte__titre">${esc(nom)}</p><p class="rs-carte__sous">${esc(m.email || '')}</p></div></div><div class="rs-gestes">${etape === 'mesFormules' ? '' : bouton(m.verifie ? 'Mes formules' : 'Confirmer mon adresse', m.verifie ? 'agenda' : 'message', { classe: 'bouton--surface rs-large', a: 'mesFormules' })}${bouton('Changer de compte', 'joueur', { classe: 'bouton--surface rs-large', a: 'autreAdresse' })}${bouton('Se déconnecter', 'sortie', { classe: 'bouton--discret rs-large', a: 'deconnexion' })}</div>${m.session ? '<p class="rs-texte rs-petit">Te déconnecter ici te déconnecte aussi de tes applis dans ce navigateur.</p>' : ''}`
+      `<div class="rs-coach rs-moi"><span class="avatar rs-avatar">${m.avatar ? '<img src="/api/public/resa/avatar" alt="">' : esc(initiales(nom))}</span><div class="ligne__textes"><p class="rs-carte__titre">${esc(nom)}</p><p class="rs-carte__sous">${esc(m.email || '')}</p></div></div><div class="rs-gestes">${etape === 'mesFormules' ? '' : bouton(m.verifie ? 'Mes formules' : 'Confirmer mon adresse', m.verifie ? 'joueur' : 'message', { classe: 'bouton--surface rs-large', a: 'mesFormules' })}${m.verifie && etape !== 'seances' ? bouton('Mes séances', 'agenda', { classe: 'bouton--surface rs-large', a: 'mesSeances' }) : ''}${bouton('Changer de compte', 'joueur', { classe: 'bouton--surface rs-large', a: 'autreAdresse' })}${bouton('Se déconnecter', 'sortie', { classe: 'bouton--discret rs-large', a: 'deconnexion' })}</div>${m.session ? '<p class="rs-texte rs-petit">Te déconnecter ici te déconnecte aussi de tes applis dans ce navigateur.</p>' : ''}`
     );
   }
 
@@ -1480,6 +1498,8 @@
       nom = (m.fiches[0] || {}).nom || m.nom || 'Connecté',
       // une ligne : la toucher ouvre « Mon compte » (changer de compte, se déconnecter)
       qui = `<button class="rs-carte rs-coach rs-qui" type="button" data-a="compte" aria-label="Mon compte, ${esc(nom)}"><span class="avatar rs-avatar">${m.avatar ? '<img src="/api/public/resa/avatar" alt="">' : esc(initiales(nom))}</span><span class="ligne__textes"><span class="rs-carte__titre">${esc(nom)}</span><span class="rs-carte__sous">${esc(m.email)}</span></span>${P('droite', 'ligne__chevron')}</button>`;
+    const versSeances = `<button class="ligne rs-choix" type="button" data-a="mesSeances">${P('agenda')}<span class="ligne__textes"><span class="ligne__titre">Mes séances</span><span class="ligne__detail">À venir et déjà faites</span></span>${P('droite', 'ligne__chevron')}</button>`;
+    vueSeances.lire().catch(() => {}); // prêtes si on les ouvre
     let principal = false;
     page(
       grille(
@@ -1492,7 +1512,7 @@
                     classe = principal ? 'bouton--surface' : 'bouton--principal';
                   if (d.reste > 0) principal = true;
                   return `<article class="rs-droit"><div class="rs-droit__tete"><h2 class="rs-resume__titre">${esc(d.nom)}</h2><p class="rs-droit__reste">${d.reste > 0 ? `<b>${d.reste}</b> à placer` : 'Tout est placé'}</p></div>${
-                    d.t === 'abo' ? '' : C.ronds(total, d.faites + prevues)
+                    d.t === 'abo' ? '' : C.ronds(total, d.faites, 0, prevues)
                   }<p class="rs-resume__detail">${[
                     plusieurs ? esc(f.nom) : '',
                     `${d.faites} faite${d.faites > 1 ? 's' : ''}`,
@@ -1520,12 +1540,46 @@
                 .join('')}</div><p class="rs-texte rs-petit">Annulation gratuite jusqu’à 24 h avant.</p>`
             : ''
         }`,
-        qui,
+        qui + versSeances,
         droits.length
           ? bouton('Prendre une nouvelle formule', 'plus', { classe: 'bouton--surface rs-large', a: 'formule' })
           : ''
       )
     );
+  }
+  /* ---------- Mes séances : à venir et déjà faites (seances.js) ---------- */
+  const vueSeances = window.MesSeances({
+    S,
+    E,
+    M,
+    P,
+    esc,
+    dt,
+    iso,
+    plus,
+    maj,
+    jourLong,
+    MOIS,
+    JOURS,
+    prenomDe,
+    entete,
+    page,
+    charge,
+    bouton,
+    vide,
+    appel,
+    agenda: (l, x) => agenda(l, x),
+    panneau: (...x) => panneau(...x),
+    ronds: (...x) => C.ronds(...x),
+    droit: (fid, k) => (((E.moi.fiches || []).find(f => f.id === fid) || {}).droits || []).find(d => d.k === k),
+    ici: () => etape === 'seances',
+    aller: () => aller('seances')
+  });
+  function mesSeances(garde) {
+    S.fermer($('#rs-panneau'));
+    if (!E.moi || !E.moi.verifie) return connexion();
+    etape = 'seances';
+    return vueSeances.ouvrir(garde);
   }
   const seance = id => E.moi.fiches.flatMap(f => f.cours || []).find(c => c.id === id);
   function demanderAnnulation(id) {
@@ -1549,6 +1603,7 @@
     }
     S.fermer($('#rs-panneau'));
     S.message({ etat: 'reussi', titre: 'Cours annulé' });
+    if (etape === 'seances') return mesSeances(true);
     mesFormules();
   }
 
@@ -2111,13 +2166,14 @@
       E.versAvis = E.changer = false;
       return mesFormules();
     }
+    if (Object.hasOwn(vueSeances.A, quoi)) return vueSeances.A[quoi](a.dataset.v);
     if (quoi === 'formule') return ((E.droit = null), aller('formule'));
     if (quoi === 'agenda') return agenda();
     if (quoi === 'partager') return partager();
     if (quoi === 'formulaire') return ((E.formulaire = true), dessiner());
     if (quoi === 'mois') {
       E.mois = moisPlus(E.mois, +a.dataset.v);
-      return M.mois(+a.dataset.v, dessiner);
+      return M.mois(dessiner);
     }
     if (quoi === 'repeter')
       try {
@@ -2217,31 +2273,6 @@
       }
   });
 
-  /* le doigt balaie le calendrier : le mois d'après ou d'avant, comme les flèches */
-  let doigt = null;
-  $('#rs-page').addEventListener(
-    'touchstart',
-    e => {
-      const t = e.touches[0];
-      doigt = e.touches.length === 1 && e.target.closest('.rs-cal') ? { x: t.clientX, y: t.clientY } : null;
-    },
-    { passive: true }
-  );
-  $('#rs-page').addEventListener(
-    'touchend',
-    e => {
-      if (!doigt) return;
-      const t = e.changedTouches[0],
-        dx = t.clientX - doigt.x,
-        dy = t.clientY - doigt.y;
-      doigt = null;
-      if (Math.abs(dx) < 48 || Math.abs(dx) < 2 * Math.abs(dy)) return;
-      const f = $(`.rs-cal__tete [data-v="${dx < 0 ? 1 : -1}"]`);
-      if (f && !f.disabled) f.click();
-    },
-    { passive: true }
-  );
-
   if (q.get('v') && (mode === 'resa' || mode === 'collectif')) lienConfirmation();
   else if (mode === 'lien') lienMail();
   else if (mode === 'annuler') annulation();
@@ -2251,5 +2282,6 @@
     demarrerResa().then(() => {
       // retour par le lien de l'e-mail (adresse confirmée) : directement Mes formules
       if (q.has('formules') && E.moi && E.moi.verifie) mesFormules();
+      if (q.has('seances')) mesSeances();
     });
 })();

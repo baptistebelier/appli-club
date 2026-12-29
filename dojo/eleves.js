@@ -157,6 +157,7 @@
       ['balle', 'Sport', f.sport],
       ['etoile', 'Niveau', f.lvl ? String(f.lvl) : ''],
       ['joueur', 'Main', f.hand === 'G' ? 'Gauche' : f.hand === 'D' ? 'Droite' : ''],
+      ['etoile', 'Son avis', DJ.avisDe(k)],
       ['envoyer', 'E-mail', f.mail],
       ['message', 'Téléphone', f.tel],
       ['agenda', 'Fiche créée le', DJ.dateCreation(k)],

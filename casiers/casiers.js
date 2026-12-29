@@ -204,6 +204,11 @@
       );
     }
   };
+  window.Socle.transitions.voisines(n => {
+    const c = VE.S.vue === 'casier' && V.casier(D.etat, VE.S.id),
+      m = VE.decaler(moisVu || D.auj(), 'mois', n);
+    return c ? `<div data-periode="${m.slice(0, 7)}">${VE.mois(c, m, D.auj())}</div>` : '';
+  });
   A.moisCasier = d => {
     moisVu = VE.decaler(moisVu || D.auj(), 'mois', +d.n);
     VE.redessiner();

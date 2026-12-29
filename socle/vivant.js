@@ -14,10 +14,9 @@
     T = S.transitions,
     { an, trace, pop, poser, rect, vu, reduit, REBOND, CHUTE } = fx,
     P = S.picto,
-    $$ = (sel, el = doc) => [...el.querySelectorAll(sel)],
-    ICI = doc.currentScript.src;
+    $$ = (sel, el = doc) => [...el.querySelectorAll(sel)];
   const tel = matchMedia('(max-width: 767px)');
-  const image = nom => new URL(`../buvette/ko/${nom}.webp`, ICI).href;
+  const image = nom => S.adresse(`buvette/ko/${nom}.webp`);
   const essayer = f => {
     try {
       return f();
@@ -286,7 +285,9 @@
         tire.balle = doc.createElement('span');
         tire.balle.className = 'balle-tiree';
         tire.balle.setAttribute('aria-hidden', 'true');
-        tire.balle.innerHTML = '<i></i>';
+        tire.balle.innerHTML = BALLE;
+        tire.roule = 0.5;
+        tire.balle.style.top = `${solDe()}px`;
         doc.body.append(tire.balle);
       }
       tire.d = Math.max(0, Math.min(120, (dy - 14) * 0.55));
@@ -298,9 +299,53 @@
     const p = doc.querySelector(PAGE); // une page qui porte un élément fixe ne se déplace pas : lui sauterait
     return p && !p.querySelector('.dj-flottant, .di-composer') ? p : null;
   };
+  /* la balle : sa couture est une seule courbe fermée posée sur une sphère ; elle passe derrière quand la balle roule */
+  const BALLE =
+      '<i></i><svg viewBox="-54 -54 108 108"><circle class="balle-tiree__feutre" r="48"/><path class="balle-tiree__bord"/><path class="balle-tiree__fil"/><circle class="balle-tiree__tour" r="48"/></svg>',
+    COUTURE = Array.from({ length: 97 }, (_, i) => {
+      const t = (i / 48) * Math.PI;
+      return [
+        0.72 * Math.cos(t) + 0.28 * Math.cos(3 * t),
+        0.72 * Math.sin(t) - 0.28 * Math.sin(3 * t),
+        0.898 * Math.sin(2 * t)
+      ];
+    });
+  function rouler(balle, tour) {
+    const cx = Math.cos(tour),
+      sx = Math.sin(tour);
+    let d = '',
+      leve = true;
+    for (const [x, y, z] of COUTURE) {
+      const X = x * 0.8776 - y * 0.4794, // posée un peu de travers (0,5 radian)
+        Y = x * 0.4794 + y * 0.8776;
+      if (Y * sx + z * cx < -0.02) {
+        leve = true;
+        continue;
+      }
+      d += `${leve ? 'M' : 'L'}${(X * 45).toFixed(1)} ${((Y * cx - z * sx) * 45).toFixed(1)}`;
+      leve = false;
+    }
+    balle.querySelectorAll('path').forEach(p => p.setAttribute('d', d));
+  }
+  /* le sol : le haut du contenu, sous l'en-tête, qui lui ne bouge pas ; la balle vit dans l'espace qui s'ouvre */
+  function solDe() {
+    const p = doc.querySelector(PAGE),
+      tete = p && p.querySelector('.entete'),
+      bas = tete ? tete.getBoundingClientRect().bottom : 0,
+      suite = p && [...p.children].map(x => x.getBoundingClientRect()).find(x => x.height && x.top >= bas - 1);
+    return Math.max(0, suite ? suite.top - 6 : bas);
+  }
+  /* d : la page est descendue de d ; h : la balle est à h au-dessus d'elle ; e : elle s'écrase */
+  function poserBalle(balle, d, h, e) {
+    balle.style.transform = `translate(-50%, ${d}px)`;
+    balle.lastChild.style.transform = `translateY(${-h}px) scale(${1 + e}, ${1 - e})`;
+    balle.style.opacity = Math.min(1, d / 50);
+    balle.firstChild.style.transform = `scale(${1 - h / 60})`;
+    balle.firstChild.style.opacity = d < 20 ? 0 : 0.26 * (1 - h / 46);
+  }
   function suivreBalle(d) {
-    tire.balle.style.transform = `translate(-50%, ${d}px)`;
-    tire.balle.firstChild.style.transform = `rotate(${d * 3}deg)`;
+    poserBalle(tire.balle, d, 0, 0);
+    rouler(tire.balle, (tire.roule = 0.5 + d / 21));
     tire.balle.toggleAttribute('data-pret', d >= LOIN * 0.55 + 12);
     const p = pageLibre();
     if (p && !reduit()) p.style.transform = d ? `translateY(${d}px)` : '';
@@ -310,26 +355,31 @@
       page = pageLibre();
     if (!t.pris) return void (tire = null);
     t.va = true;
-    const pose = 52;
+    const pose = 72;
     if (va) {
-      // elle rebondit sur place tant que la réponse n'est pas là
-      const saute = reduit()
-        ? null
-        : t.balle.animate(
-            [
-              { transform: `translate(-50%, ${pose}px) scale(1.15, 0.85)`, easing: 'ease-out' },
-              { transform: `translate(-50%, ${pose - 26}px)`, offset: 0.5, easing: 'ease-in' },
-              { transform: `translate(-50%, ${pose}px) scale(1.15, 0.85)` }
-            ],
-            { duration: 460, iterations: Infinity }
-          );
-      if (page && !reduit()) page.style.transform = `translateY(${pose}px)`;
+      // elle rebondit sur la page tant que la réponse n'est pas là, en roulant un tour toutes les 1,6 s
+      const debut = performance.now(),
+        bond = 540;
+      let image = 0;
+      const sauter = quand => {
+        const dt = Math.max(0, quand - debut),
+          u = (Math.max(0, dt - 160) % bond) / bond,
+          bord = dt < 160 ? 1 : Math.min(u, 1 - u),
+          d = t.d + (pose - t.d) * Math.min(1, dt / 160);
+        poserBalle(t.balle, d, 128 * u * (1 - u), bord < 0.09 ? 0.16 * (1 - bord / 0.09) : 0);
+        rouler(t.balle, t.roule + dt / 260);
+        if (page) page.style.transform = `translateY(${d}px)`;
+        image = requestAnimationFrame(sauter);
+      };
+      if (reduit()) poserBalle(t.balle, pose, 0, 0);
+      else image = requestAnimationFrame(sauter);
       const attend = ms => new Promise(ok => setTimeout(ok, ms));
       await Promise.all([
         Promise.race([Promise.resolve().then(actualiser), attend(8000)]).catch(() => {}),
-        attend(reduit() ? 0 : 920)
+        attend(reduit() ? 0 : 1240)
       ]);
-      if (saute) saute.cancel();
+      cancelAnimationFrame(image);
+      poserBalle(t.balle, pose, 0, 0);
       t.d = pose;
     }
     const p = pageLibre();
@@ -339,10 +389,15 @@
       an(p, [{ transform: `translateY(${t.d}px)` }, { transform: 'none' }], 280);
     }
     const range = () => t.balle.remove(),
-      x = an(t.balle, [{ transform: `translate(-50%, ${t.d}px)` }, { transform: 'translate(-50%, -48px)' }], 240, {
-        e: 'ease-in',
-        f: 'both'
-      });
+      x = an(
+        t.balle,
+        [{ transform: `translate(-50%, ${t.d}px)` }, { transform: 'translate(-50%, 0)', opacity: 0 }],
+        280,
+        {
+          e: 'ease-in',
+          f: 'both'
+        }
+      );
     if (x) x.finished.then(range, range);
     else range();
     tire = null;

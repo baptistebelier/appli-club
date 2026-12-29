@@ -177,7 +177,7 @@ body { background: var(--c-background); }
 .dj-regler__ligne { padding-inline: 0; gap: var(--space-2); }
 .dj-regler__quoi { flex: 1; min-width: 0; display: flex; align-items: center; gap: var(--space-2); min-height: var(--size-tap); padding: 0; border: 0; background: none; color: inherit; text-align: left; cursor: pointer; }
 .dj-regler__rang { display: grid; place-items: center; width: 2rem; height: 2rem; flex: none; border-radius: 50%; background: var(--c-sunken); font: var(--t-petit-fort); font-variant-numeric: tabular-nums; }
-.dj-regler__rang[data-recu] { background: var(--c-structure); color: var(--c-on-structure); }
+.dj-regler__rang[data-recu] { background: var(--c-structure-accent); color: var(--c-on-primary); }
 .dj-regler__rang .picto { width: 1rem; height: 1rem; }
 /* une case par séance : faite (coche), posée (son jour), à poser (plus) */
 .dj-cases { display: grid; grid-template-columns: repeat(var(--col, 5), minmax(0, 1fr)); gap: var(--space-1); }

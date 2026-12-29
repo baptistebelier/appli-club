@@ -76,7 +76,8 @@ button.dj-semaine__jour > b { font: var(--t-corps-fort); }
 button.dj-semaine__jour[aria-current="date"] > span { color: inherit; }
 button.dj-semaine__jour[aria-pressed="true"] { background: var(--c-structure-raised); color: var(--c-on-structure); }
 button.dj-semaine__jour[aria-pressed="true"] > span { color: var(--c-on-structure-secondary); }
-.dj-semaine__col[data-ici] { background: var(--c-sunken); border-radius: var(--radius-inner); }
+.dj-semaine__col[data-ici] { background: var(--c-sunken); }
+.dj-semaine__col[data-ici]:not([data-conge]) { border-radius: var(--radius-inner); }
 .dj-semaine--sigles .dj-bloc { align-items: center; justify-content: center; padding: 0; text-align: center; }
 .dj-semaine--sigles .dj-bloc b { font-size: 0.75rem; hyphens: none; -webkit-hyphens: none; overflow-wrap: normal; }
 /* trois jours à la fois : sept colonnes d'un tiers, les heures restent à gauche */
@@ -276,3 +277,7 @@ button.dj-semaine__jour[aria-pressed="true"] > span { color: var(--c-on-structur
   .dj-entete__outils > .bouton--surface { width: var(--size-tap); height: var(--size-tap); flex: none; padding: 0; justify-content: center; }
   .dj-entete__outils > .bouton--surface > .bouton__nom { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 }
+
+/* demander un avis : le nom à gauche, la case à droite */
+.dj-a-demander .case { display: flex; justify-content: space-between; gap: 0.75rem; padding: 0.625rem var(--space-4); }
+.reglages .dj-tous, .dj-tous { align-self: flex-start; width: fit-content; }

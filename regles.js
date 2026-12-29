@@ -736,6 +736,28 @@
       .sort((a, b) => a.du - b.du);
   }
 
+  /* tournois et animations /Pista du club un jour donné (publications « jatour » et « jaint ») : le planning de /Dojo les
+     montre et la réservation en ligne les bloque, avec les mêmes heures. Sans heure de fin : huit heures pour un tournoi,
+     trois pour une animation. fixe : l'heure de début est connue ;
+     renvoie [{ p, du, au, fixe }] en minutes depuis minuit, dans l'ordre de la journée */
+  function tournoisDu(posts, iso) {
+    return (posts || [])
+      .filter(p => p && /^ja(tour|int)$/.test(p.kind) && p.ja && p.d && !p.arch && iso >= p.d && iso <= (p.d2 || p.d))
+      .map(p => {
+        const du = hhmmMin(p.ja.time) || 9 * 60;
+        let au = hhmmMin(p.ja.fin);
+        if (!au || au <= du) au = Math.min(24 * 60 - 1, du + (p.ja.ani || p.kind === 'jaint' ? 180 : 480));
+        return { p, du, au, fixe: !!hhmmMin(p.ja.time) };
+      })
+      .sort((a, b) => a.du - b.du);
+  }
+  /* ce qu'ils retirent à la réservation : [[début, fin]]. Un tournoi sans heure de début prend toute la journée ; un tournoi
+     interne sans heure s'étale sur des semaines et ne bloque rien */
+  const tournoisPris = (posts, iso) =>
+    tournoisDu(posts, iso)
+      .filter(x => x.fixe || x.p.kind === 'jatour')
+      .map(x => (x.fixe ? [x.du, x.au] : [0, 24 * 60]));
+
   /* cycles d'un groupe : g.cycles = [{ id, nom, offre, n, pay: [numéros de séance], dates: [AAAA-MM-JJ] }]. Une séance
      appartient à un cycle par sa date : le compte ne dépend plus du créneau ni de la date de fin du groupe.
      Une séance passée n'est « faite » que si quelqu'un a été noté présent ; sans appel, elle est « à vérifier ».
@@ -989,6 +1011,8 @@
     RANKS,
     plagesLibres,
     creneauxDu,
+    tournoisDu,
+    tournoisPris,
     hhmmMin,
     chanRegle,
     chanOuvert,

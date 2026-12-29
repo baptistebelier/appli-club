@@ -104,6 +104,23 @@
       nettoie(g);
     });
   };
+  /* supprimer une séance : elle, son appel et son bilan quittent la base. Un cours ponctuel part en entier ; un groupe garde ses
+     autres dates. Le serveur suit : l'achat d'une réservation en ligne pas encore réglé, la date d'un cours ouvert aux inscriptions */
+  M.effacer = x => {
+    const g0 = x.g,
+      coll = M.coll(g0),
+      s = M.seance(g0, x.d);
+    if (s) D.supprimer('seance', s.id || M.idSeance(g0, x.d));
+    if (D.get('brouillon', M.idSeance(g0, x.d))) D.supprimer('brouillon', M.idSeance(g0, x.d));
+    if (g0.once) return D.supprimer(coll, g0.id);
+    D.modifier(coll, g0.id, g => {
+      retire(g, x.d);
+      ['loc', 'att', 'abs', 'resp'].forEach(k => g[k] && delete g[k][x.d]);
+      if (g.cancel) g.cancel = g.cancel.filter(d => d !== x.d);
+      nettoie(g);
+      ['att', 'abs', 'resp', 'cancel'].forEach(k => g[k] && !Object.keys(g[k]).length && delete g[k]);
+    });
+  };
   /* reporter de n semaines : cette séance et les suivantes glissent d'autant (thèmes et cycles compris) */
   M.reporter = (x, semaines) => {
     const g0 = x.g,

@@ -179,6 +179,19 @@
         ? `<button class="bouton bouton--surface bouton--plein pi-agenda" type="button" data-a="agendaGoogle">${P('agenda')}<span class="bouton__nom">Envoyer vers Google Agenda</span></button>`
         : '')
   };
+  /* le mois (ou la saison) d'à côté, prêt derrière le bord */
+  window.Socle.transitions.voisines(n => {
+    if (PI.S.vue !== 'calendrier') return '';
+    const garde = { mois: SC.mois, saison: SC.saison },
+      v = PI.affichage('calendrier');
+    if (v === 'c' && !SC.ouvert) SC.saison += n;
+    else SC.mois = decaler(moisVu(), n);
+    try {
+      return CAL[v]();
+    } finally {
+      Object.assign(SC, garde);
+    }
+  });
   PI.A.moisCal = d => {
     SC.mois = d.m || decaler(moisVu(), +d.n);
     if (d.ouvre) {

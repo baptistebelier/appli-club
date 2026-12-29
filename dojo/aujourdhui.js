@@ -96,22 +96,11 @@
      /Pista les publie dans le club (publications « jatour » et « jaint ») : ici on les lit, sans rien y écrire */
   M.tournois = jour =>
     D.reunir(() =>
-      D.liste('post')
-        .filter(p => /^ja(tour|int)$/.test(p.kind) && p.ja && p.d && !p.arch && jour >= p.d && jour <= (p.d2 || p.d))
-        .map(p => {
-          const lire = window.REGLES.hhmmMin,
-            du = lire(p.ja.time) || 9 * 60;
-          let au = lire(p.ja.fin);
-          if (!au || au <= du) au = Math.min(24 * 60 - 1, du + (p.ja.ani || p.kind === 'jaint' ? 180 : 480));
-          return {
-            p,
-            id: p.id,
-            du,
-            au,
-            fixe: !!lire(p.ja.time), // sans heure de début : un tournoi « de la journée »
-            nom: String(p.title || '').replace(/<[^>]*>/g, '') || (p.ja.ani ? 'Animation' : 'Tournoi')
-          };
-        })
+      window.REGLES.tournoisDu(D.liste('post'), jour).map(x => ({
+        ...x, // sans heure de début (fixe faux) : un tournoi « de la journée »
+        id: x.p.id,
+        nom: String(x.p.title || '').replace(/<[^>]*>/g, '') || (x.p.ja.ani ? 'Animation' : 'Tournoi')
+      }))
     ).sort((a, b) => a.du - b.du);
   const ETAT_TOURNOI = { open: 'Inscriptions ouvertes', drawn: 'Tirage fait', live: 'En cours', done: 'Terminé' };
   DJ.ligneTournoi = x =>
@@ -428,6 +417,35 @@
       g.cancel = (g.cancel || []).filter(c => c !== x.d);
       if (!g.cancel.length) delete g.cancel;
     });
+  };
+  DJ.A.supprimerSeance = async d => {
+    const x = M.trouver(d.id);
+    if (!x) return;
+    const note = Object.keys(M.presences(x)).length || (x.s && (x.s.recap || x.s.theme));
+    const ok = await DJ.confirmer({
+      titre: 'Supprimer la séance ?',
+      texte: [
+        `${x.g.name || 'Cours'}, ${DJ.quand(x.d).toLowerCase()} à ${x.h}. Elle est effacée pour de bon : tu ne pourras pas la rétablir.`,
+        note ? 'Son appel et son bilan partent avec elle.' : '',
+        !x.annulee && x.d >= DJ.auj() && M.eleves(x.g).length
+          ? 'Personne n’est prévenu : pour prévenir, annule-la d’abord.'
+          : ''
+      ]
+        .filter(Boolean)
+        .join(' '),
+      oui: 'Supprimer la séance',
+      non: 'Garder la séance',
+      danger: true
+    });
+    if (!ok) return;
+    // sa page n'existe plus : le planning prend sa place, le retour n'y ramène pas
+    if (DJ.S.vue === 'seance')
+      await new Promise(fini => {
+        addEventListener('hashchange', () => setTimeout(fini), { once: true });
+        location.replace('#/planning');
+      });
+    M.effacer(x);
+    window.Socle.message({ etat: 'reussi', titre: 'Séance supprimée' });
   };
   DJ.A.bilan = d => DJ.aller('seance', d.id);
 })();

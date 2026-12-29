@@ -370,79 +370,14 @@
   });
 
   /* ---------- écran TV ---------- */
-  const OUI = [
-    ['shadows', 'Ombres'],
-    ['borders', 'Contours'],
-    ['deco', 'Bandes décoratives']
-  ];
-  /* les polices de l'écran TV : chargées seulement quand on ouvre cette page */
-  const polices = () => {
-    if (document.querySelector('link[data-polices-tv]')) return;
-    const l = document.createElement('link');
-    Object.assign(l, { rel: 'stylesheet', href: '/fonts/fonts.css' });
-    l.dataset.policesTv = '';
-    document.head.append(l);
-  };
-  const styleApercu = v =>
-    `--tv-fond:${v.cobg};--tv-carte:${v.coprimary};--tv-accent:${v.coaccent};--tv-second:${v.coaccent2};--tv-police:'${E.LOOK_FONTS[v.font] || 'Anton'}'`;
-  const attrApercu = v => ({
-    fond: v.bg,
-    angles: v.corners,
-    titres: v.style,
-    ombres: v.shadows ? 'oui' : '',
-    contours: v.borders ? 'oui' : '',
-    deco: v.deco ? 'oui' : ''
-  });
   const tv = p => {
-    polices();
-    const couleurs = Object.assign({}, E.RAM_COLORS, p.colors || {}),
-      depart = Object.assign({}, E.DEFAULT_LOOK, p.look || {});
-    H.COULEURS.forEach(([k]) => (depart['co' + k] = String(couleurs[k]).toLowerCase()));
-    OUI.forEach(([k]) => (depart[k] = !!depart[k]));
-    const v = R.valeurs('tv', depart),
-      sigle = image(p.logoLight || p.logo);
-    return `<form data-garde="tv" class="pi-reglage">
-      ${R.bloc(
-        'Aperçu',
-        `<div class="pi-apercu-tv" style="${esc(styleApercu(v))}"${Object.entries(attrApercu(v))
-          .map(([k, x]) => ` data-${k}="${esc(x)}"`)
-          .join(
-            ''
-          )} aria-label="Aperçu de l’écran TV" role="img"><div class="pi-apercu-tv__tete"><b><span>Open de padel</span></b>${sigle ? `<img src="${esc(sigle)}" alt="">` : ''}</div>${[
-          ['Terrain 1', 'Garnier – Dubois', '4 2'],
-          ['Terrain 2', 'Roux – Richard', '6 3']
-        ]
-          .map(([t, n, s]) => `<div class="pi-apercu-tv__match"><small>${t}</small><span>${n}</span><b>${s}</b></div>`)
-          .join('')}</div>`
-      )}
-      ${R.bloc(
-        'Couleurs',
-        `<div class="carte pi-couleurs">${H.COULEURS.map(([k, n]) => `<label class="pi-teinte"><input type="color" name="co${k}" value="${esc(v['co' + k])}"><span>${n}</span></label>`).join('')}</div>`
-      )}
-      ${R.bloc(
-        'Style',
-        `<div class="carte reglages__champs">${PI.choix('font', 'Police des titres', Object.entries(E.LOOK_FONTS), v.font)}${PI.choix('style', 'Titres', H.TITRES, v.style)}${PI.choix('bg', 'Arrière-plan', H.FONDS, v.bg)}${PI.choix('corners', 'Angles', H.ANGLES, v.corners)}</div>`
-      )}
-      ${R.bloc(
-        'Détails',
-        `<div class="reglages__groupe">${OUI.map(([k, n]) => `<label class="ligne-reglage"><span class="ligne-reglage__nom">${n}</span><span class="interrupteur"><input type="checkbox" role="switch" name="${k}"${v[k] ? ' checked' : ''}><span class="interrupteur__piste"><span class="interrupteur__bouton"></span></span></span></label>`).join('')}</div>`
-      )}
+    const v = R.valeurs('tv', PI.ecranTV.depart(p));
+    return `<form data-garde="tv" class="pi-reglage">${PI.ecranTV.vue(v, { logo: image(p.logoLight || p.logo), club: p.club })}
       <p class="t-petit t-second">${NOUVEAU}</p>
       ${R.barre('tv')}</form>`;
   };
-  document.addEventListener('saisie', ev => {
-    if (ev.detail.nom !== 'tv') return;
-    const a = ev.target.querySelector('.pi-apercu-tv');
-    a.style.cssText = styleApercu(ev.detail.v);
-    Object.assign(a.dataset, attrApercu(ev.detail.v));
-  });
   R.garder('tv', async v => {
-    const colors = Object.assign({}, (prefs || {}).colors),
-      look = Object.assign({}, (prefs || {}).look);
-    H.COULEURS.forEach(([k]) => (colors[k] = v['co' + k]));
-    ['font', 'style', 'bg', 'corners'].forEach(k => (look[k] = v[k]));
-    OUI.forEach(([k]) => (look[k] = !!v[k]));
-    await garderPrefs({ colors, look });
+    await garderPrefs(PI.ecranTV.rendre(prefs || {}, v));
     return { titre: 'Écran TV enregistré', detail: 'Ton prochain tournoi le reprendra.' };
   });
 

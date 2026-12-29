@@ -4,7 +4,7 @@
    Ce que les écrans déclarent, et rien d'autre :
      data-periode="2026-12-21"  la grille d'une semaine, d'un mois ; data-genre si la vue change (jour, semaine)
      data-pas="-1" / "1"        les flèches de cette période : le balayage au doigt les touche
-     data-titre-periode         le titre qui change avec elle (sinon, celui de l'en-tête)
+     voisines(sens => html)     l'appli dessine la période d'à côté : elle attend derrière le bord, le doigt l'amène
      data-rang="2026-12-21"     une rangée (jour, semaine) que l'on retrouve d'une vue à l'autre ; data-choisi : la rangée en cours
      data-ligne="nom"           une carte à suivre comme une ligne de liste
      data-fantomes              où poser les doubles, quand le style d'une appli ne vaut que dans sa racine
@@ -161,7 +161,7 @@
   /* ---------- ce que la personne vient de faire ---------- */
   let pas = 0, // une flèche de période touchée
     filtre = 0, // un filtre touché : la liste se range (jamais pendant la frappe d'une recherche)
-    doigt = null; // une période balayée : { dx, t }
+    doigt = null; // une période balayée : { v, t }
   doc.addEventListener(
     'click',
     e => {
@@ -172,9 +172,13 @@
   );
   doc.addEventListener('input', () => (filtre = 0), true);
 
-  /* ---------- 1. la semaine glisse dans le bon sens ---------- */
-  /* La grille passe derrière les bords de sa boîte (Baptiste, 28/12/2026). C'est la boîte qui coupe, sans bouger : animer
-     une coupe en même temps qu'un glissement ne marche pas dans Safari, qui joue le glissement à part et oublie la coupe. */
+  /* ---------- 1. les périodes forment une bande ---------- */
+  /* Baptiste, 29/12/2026 : « le calendrier d'après est déjà là, caché derrière le cadre, et je l'amène en le faisant
+     glisser ». La période affichée a donc ses deux voisines posées à sa gauche et à sa droite : tout glisse d'un seul
+     bloc, au doigt comme à la flèche, et rien n'apparaît. Au lâcher, l'appli dessine la nouvelle période exactement là
+     où sa copie se trouvait, et la bande finit sa course.
+     Une appli dit comment dessiner la voisine : voisines(sens => le HTML de l'écran un pas plus loin, ou '').
+     C'est la boîte qui coupe, sans bouger : animer une coupe en même temps qu'un glissement ne marche pas dans Safari. */
   function boiteDe(el) {
     let b = el.parentElement;
     while (b && !b.hasAttribute('data-ecran') && b !== doc.body) {
@@ -196,88 +200,192 @@
       setTimeout(() => c.classList.remove('coupe-boite', 'coupe-page'), ms)
     );
   }
+  const laGrille = (zone = doc) => zone.querySelector('[data-periode]');
+  const fleche = sens => doc.querySelector(`[data-pas="${sens}"]:not([disabled])`);
   const decale = x => ({ transform: `translateX(${x}px)` });
-  /* le double de l'ancien mois glisse dans une fenêtre fixe, aux dimensions de la boîte */
-  function fenetre(h, copie, r, el) {
+  /* l'écart d'une période à la suivante : la voisine commence là où la boîte coupe */
+  const ecartDe = (el, r) => {
     const b = boiteDe(el),
-      q = b
-        ? b.getBoundingClientRect()
-        : { left: r.left - 16, top: r.top - 16, width: r.width + 32, height: r.height + 32 };
-    Object.assign(h.style, {
-      left: q.left + 'px',
-      top: q.top + 'px',
-      width: q.width + 'px',
-      height: q.height + 'px',
-      borderRadius: b ? getComputedStyle(b).borderRadius : 0,
-      overflow: 'hidden',
-      isolation: 'isolate',
-      background: 'none', // la carte autour ne bouge pas
-      boxShadow: 'none',
-      border: 0
-    });
-    Object.assign(copie.style, {
-      position: 'absolute',
-      left: r.left - q.left + 'px',
-      top: r.top - q.top + 'px',
-      width: r.width + 'px',
-      height: r.height + 'px',
-      margin: 0
-    });
+      q = b && b.getBoundingClientRect();
+    return r.width + Math.max(16, q ? q.right - r.right : 0, q ? r.left - q.left : 0);
+  };
+
+  /* les voisines, dessinées d'avance dès que l'écran est au calme ; jamais périmées : chaque dessin les refait */
+  const dessinent = [];
+  let pretes = {},
+    calmes = 0;
+  function copier(el) {
+    [el, ...$$('[id], [name]', el)].forEach(x => ['id', 'name'].forEach(k => x.removeAttribute(k)));
+    ['data-periode', 'data-genre', 'data-choisi', 'style'].forEach(k => el.removeAttribute(k));
+    el.classList.add('bande-copie');
+    el.setAttribute('aria-hidden', 'true');
+    el.inert = true;
+    return el;
   }
+  function voisine(sens) {
+    if (sens in pretes) return pretes[sens];
+    const ici = laGrille();
+    let el = null;
+    if (ici && fleche(sens))
+      for (const f of dessinent) {
+        const h = essayer(() => f(sens));
+        if (!h) continue;
+        const t = doc.createElement('template');
+        t.innerHTML = h;
+        el = laGrille(t.content);
+        if (
+          el &&
+          (el.dataset.periode === ici.dataset.periode || (el.dataset.genre || '') !== (ici.dataset.genre || ''))
+        )
+          el = null;
+        break;
+      }
+    return (pretes[sens] = el && copier(doc.importNode(el, true)));
+  }
+  function preparer() {
+    pretes = {};
+    clearTimeout(calmes);
+    if (dessinent.length && laGrille() && matchMedia('(any-pointer: coarse)').matches)
+      calmes = setTimeout(() => {
+        voisine(-1);
+        calmes = setTimeout(() => voisine(1), 40);
+      }, 160);
+  }
+
+  /* la bande en place : el (la vraie), ses copies [{ n, x }] à leur écart, et ce qui la fait glisser */
+  let bande = null,
+    tour = 0; // une course en remplace une autre
+  const xDe = el => new DOMMatrixReadOnly(getComputedStyle(el).transform).m41;
+  function poserCopie(el, n, x, r, tenu) {
+    Object.assign(n.style, {
+      position: 'absolute',
+      left: 0,
+      top: 0,
+      width: r.width + 'px',
+      margin: 0,
+      boxSizing: 'border-box',
+      transform: 'none'
+    });
+    el.after(n);
+    const q = n.getBoundingClientRect();
+    n.style.left = r.left - tenu + x - q.left + 'px';
+    n.style.top = r.top - q.top + 'px';
+  }
+  function enlever() {
+    if (!bande) return;
+    const { el, copies, trains } = bande;
+    bande = null;
+    trains.forEach(a => a.cancel());
+    copies.forEach(c => c.n.remove());
+    el.style.transform = el.style.marginBottom = '';
+  }
+  /* au doigt : la bande se monte autour de la période affichée, là où elle en est de sa course */
+  function monter(el) {
+    const x = xDe(el);
+    enlever();
+    arreter('periode');
+    tour++;
+    couper(el, 60000); // d'abord la boîte : c'est elle qui sert de repère aux copies
+    const r = el.getBoundingClientRect(),
+      L = ecartDe(el, r);
+    bande = {
+      el,
+      copies: [],
+      trains: [],
+      L,
+      x0: x,
+      h: r.height,
+      bas: parseFloat(getComputedStyle(el).marginBottom) || 0
+    };
+    [-1, 1].forEach(sens => {
+      const n = voisine(sens);
+      if (!n) return;
+      poserCopie(el, n, sens * L, r, 0);
+      bande.copies.push({ n, x: sens * L, h: n.offsetHeight });
+    });
+    return bande;
+  }
+  /* la hauteur suit le doigt : ce qui vient sous le calendrier monte ou descend avec lui, sans saut */
+  const hauteurA = (b, x) => {
+    const c = b.copies.find(y => Math.sign(y.x) === -Math.sign(x));
+    return c ? b.h + (c.h - b.h) * Math.min(1, Math.abs(x) / b.L) : b.h;
+  };
+  function tirer(x) {
+    const b = bande,
+      h = hauteurA(b, x);
+    Object.assign(b.el.style, decale(x));
+    b.copies.forEach(c => Object.assign(c.n.style, decale(x)));
+    b.el.style.marginBottom = Math.abs(h - b.h) > 0.5 ? b.bas + h - b.h + 'px' : '';
+  }
+
+  /* la fin de course part à la vitesse du doigt (px par ms), jamais plus, puis se pose doucement */
+  const GLISSADE = 640;
+  const elan = (reste, vitesse) => {
+    const pente = Math.min(1.9, Math.max(1, (vitesse * GLISSADE) / Math.max(1, reste)));
+    return `cubic-bezier(0.36, ${(0.36 * pente).toFixed(3)}, 0.36, 1)`;
+  };
   const periode = {
     avant: (zone, { cloner }) => {
-      const el = zone.querySelector('[data-periode]');
+      const el = laGrille(zone);
       if (!el) return null;
-      const tenu = el.style.transform;
-      if (tenu) el.style.transform = '';
-      const r = el.getBoundingClientRect(),
-        dx = doigt && recent(doigt.t, 900) ? doigt.dx : 0;
-      if (tenu) el.style.transform = tenu;
+      // une bande encore en route : la suivante repart d'où elle est, avec ses copies
+      const x = xDe(el),
+        haut = el.getBoundingClientRect().height + (parseFloat(getComputedStyle(el).marginBottom) || 0),
+        au = doigt && recent(doigt.t, 900) ? doigt : null,
+        suite = bande && bande.el === el && !au ? bande.copies.map(c => ({ n: c.n, x: c.x })) : [];
+      enlever();
+      const r = el.getBoundingClientRect();
       return {
         el: !cloner ? el : recent(pas, 900) ? el.cloneNode(true) : null,
-        hote: el.parentElement,
         r,
+        L: ecartDe(el, r),
+        haut,
+        suite,
         v: el.dataset.periode,
         genre: el.dataset.genre || '',
-        dx
+        dx: x,
+        vitesse: au ? au.v : 0
       };
     },
     apres: (zone, a, { calme }) => {
-      const el = zone.querySelector('[data-periode]');
+      const el = laGrille(zone);
       if (!el || el.dataset.periode === a.v || (el.dataset.genre || '') !== a.genre) return false;
       doigt = null;
       if (calme || !visible(a.r)) return true;
       const sens = el.dataset.periode > a.v ? 1 : -1,
-        L = a.r.width + 16;
-      arreter('periode');
-      if (a.el) {
-        a.el.style.transform = '';
-        const h = fantome('periode', a.el, a.r, a.hote);
-        fenetre(h, a.el, a.r, el);
-        anime(a.el, [decale(a.dx), decale(-sens * L)], 280, { fill: 'both' });
-        setTimeout(() => effacer('periode', h), 290);
-      }
-      tenir('periode', zone, 280, (z, dt) => {
-        const e = z.querySelector('[data-periode]'),
-          t = z.querySelector('[data-titre-periode]') || z.parentElement.querySelector('.entete__titre');
+        { L } = a,
+        easing = elan(L - Math.abs(a.dx), a.vitesse),
+        copies = a.suite
+          .concat(a.el && a.el !== el ? { n: copier(a.el), x: 0 } : [])
+          .map(c => ({ n: c.n, x: c.x - sens * L }))
+          .filter(c => Math.abs(c.x) < 3 * L);
+      const moi = ++tour;
+      tenir('periode', zone, GLISSADE, (z, dt) => {
+        const e = laGrille(z);
         if (!e) return;
-        couper(e, 300 - dt);
-        anime(e, [decale(sens * L + a.dx), decale(0)], 280, { delay: -dt });
-        if (t)
-          anime(
-            t,
-            [
-              { opacity: 0, transform: `translateX(${sens * 20}px)` },
-              { opacity: 1, transform: 'none' }
-            ],
-            200,
-            { delay: -dt }
-          );
+        // après les autres mouvements, avant l'image : ils ne comptent pas les copies parmi leurs lignes
+        queueMicrotask(() => {
+          if (moi !== tour || !e.isConnected || bande) return;
+          couper(e, GLISSADE + 460 - dt); // plus long que la course : un appareil lent finit en retard
+          const r = e.getBoundingClientRect(),
+            bas = parseFloat(getComputedStyle(e).marginBottom) || 0,
+            o = { delay: -dt, easing },
+            course = [decale(sens * L + a.dx), decale(0)];
+          copies.forEach(c => poserCopie(e, c.n, c.x, r, 0));
+          const trains = [e, ...copies.map(c => c.n)].map(n => anime(n, course, GLISSADE, o));
+          if (Math.abs(a.haut - r.height - bas) > 1)
+            trains.push(
+              anime(e, [{ marginBottom: a.haut - r.height + 'px' }, { marginBottom: bas + 'px' }], GLISSADE, o)
+            );
+          const b = (bande = { el: e, copies, trains, L, x0: 0, h: r.height, bas }),
+            fin = () => bande === b && enlever();
+          trains[0].finished.then(fin, () => 0);
+        });
       });
       return true;
     }
   };
-  /* au doigt : la grille suit, puis touche la flèche du même côté. Le défilement vertical reste au navigateur
+  /* au doigt : la bande suit, puis touche la flèche du même côté. Le défilement vertical reste au navigateur
      (touch-action dans composants.css) ; une zone qui défile déjà sur le côté garde son geste. */
   let suivi = null;
   const defileSurCote = (el, fin) => {
@@ -287,7 +395,6 @@
     }
     return false;
   };
-  const fleche = sens => doc.querySelector(`[data-pas="${sens}"]:not([disabled])`);
   doc.addEventListener('pointerdown', e => {
     if (suivi?.pris && !e.isPrimary) return; // un second doigt n'interrompt pas la glissade
     suivi = null;
@@ -299,24 +406,31 @@
       e.target.closest('[data-glisse], .ligne-glisse, input, select, textarea')
     )
       return;
-    if (!defileSurCote(e.target, el)) suivi = { id: e.pointerId, x: e.clientX, y: e.clientY, t: e.timeStamp, dx: 0 };
+    if (!defileSurCote(e.target, el))
+      suivi = { id: e.pointerId, x: e.clientX, y: e.clientY, t: e.timeStamp, dx: 0, traces: [] };
   });
-  const laGrille = () => doc.querySelector('[data-periode]');
   doc.addEventListener('pointermove', e => {
     if (!suivi || e.pointerId !== suivi.id) return;
     const dx = e.clientX - suivi.x,
-      dy = e.clientY - suivi.y;
+      dy = e.clientY - suivi.y,
+      el = laGrille();
     if (!suivi.pris) {
       if (Math.abs(dy) > 12 && Math.abs(dy) > Math.abs(dx)) return void (suivi = null);
       if (Math.abs(dx) < 10 || Math.abs(dx) < 1.5 * Math.abs(dy)) return;
       suivi.pris = true;
+      suivi.x += 10 * Math.sign(dx); // la bande part sous le doigt, sans rattraper les premiers pixels
+      suivi.base = el && !reduit() ? monter(el).x0 : 0;
     }
-    // rien de ce côté : la grille résiste
-    suivi.dx = fleche(dx < 0 ? 1 : -1) ? dx : dx / 4;
-    const el = laGrille();
+    const doux = e.clientX - suivi.x;
+    suivi.traces = suivi.traces.filter(p => e.timeStamp - p[0] < 90).concat([[e.timeStamp, doux]]);
+    // rien de ce côté : la bande résiste
+    const x = suivi.base + doux;
+    suivi.dx = !x || fleche(x < 0 ? 1 : -1) ? x : x / 4;
     if (!el || reduit()) return;
+    if (!bande || bande.el !== el) monter(el); // l'écran a été redessiné sous le doigt
+    suivi.dx = Math.max(-bande.L, Math.min(bande.L, suivi.dx));
     couper(el, 60000); // jusqu'à ce que le doigt se lève
-    Object.assign(el.style, decale(suivi.dx));
+    tirer(suivi.dx);
   });
   function lacher(e, annule) {
     const s = suivi;
@@ -325,21 +439,39 @@
     if (!s.pris) return;
     const el = laGrille(),
       b = fleche(s.dx < 0 ? 1 : -1),
-      vite = Math.abs(s.dx) / Math.max(1, e.timeStamp - s.t) > 0.5,
-      assez = Math.abs(s.dx) > Math.min(90, innerWidth / 4) || (vite && Math.abs(s.dx) > 24);
+      [d0, x0] = s.traces[0] || [e.timeStamp, 0],
+      // la vitesse au lâcher : celle des 90 dernières millisecondes, dans le sens du geste
+      v = ((e.clientX - s.x - x0) * Math.sign(s.dx)) / Math.max(16, e.timeStamp - d0),
+      assez = v > -0.2 && (Math.abs(s.dx) > Math.min(90, innerWidth / 4) || (v > 0.3 && Math.abs(s.dx) > 16));
     const revenir = () => {
-      const g = laGrille();
-      if (!g || !g.style.transform) return;
-      g.style.transform = '';
-      couper(g, 220);
-      anime(g, [decale(s.dx), decale(0)], 200);
+      const b1 = bande;
+      if (!b1 || !b1.el.style.transform) return;
+      const h = hauteurA(b1, s.dx) - b1.h;
+      couper(b1.el, 780);
+      b1.el.style.transform = b1.el.style.marginBottom = '';
+      b1.trains = [b1.el, ...b1.copies.map(c => c.n)].map(n => {
+        n.style.transform = 'none';
+        return anime(n, [decale(s.dx), decale(0)], 320, { easing: 'cubic-bezier(0.36, 0.5, 0.36, 1)' });
+      });
+      b1.el.style.transform = '';
+      if (Math.abs(h) > 1)
+        b1.trains.push(anime(b1.el, [{ marginBottom: b1.bas + h + 'px' }, { marginBottom: b1.bas + 'px' }], 320));
+      b1.trains[0].finished.then(
+        () => {
+          if (bande !== b1) return;
+          enlever();
+          preparer();
+        },
+        () => 0
+      );
     };
-    if (el) couper(el, 800);
+    if (el) couper(el, 900);
     if (annule || !b || !assez) return revenir();
-    doigt = { dx: reduit() ? 0 : s.dx, t: performance.now() };
+    doigt = { v: Math.max(0, v), t: performance.now() };
+    const tenue = bande;
     b.click();
-    // l'écran n'a pas changé (déjà au bout) : la grille revient
-    setTimeout(() => el && el.isConnected && revenir(), 500);
+    // l'écran n'a pas changé (déjà au bout) : la bande revient
+    setTimeout(() => tenue && bande === tenue && revenir(), 500);
   }
   doc.addEventListener('pointerup', e => lacher(e, false));
   doc.addEventListener('pointercancel', e => lacher(e, true));
@@ -696,7 +828,7 @@
   /* rend ce qui a été animé : { periode, filtre, fiche… } */
   function apres(zone, a, vue, { nouvel = false } = {}) {
     const fait = {};
-    const finir = () => ((affichee = (colonnes(zone) || {}).nom || ''), fait);
+    const finir = () => ((affichee = (colonnes(zone) || {}).nom || ''), preparer(), fait);
     if (!a || zone.querySelector('.squelette')) return finir();
     const o = { ...a.o, calme: reduit() },
       meme = a.vue === vue && !nouvel;
@@ -712,6 +844,8 @@
     avant,
     apres,
     relier: (nom, x) => liens.set(nom, x),
+    voisines: f => dessinent.push(f),
+    preparer,
     tenir,
     arreter,
     fantome,

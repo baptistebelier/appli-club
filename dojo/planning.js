@@ -7,10 +7,12 @@
     P = DJ.P,
     B = DJ.B,
     esc = DJ.esc;
-  const S = (DJ.S.plan = { vue: '', jour: '', tous: false });
+  const S = (DJ.S.plan = { vue: '', jour: '', touche: '', tous: false });
   const vue = () => S.vue || 'semaine';
   const jour = () => S.jour || DJ.auj();
   const lundi = () => DJ.lundi(jour());
+  /* le jour qui ressort dans la semaine : celui qu'on vient de toucher, sinon aujourd'hui. Une autre semaine n'en a pas */
+  const marque = () => S.touche || (lundi() === DJ.lundi(DJ.auj()) ? DJ.auj() : '');
   const qui = () => (S.tous ? 'tous' : 'moi');
 
   function titre() {
@@ -155,9 +157,9 @@
           const n = DJ.date(d).getDate(),
             c = DJ.congeDu(d),
             nom = trois ? DJ.maj(B.jour(d)) : tel ? DJ.maj(B.jour(d))[0] : B.jour(d).slice(0, 3),
-            attrs = `class="dj-semaine__jour" data-rang="${d}"${d === jour() ? ' data-choisi' : ''}${c ? ` data-conge title="${esc(c.nom || 'Vacances')}"` : ''}${d === DJ.auj() ? ' aria-current="date"' : ''}`;
+            attrs = `class="dj-semaine__jour" data-rang="${d}"${d === marque() ? ' data-choisi' : ''}${c ? ` data-conge title="${esc(c.nom || 'Vacances')}"` : ''}${d === DJ.auj() ? ' aria-current="date"' : ''}`;
           return toucher
-            ? `<button type="button" ${attrs} data-a="planTouche" data-id="${d}" aria-pressed="${d === jour()}" aria-label="${esc(DJ.jourLong(d))}"><span>${nom}</span><b>${n}</b></button>`
+            ? `<button type="button" ${attrs} data-a="planTouche" data-id="${d}" aria-pressed="${d === marque()}" aria-label="${esc(DJ.jourLong(d))}"><span>${nom}</span><b>${n}</b></button>`
             : `<span ${attrs}>${nom} ${n}</span>`;
         })
         .join('');
@@ -216,7 +218,7 @@
           d === DJ.auj() && minNow >= h0 * 60 && minNow <= h1 * 60
             ? `<i class="dj-maintenant" style="top:${y(minNow)}" aria-hidden="true"></i>`
             : '';
-        return `<div class="dj-semaine__col" data-rang="${d}" data-jour="${d}"${toucher && d === jour() ? ' data-ici' : ''} data-h0="${h0}" data-h1="${h1}"${DJ.congeDu(d) ? ' data-conge' : ''} style="height:${haut}">${traits.join('')}${blocsT}${bloques}${blocs}${ligneHeure}</div>`;
+        return `<div class="dj-semaine__col" data-rang="${d}" data-jour="${d}"${toucher && d === marque() ? ' data-ici' : ''} data-h0="${h0}" data-h1="${h1}"${DJ.congeDu(d) ? ' data-conge' : ''} style="height:${haut}">${traits.join('')}${blocsT}${bloques}${blocs}${ligneHeure}</div>`;
       })
       .join('');
     // tournois sans heure de début (tournois internes sur plusieurs semaines) : au-dessus de la grille
@@ -265,8 +267,9 @@
   }
   /* sous la grille du téléphone : le jour touché, en entier */
   function jourEntier() {
-    const j = jour(),
-      l = M.partout(j, j, qui()),
+    const j = marque();
+    if (!j) return B.page('<p class="dj-libre">Touche un jour pour le voir en entier.</p>');
+    const l = M.partout(j, j, qui()),
       n = l.filter(x => !x.annulee).length,
       conge = DJ.congeDu(j),
       tournois = M.tournois(j),
@@ -341,6 +344,19 @@
         : `<button class="bouton-picto" type="button" data-a="nouveau" aria-label="Nouveau">${P('plus')}</button>`,
     corps: () => barre() + (vue() === 'jour' ? vueJour() : vueSemaine())
   };
+
+  /* la semaine (ou le jour) d'à côté, prête derrière le bord */
+  window.Socle.transitions.voisines(n => {
+    if (DJ.S.vue !== 'planning') return '';
+    const garde = { jour: S.jour, touche: S.touche };
+    S.jour = DJ.plus(jour(), (vue() === 'jour' ? 1 : 7) * n);
+    S.touche = '';
+    try {
+      return vue() === 'jour' ? vueJour() : vueSemaine();
+    } finally {
+      Object.assign(S, garde);
+    }
+  });
 
   document.addEventListener('choix', ev => {
     if (!ev.target.closest('[data-choix="plan-vue"]')) return;
@@ -629,15 +645,16 @@
   });
 
   DJ.A.planJour = d => {
-    S.jour = d.id;
+    S.jour = S.touche = d.id;
     DJ.redessiner();
   };
   DJ.A.planPas = d => {
+    S.touche = '';
     S.jour = DJ.plus(jour(), (vue() === 'jour' ? 1 : 7) * +d.n);
     DJ.redessiner();
   };
   DJ.A.planAuj = () => {
-    S.jour = '';
+    S.jour = S.touche = '';
     DJ.redessiner();
   };
   DJ.A.planTouche = DJ.A.planJour;

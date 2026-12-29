@@ -73,25 +73,16 @@
     if (!E.d) return attente();
     const d = E.d,
       v = R.valeurs('avis-google', { google: d.reglages.google });
+    const demander = `<a class="bouton bouton--principal bouton--plein" href="#/reglage/avis-demande">${P('envoyer')}<span class="bouton__nom">Demander un avis</span></a><div class="reglages__groupe">${DJ.envoiAuto('avis')}</div>`;
     return `${
       d.n
-        ? `<div class="av-pile">${A.bilan(d)}<div class="av-carte av-liste">${d.l.map(a => A.rangee(a, M.nom(D.moi).split(' ')[0], pied(a))).join('')}</div></div>`
+        ? `<div class="av-pile">${A.bilan(d)}${demander}<div class="av-carte av-liste">${d.l.map(a => A.rangee(a, M.nom(D.moi).split(' ')[0], pied(a))).join('')}</div></div>`
         : DJ.etat(
             'etoile',
             'Pas encore d’avis',
             'Tes élèves notent tes cours depuis /Buvette, ta page de réservation ou l’e-mail de demande.'
-          )
+          ) + demander
     }${R.bloc(
-      'Demander un avis',
-      R.rangs([
-        R.rang({
-          picto: 'envoyer',
-          titre: 'L’e-mail de demande',
-          detail: 'Il part tout seul après quelques cours',
-          href: '#/reglage/mail-avis'
-        })
-      ])
-    )}${R.bloc(
       'Où ils s’affichent',
       `<div class="reglages__groupe">${inter('fiche', 'Sur ma fiche enseignant')}${inter('resa', 'Sur ma page de réservation')}${inter('site', 'Sur mon site', 'Avec le code à copier')}</div>${R.rangs(
         [
@@ -106,6 +97,135 @@
     )}<form class="reglages__bloc" data-garde="avis-google"><h3 class="reglages__nom">Mes avis Google</h3>${DJ.champ('google', 'Lien de ma fiche Google', v.google, { type: 'url', aide: 'Facultatif. Proposé à l’élève une fois son avis envoyé.' })}${R.barre('avis-google')}</form>${A.regle()}`;
   };
   DJ.resumeAvis = () => (E.d && E.d.n ? `${E.d.moyenne.toLocaleString('fr-FR')} sur 5` : '');
+
+  /* ---------- demander un avis (Figma 342:96) : l'enseignant coche, l'e-mail part tout de suite ----------
+     Serveur : /api/coach/mails/avis (lib/mails-dojo.js), qui revérifie chaque élève : une demande par mois au plus. */
+  const Q = { l: null, choix: null, charge: false, rate: false };
+  const cleDe = x => x.c + '/' + x.id;
+  async function lireDemandes(encore) {
+    if (Q.charge || (Q.l && !encore) || (Q.rate && !encore)) return;
+    if (demo()) {
+      return void (Q.l = M.mesEleves()
+        .map((e, i) => ({
+          c: D.club,
+          id: e.k,
+          nom: M.nom(e.k),
+          cours: M.historique(e.k).length,
+          etat: ['pret', 'pret', 'pret', 'demande', 'sansMail'][i % 5],
+          le: DJ.plus(DJ.auj(), -4)
+        }))
+        .filter(x => x.cours));
+    }
+    Q.charge = true;
+    Q.rate = false;
+    try {
+      Q.l = (await D.api('/api/coach/mails/avis')).eleves || [];
+    } catch (e) {
+      Q.rate = true;
+    }
+    DJ.redessiner();
+    Q.charge = false;
+  }
+  const ilYa = le => {
+    const n = Math.round((DJ.date(DJ.auj()) - DJ.date(le)) / 864e5);
+    return n <= 0 ? 'Demandé aujourd’hui' : n === 1 ? 'Demandé hier' : `Demandé il y a ${n} jours`;
+  };
+  const DITS = {
+    pret: x => DJ.pluriel(x.cours, 'cours', 'cours'),
+    demande: x => ilYa(x.le),
+    sansMail: () => 'Pas d’adresse e-mail',
+    refus: () => 'Ne veut plus de demande'
+  };
+  const prets = () => Q.l.filter(x => x.etat === 'pret');
+  const choisis = () => prets().filter(x => !Q.choix || Q.choix.has(cleDe(x)));
+  DJ.pageDemandeAvis = () => {
+    lireDemandes();
+    if (!Q.l)
+      return Q.rate
+        ? `<p class="t-corps">Impossible de lire tes élèves.</p><button class="bouton bouton--surface" type="button" data-a="relireDemandes"><span class="bouton__nom">Réessayer</span></button>`
+        : S.attendre('Lecture de tes élèves…');
+    const rang = { pret: 0, demande: 1, sansMail: 2, refus: 3 },
+      l = Q.l
+        .filter(x => x.etat !== 'donne')
+        .sort((a, b) => rang[a.etat] - rang[b.etat] || b.cours - a.cours || a.nom.localeCompare(b.nom, 'fr')),
+      p = prets().length,
+      n = choisis().length;
+    if (!l.length)
+      return DJ.etat(
+        'etoile',
+        Q.l.length ? 'Tout le monde a donné son avis' : 'Personne à qui demander',
+        Q.l.length ? 'Rien à envoyer.' : 'Un élève peut noter tes cours après sa première séance.'
+      );
+    return `<p class="t-corps t-second">Ceux qui n’ont pas encore donné leur avis.</p>${
+      p > 1
+        ? `<button class="bouton bouton--discret bouton--petit dj-tous" type="button" data-a="tousAvis"><span class="bouton__nom">${n === p ? 'Tout décocher' : 'Tout cocher'}</span></button>`
+        : ''
+    }<div class="reglages__groupe dj-a-demander">${l
+      .map(
+        x =>
+          `<label class="case"${x.etat === 'pret' ? '' : ' data-non'}><span class="ligne__textes"><b class="t-corps-fort">${esc(x.nom)}</b><span class="t-petit t-second">${DITS[x.etat](x)}</span></span><input type="checkbox" data-demande="${esc(cleDe(x))}"${x.etat !== 'pret' ? ' disabled' : !Q.choix || Q.choix.has(cleDe(x)) ? ' checked' : ''}></label>`
+      )
+      .join(
+        ''
+      )}</div><button class="bouton bouton--principal bouton--plein" type="button" data-a="demanderAvis"${n ? '' : ' disabled'}>${P('envoyer')}<span class="bouton__nom">${n ? `Envoyer à ${DJ.pluriel(n, 'élève')}` : 'Coche un élève'}</span></button><a class="bouton bouton--surface bouton--plein" href="#/reglage/mail-avis"><span class="bouton__nom">Voir l’e-mail</span></a><p class="t-petit t-second">Une demande par élève et par mois, au plus.</p>`;
+  };
+  document.addEventListener('change', ev => {
+    const i = ev.target.closest('[data-demande]');
+    if (!i) return;
+    Q.choix = Q.choix || new Set(prets().map(cleDe));
+    Q.choix[i.checked ? 'add' : 'delete'](i.dataset.demande);
+    DJ.redessiner();
+  });
+  DJ.A.tousAvis = () => {
+    Q.choix = choisis().length === prets().length ? new Set() : null;
+    DJ.redessiner();
+  };
+  DJ.A.relireDemandes = () => {
+    lireDemandes(true);
+    DJ.redessiner();
+  };
+  async function demander(l, bouton) {
+    if (!l.length) return;
+    const noms = l.slice(0, 8).map(x => x.nom),
+      reste = l.length - noms.length,
+      oui = await DJ.confirmer({
+        titre: l.length > 1 ? `Écrire à ${l.length} élèves ?` : `Demander son avis à ${l[0].nom} ?`,
+        texte: `${l.length > 1 ? `${noms.join(', ')}${reste > 0 ? ` et ${DJ.pluriel(reste, 'autre')}` : ''}. ` : ''}L’e-mail part tout de suite : une étoile à toucher, un mot s’il veut.`,
+        oui: 'Envoyer',
+        non: 'Pas maintenant'
+      });
+    if (!oui) return;
+    if (demo()) return S.message({ etat: 'info', titre: 'Démonstration', detail: 'Rien n’est envoyé.' });
+    try {
+      const r = await S.occupe(bouton, () =>
+        D.api('/api/coach/mails/avis', { ids: l.map(x => ({ c: x.c, id: x.id })) })
+      );
+      S.message(
+        r.envoyes
+          ? { etat: 'reussi', titre: DJ.pluriel(r.envoyes, 'demande envoyée', 'demandes envoyées') }
+          : { etat: 'info', titre: 'Rien à envoyer', detail: 'Déjà demandé ce mois-ci, ou avis déjà donné.' }
+      );
+      Q.choix = null;
+    } catch (e) {
+      rate(e);
+    }
+    lireDemandes(true);
+  }
+  DJ.A.demanderAvis = (d, a) => demander(choisis(), a.isConnected ? a : null);
+  /* sur la fiche d'un élève : où en est son avis */
+  const sien = k => {
+    lireDemandes();
+    return (Q.l || []).find(x => x.c === D.club && x.id === k);
+  };
+  DJ.avisDe = k => {
+    const x = sien(k);
+    return !x ? '' : x.note ? `${x.note} sur 5` : x.etat === 'demande' ? ilYa(x.le) : '';
+  };
+  DJ.avisADemander = k => {
+    const x = sien(k);
+    return x && x.etat === 'pret' ? DJ.prenom(x.nom) : '';
+  };
+  DJ.A.demanderSonAvis = (d, a) => demander([sien(a.dataset.k)].filter(Boolean), a);
 
   /* ---------- le code pour un site ---------- */
   const FORMATS = [

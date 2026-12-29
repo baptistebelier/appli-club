@@ -244,6 +244,7 @@
     emails: ['E-mails', () => DJ.pageMails()],
     invitations: ['Inviter mes élèves', () => DJ.pageInvitations(), 'emails'],
     avis: ['Mes avis', () => DJ.pageAvis()],
+    'avis-demande': ['Demander un avis', () => DJ.pageDemandeAvis(), 'avis'],
     'avis-site': ['Le code pour mon site', () => DJ.pageAvisSite(), 'avis'],
     ...Object.fromEntries(
       Object.entries(window.MAILS.TYPES).map(([k, t]) => ['mail-' + k, [t.nom, () => DJ.pageMail(k), 'emails']])

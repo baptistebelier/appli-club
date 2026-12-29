@@ -70,6 +70,13 @@
         : `<label class="interrupteur"><input type="checkbox" role="switch" data-mail-type="${k}" aria-label="Envoyer « ${esc(t.nom)} »"${r.on ? ' checked' : ''}><span class="interrupteur__piste"><span class="interrupteur__bouton"></span></span></label>`
     }</div>`;
   };
+  /* « Mes avis » : l'envoi automatique s'allume là où l'enseignant le cherche */
+  DJ.envoiAuto = k => {
+    charger();
+    if (!E.regl) return '';
+    const r = regl(k);
+    return `<label class="ligne-reglage"><span class="ligne-reglage__nom"><b class="t-corps-fort">Envoi automatique</b><span class="t-petit t-second appareil__detail">Après ${r.delai} cours, le soir</span></span><span class="interrupteur"><input type="checkbox" role="switch" data-mail-type="${k}"${r.on ? ' checked' : ''}><span class="interrupteur__piste"><span class="interrupteur__bouton"></span></span></span></label>`;
+  };
   DJ.pageMails = () => {
     charger();
     if (!E.regl) return attente();

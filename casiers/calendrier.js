@@ -154,6 +154,17 @@
     else d = `${+d.slice(0, 4) + n}-${n < 0 ? '12' : '01'}-01`;
     return d > D.auj() ? D.auj() : d;
   };
+  /* la semaine, le mois ou l'année d'à côté, prêts derrière le bord */
+  window.Socle.transitions.voisines(n => {
+    if (VE.S.vue !== 'calendrier') return '';
+    const garde = F.jour;
+    F.jour = VE.decaler(ici(), F.vue, n);
+    try {
+      return VE.ECRANS.calendrier.corps();
+    } finally {
+      F.jour = garde;
+    }
+  });
   A.reculer = d => {
     F.jour = VE.decaler(ici(), F.vue, +d.n);
     VE.redessiner();

@@ -50,6 +50,17 @@
     outils: () => BV.boutonAffichage('agenda'),
     corps: () => BV.vue('agenda')
   };
+  /* la semaine d'à côté, prête derrière le bord */
+  window.Socle.transitions.voisines(n => {
+    if (BV.S.vue !== 'agenda' || BV.affichage('agenda') !== 'a') return '';
+    const garde = jour;
+    jour = BV.plus(jour || BV.auj(), 7 * n);
+    try {
+      return BV.vue('agenda');
+    } finally {
+      jour = garde;
+    }
+  });
   BV.A.semaine = d => {
     jour = +d.v ? BV.plus(jour || BV.auj(), +d.v) : BV.auj();
     BV.redessiner();

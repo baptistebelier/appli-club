@@ -1,5 +1,5 @@
 /* Nouvelle /Dojo — dojo/seance.js : une séance (sous-page, maquette Figma 19:369).
-   L'appel, le thème, le bilan, et le panneau des actions (Reporter, Déplacer, Remplaçant, Annuler). */
+   L'appel, le thème, le bilan, et le panneau des actions (Reporter, Déplacer, Remplaçant, Annuler, Supprimer). */
 (function () {
   const DJ = window.DJ,
     M = DJ.M,
@@ -77,7 +77,7 @@
         x.annulee
           ? action('retablir', 'recharger', 'Rétablir la séance', 'Elle revient au planning')
           : action('annuler', 'interdit', 'Annuler la séance', 'Tu pourras la rétablir', true)
-      }</div>`,
+      }${action('supprimerSeance', 'corbeille', 'Supprimer la séance', 'Elle disparaît pour de bon', true)}</div>`,
       '',
       { sous: `${DJ.jourLong(x.d)}, ${x.h}` }
     );

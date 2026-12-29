@@ -305,7 +305,8 @@
         ['argent', 'Paiement', `data-a="notePaiement" ${id(k)}`]
       ],
       menu: f ? ['Actions sur cet achat', `data-a="achatMenu" ${achat}`] : null,
-      inviter: DJ.invitation(k)
+      inviter: DJ.invitation(k),
+      avis: DJ.avisADemander(k)
     };
   }
 
@@ -423,6 +424,10 @@
     o.inviter
       ? `<section class="dj-inviter${c}">${P('envoyer')}<div class="ligne__textes"><p class="t-corps-fort">Pas encore de compte</p><p class="t-petit">${esc(o.inviter.detail)}</p></div><button class="bouton bouton--discret" type="button" ${o.inviter.attrs}><span class="bouton__nom">${esc(c ? o.inviter.court : o.inviter.nom)}</span></button></section>`
       : '';
+  const avis = (o, c = '') =>
+    o.avis
+      ? `<section class="dj-inviter${c}">${P('etoile')}<div class="ligne__textes"><p class="t-corps-fort">Son avis</p><p class="t-petit">${esc(o.avis)} n’a pas encore donné son avis.</p></div><button class="bouton bouton--discret" type="button" data-a="demanderSonAvis" data-k="${esc(o.cle)}"><span class="bouton__nom">${c ? 'Demander' : 'Demander son avis'}</span></button></section>`
+      : '';
   const tete = o =>
     DJ.large()
       ? `<div class="dj-fiche__tete">${DJ.avatar(o.nom)}<div class="entete__titres"><h2 class="entete__titre">${esc(o.nom)}</h2><span class="entete__sous">${esc(o.sous)}</span></div>${DJ.boutonAffichage(PAGES[o.page].affichage, true)}</div>`
@@ -439,7 +444,7 @@
   /* ================= les trois affichages ================= */
   const A = (o, partie) => {
     const l = parties(o);
-    return `${tete(o)}${carte(o)}${inviter(o)}<div class="dossier"><div class="dossier__onglets" role="tablist" data-n="${l.length}">${l
+    return `${tete(o)}${carte(o)}${inviter(o)}${avis(o)}<div class="dossier"><div class="dossier__onglets" role="tablist" data-n="${l.length}">${l
       .map(
         p =>
           `<button class="dossier__onglet" ${onglet(p, partie)} aria-label="${esc(p.nom + (p.alerte ? ', ' + p.detail : ''))}" title="${p.nom}">${P(p.picto)}<span class="dossier__nom">${p.nom}</span>${p.alerte ? `<span class="dj-alerte">${p.alerte}</span>` : ''}</button>`
@@ -460,7 +465,7 @@
   };
   const Bb = o => {
     const l = parties(o);
-    return `${tete(o)}${carte(o)}${inviter(o)}<div class="dj-resumes">${COLONNES[o.page]
+    return `${tete(o)}${carte(o)}${inviter(o)}${avis(o)}<div class="dj-resumes">${COLONNES[o.page]
       .map(
         c =>
           `<div class="dj-resumes__col">${c
@@ -480,7 +485,7 @@
         p =>
           `<button class="dj-sommaire__partie" ${onglet(p, partie)}>${P(p.picto)}<span><b>${p.nom}</b><span>${esc(p.detail)}</span></span></button>`
       )
-      .join('')}</div>${inviter(o, ' dj-inviter--cote')}</aside>${panneau(
+      .join('')}</div>${inviter(o, ' dj-inviter--cote')}${avis(o, ' dj-inviter--cote')}</aside>${panneau(
       o,
       l.find(p => p.v === partie),
       COMBIEN.c

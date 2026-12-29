@@ -521,7 +521,9 @@ ${o.note ? `<p class="dx" style="margin:12px 0 0;font-family:${COURANT};font-siz
         etoiles: x.etoiles,
         recap: [['Affiché avec', 'Ton prénom']],
         liens: [{ url: x.stop, label: 'Ne plus me demander' }],
-        pourquoi: 'Tu reçois cet e-mail une seule fois, car tu as pris des cours.'
+        pourquoi: x.demande
+          ? 'Tu reçois cet e-mail car ton enseignant te demande ton avis.'
+          : 'Tu reçois cet e-mail une seule fois, car tu as pris des cours.'
       }),
     /* ----- créer son compte ----- */
     invitationMail: x =>

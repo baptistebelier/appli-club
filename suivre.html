@@ -5,9 +5,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Tournoi en direct</title>
 <link rel="icon" type="image/png" href="img/pista-favicon.png">
-<!-- Page publique d'un tournoi (21/12/2026), écrite de zéro : terrains en direct, tableau, poules, programme, fiche
-     d'une paire. Sans compte : /club/suivre.html?t=<tournoi>&k=<clé de diffusion> ; sans adresse = tournoi de démonstration.
-     Charge le socle, le moteur partagé avec le serveur (/js/engine.js) et le code neuf de /Pista (outils, démo, métier). -->
+<meta name="theme-color" content="#640d25">
+<!-- Page publique d'un tournoi (refaite le 29/12/2026) : direct, programme, tableau, poules, résultats, fiche d'une paire.
+     Sans compte : /club/suivre.html?t=<tournoi>&k=<clé de diffusion> ; sans adresse = tournoi de démonstration.
+     Titre, description et image du lien partagé : écrits par le serveur (lib/partage.js). -->
 <link rel="stylesheet" href="fonts/fonts.css">
 <link rel="stylesheet" href="socle/jetons.css">
 <link rel="stylesheet" href="socle/base.css">
@@ -20,15 +21,21 @@
 <script src="/js/engine.js"></script>
 </head>
 <body>
+<div class="sv-lecture" id="sv-lecture" hidden><i></i></div>
 <div class="sv">
-  <header class="entete sv-entete" id="sv-entete"></header>
+  <div class="sv-cadre">
+    <header class="sv-entete" id="sv-entete"></header>
+    <nav class="sv-nav" id="sv-nav" aria-label="Écrans du tournoi"></nav>
+  </div>
   <main class="sv-page" id="sv-page" tabindex="-1"></main>
+  <footer id="sv-pied"></footer>
 </div>
 <script>window.PI = { D: { T: null, R: {}, tournois: [] } };</script>
 <script src="pista/outils.js"></script>
 <script src="pista/demo.js"></script>
 <script src="pista/metier.js"></script>
-<script src="pista/mouvements.js"></script>
 <script src="suivre/suivre.js"></script>
+<script src="suivre/ecrans.js"></script>
+<script src="suivre/arbre.js"></script>
 </body>
 </html>

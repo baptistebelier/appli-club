@@ -89,30 +89,13 @@
     });
   }
 
-  /* ---------- le mois glisse dans le sens de la flèche ---------- */
-  function mois(sens, dessine) {
-    const g = $('.rs-cal__grille');
-    if (!g || calme()) return dessine();
-    const r = g.getBoundingClientRect(),
-      rc = $('.rs-cal').getBoundingClientRect(),
-      f = fantome(g);
+  /* ---------- le mois glisse : la bande du socle (socle/transitions.js), comme dans les applis ---------- */
+  function mois(dessine) {
+    const T = window.Socle.transitions,
+      zone = $('#rs-page'),
+      note = T.avant(zone, 'mois', { cloner: true });
     dessine();
-    const cal = $('.rs-cal'),
-      neuf = $('.rs-cal__grille');
-    if (!neuf) return;
-    [cal, neuf, $('.rs-cal__titre')].forEach(coupe);
-    Object.assign(f.style, {
-      position: 'absolute',
-      left: r.left - rc.left + 'px',
-      top: r.top - rc.top + 'px',
-      width: r.width + 'px'
-    });
-    const h = cal.offsetHeight;
-    cal.append(f);
-    part(f, { transform: ['none', `translateX(${-sens * 100}%)`], opacity: [1, 0] }, 280);
-    anime(neuf, { transform: [`translateX(${sens * 100}%)`, 'none'] }, 280);
-    anime($('.rs-cal__titre'), { transform: [`translateX(${sens * 1.25}rem)`, 'none'], opacity: [0, 1] }, 240);
-    if (Math.abs(h - rc.height) > 1) anime(cal, { height: [rc.height + 'px', h + 'px'] }, 280);
+    T.apres(zone, note, 'mois');
   }
 
   /* ---------- le jour monte dans le titre, ses heures arrivent l'une après l'autre ---------- */

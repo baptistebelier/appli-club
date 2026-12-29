@@ -49,7 +49,9 @@ button.co-carte, .co-abo__haut, .co-variante, .co-onglet { cursor: pointer; -web
 .co-ronds { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 .co-rond { display: grid; place-items: center; box-sizing: border-box; width: 2rem; height: 2rem; border: 2px dashed var(--c-on-structure-secondary); border-radius: 50%; corner-shape: round; color: var(--c-on-structure-secondary); font: var(--t-petit-fort); }
 .co-rond .picto { width: 16px; height: 16px; }
-.co-rond[data-fait] { border: 0; background: var(--c-structure-raised); color: var(--c-on-structure); }
+/* faite : le badge prend la couleur d'accent (Baptiste, 29/12/2026) ; posée, pas encore faite : seulement son contour */
+.co-rond[data-fait] { border: 0; background: var(--c-structure-accent); color: var(--c-on-primary); }
+.co-rond[data-prevu] { border: 2px solid var(--c-structure-accent); color: var(--c-structure-accent); }
 .co-rond[data-neuf] { border: 0; background: var(--c-structure-accent); color: var(--c-on-primary); }
 .co-rond[data-pose] { font-size: 0.75rem; letter-spacing: -0.02em; white-space: nowrap; }
 .co-rond--plus { border: 0; }

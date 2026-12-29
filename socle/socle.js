@@ -9,6 +9,14 @@
   const $$ = (sel, el = doc) => Array.from(el.querySelectorAll(sel));
   const vibre = ms => navigator.vibrate && !reduit() && navigator.vibrate(ms);
 
+  /* L'adresse d'un fichier de l'appli. En ligne, les scripts réunis n'ont pas d'adresse à eux (lib/bundle.js), et la page peut
+     s'ouvrir loin de son dossier (/ pour /Pista, /r/… pour la réservation) : le dossier est celui de la feuille des jetons,
+     dont le serveur écrit le vrai chemin dans toutes les pages */
+  const adresse = chemin => {
+    const l = doc.querySelector('link[href*="socle/jetons.css"]');
+    return new URL(chemin, l ? new URL('../', l.href) : doc.baseURI).href;
+  };
+
   /* ---------- Pictos ---------- */
   function picto(nom, classe = 'picto') {
     const p = (window.SoclePictos || {})[nom];
@@ -53,7 +61,19 @@
     });
   }
   poseMode();
-  matchMedia('(prefers-color-scheme: dark)').addEventListener('change', poseMode);
+  /* L'appareil change de mode. Attention, l'iPhone le fait aussi à chaque sortie de l'appli : il la photographie en clair puis
+     en sombre. Le choix fait dans l'appli (<appli>-mode) passe donc toujours avant ; une page en data-mode-fixe ne bouge pas */
+  matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
+    if ('modeFixe' in root.dataset) return;
+    let choisi = null;
+    try {
+      choisi = localStorage.getItem(root.dataset.app + '-mode');
+    } catch (e) {
+      /* stockage interdit : le mode de l'appareil */
+    }
+    if (choisi === 'jour' || choisi === 'nuit') root.dataset.mode = choisi;
+    else poseMode();
+  });
 
   /* ---------- Segments, Présent / Absent : le curseur glisse vers le choix ---------- */
   /* Sa place est posée d'un coup ; seul un choix le fait glisser. Une transition CSS rejouait le trajet à chaque dessin. */
@@ -1528,8 +1548,7 @@
      chargement suivant, le squelette les repose au même endroit. Jamais venu ici : les empreintes livrées avec l'appli
      (formes-<appli>.js, relevées sur la démonstration par ecrans/formes-releve.mjs) prennent la place, et à défaut la
      forme générale de Socle.squelette. L'écran se nomme par data-ecran, posé sur la page par la coque de l'appli. */
-  const ICI = doc.currentScript ? doc.currentScript.src : '',
-    RANGES = [768, 1100], // téléphone, tablette, ordinateur
+  const RANGES = [768, 1100], // téléphone, tablette, ordinateur
     range = l => RANGES.filter(x => l >= x).length,
     PLACE = 'socle-empreintes',
     TONS = { s: '--c-surface', c: '--c-sunken', f: '--c-structure', g: '--c-structure-raised' };
@@ -1685,9 +1704,8 @@
      1 s, elles ont le temps d'arriver */
   function demanderFormes(page) {
     livrees = {};
-    if (!ICI) return;
     const s = doc.createElement('script');
-    s.src = new URL(`formes-${appli(page)}.js`, ICI).href;
+    s.src = adresse(`socle/formes-${appli(page)}.js`);
     s.onload = () => {
       livrees = window.SocleFormes || {};
       $$('.squelette').forEach(habiller);
@@ -1786,6 +1804,7 @@
   }
 
   window.Socle = {
+    adresse,
     accorder,
     majBarre,
     poserBarre,

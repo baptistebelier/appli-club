@@ -38,48 +38,18 @@
     ['logoLight', 'Version claire, pour la TV', 'sombre'],
     ['logoDark', 'Version sombre, pour les PDF', '']
   ];
-  const COULEURS = [
-    ['bg', 'Fond'],
-    ['primary', 'Surfaces'],
-    ['accent', 'Accent'],
-    ['accent2', 'Second accent']
-  ];
-  const FONDS = [
-    ['plain', 'Uni'],
-    ['dots', 'Trame de points'],
-    ['grid', 'Quadrillage'],
-    ['stripes', 'Rayures'],
-    ['court', 'Lignes de terrain'],
-    ['gradient', 'Dégradé'],
-    ['ram-padel', 'Motif padel'],
-    ['ram-tennis', 'Motif tennis'],
-    ['ram-mixte', 'Motif padel et tennis']
-  ];
-  const ANGLES = [
-    ['square', 'Droits'],
-    ['round', 'Arrondis']
-  ];
-  const TITRES = [
-    ['pista', 'Pista'],
-    ['street', 'Inclinés et surlignés'],
-    ['sobre', 'Droits']
-  ];
-  PI.habillage = { image, COULEURS, FONDS, ANGLES, TITRES };
+  PI.habillage = { image };
   const choisir = (cible, nom, u, sombre) =>
     `<div class="pi-image">${image(u) ? `<span class="pi-image__vue${sombre ? ' pi-image__vue--sombre' : ''}"><img src="${esc(image(u))}" alt=""></span>` : ''}${nom ? `<span class="pi-image__nom">${esc(nom)}</span>` : ''}<label class="bouton bouton--surface bouton--petit bouton-fichier"><span class="bouton__nom">${image(u) ? 'Changer' : 'Choisir'}</span><input type="file" accept="image/*" data-habillage="${cible}" aria-label="Choisir l’image : ${esc(nom || 'partenaire')}"></label>${image(u) ? `<button class="bouton-picto" type="button" data-a="retirerImage" data-cible="${cible}" aria-label="Retirer l’image">${P('corbeille')}</button>` : ''}</div>`;
-  const interrupteur = (nom, label, on) =>
-    `<label class="ligne-reglage"><span class="ligne-reglage__nom">${label}</span><span class="interrupteur"><input type="checkbox" role="switch" data-look="${nom}"${on ? ' checked' : ''}><span class="interrupteur__piste"><span class="interrupteur__bouton"></span></span></span></label>`;
   function vueHabillage() {
-    const p = B.p,
-      l = p.look;
+    const p = B.p;
     PI.panneau(
       'Logos et écran TV',
       PI.form(
         `<h3 class="t-corps-fort">Logo du club</h3>${LOGOS.map(([k, n, s]) => choisir(k, n, p[k], s)).join('')}
         <h3 class="t-corps-fort">Partenaires</h3>${p.sponsors.map((s, i) => `<div class="pile">${PI.champ('sp' + i, 'Partenaire ' + (i + 1), s.name, { max: 60 })}${choisir('sp:' + i, '', s.logo)}<button class="bouton bouton--discret bouton--petit" type="button" data-a="retirerPartenaire" data-i="${i}">Retirer ce partenaire</button></div>`).join('')}
         <button class="bouton bouton--surface" type="button" data-a="ajouterPartenaire">${P('plus')}<span class="bouton__nom">Ajouter un partenaire</span></button>
-        <h3 class="t-corps-fort">Écran TV</h3><div>${COULEURS.map(([k, n]) => `<label class="pi-couleur"><span>${n}</span><input type="color" name="co${k}" value="${esc(p.colors[k])}"></label>`).join('')}</div>
-        <div class="pi-deux">${PI.choix('font', 'Police des titres', Object.entries(E.LOOK_FONTS), l.font)}${PI.choix('bg', 'Arrière-plan', FONDS, l.bg)}${PI.choix('corners', 'Angles', ANGLES, l.corners)}${PI.choix('style', 'Titres', TITRES, l.style)}</div>${interrupteur('shadows', 'Ombres', l.shadows)}${interrupteur('borders', 'Contours', l.borders)}${interrupteur('deco', 'Bandes décoratives', l.deco)}`
+        ${PI.ecranTV.vue(B.tv, { logo: image(p.logoLight || p.logo), club: p.club })}`
       ),
       PI.pied('garderHabillage', 'Enregistrer'),
       B.sous
@@ -89,16 +59,13 @@
     const o = PI.lire(),
       p = B.p;
     p.sponsors.forEach((s, i) => (s.name = o['sp' + i] || ''));
-    COULEURS.forEach(([k]) => (p.colors[k] = o['co' + k]));
-    ['font', 'bg', 'corners', 'style'].forEach(k => (p.look[k] = o[k]));
-    document.querySelectorAll('#pi-panneau [data-look]').forEach(i => (p.look[i.dataset.look] = i.checked));
+    B.tv = PI.ecranTV.lire(document.querySelector('#pi-panneau [data-tv-editeur]'));
+    Object.assign(p, PI.ecranTV.rendre(p, B.tv));
   };
   const ouvrirHabillage = (depart, sous, garder) => {
     const p = copie(depart);
     p.sponsors = Array.isArray(p.sponsors) ? p.sponsors : [];
-    p.colors = Object.assign({}, E.RAM_COLORS, p.colors || {});
-    p.look = Object.assign({}, E.DEFAULT_LOOK, p.look || {});
-    B = { p, sous, garder };
+    B = { p, sous, garder, tv: PI.ecranTV.depart(p) };
     vueHabillage();
   };
   PI.A.habillageTournoi = () =>

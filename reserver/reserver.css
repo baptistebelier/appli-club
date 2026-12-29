@@ -953,10 +953,10 @@ button.rs-repeter {
     max-width: 34rem;
     padding: var(--space-4) var(--space-6);
   }
-  .rs:has(.rs-grille, [data-ecran='formule']) {
+  .rs:has(.rs-grille, [data-ecran='formule'], [data-ecran^='seances']) {
     max-width: 76rem;
   }
-  .rs:has(.rs-grille, [data-ecran='formule']) .rs-entete {
+  .rs:has(.rs-grille, [data-ecran='formule'], [data-ecran^='seances']) .rs-entete {
     padding-inline: 0;
   }
   .rs-page {
@@ -1326,13 +1326,16 @@ button.rs-prof__qui:focus-visible::after {
   width: 1.25rem;
   height: 1.25rem;
 }
+/* validée : le badge entier prend la couleur d'accent (Baptiste, 29/12/2026) */
 .rs-stop[data-fait] .rs-stop__rond {
-  color: var(--c-structure-accent);
-}
-/* l'étape en cours : son rond prend la couleur */
-.rs-stop[aria-current] .rs-stop__rond {
-  background: var(--c-primary);
+  background: var(--c-structure-accent);
   color: var(--c-on-primary);
+}
+/* l'étape en cours : un anneau de la même couleur ; il se remplit quand elle est validée */
+.rs-stop[aria-current] .rs-stop__rond {
+  box-shadow: inset 0 0 0 2px var(--c-structure-accent);
+  background: var(--c-structure);
+  color: var(--c-structure-accent);
 }
 .rs-stop__nom {
   max-width: 100%;
@@ -1444,4 +1447,323 @@ body:has(.rs-action .bouton + .bouton) { --decalage-bas: 8.5rem; }
 }
 .rs-mdp[hidden] {
   display: none;
+}
+
+/* ---------- Mes séances (29/12/2026, seances.js) ---------- */
+.rs-deux-parts {
+  display: grid;
+  gap: var(--space-4);
+}
+.rs-seances__liste {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.rs-seances__boite {
+  padding-block: var(--space-2);
+}
+.rs-seances__boite > .rs-section,
+.rs-seances__boite > .rs-seances__mois {
+  padding-top: var(--space-2);
+}
+.rs-seances__rien {
+  padding-block: var(--space-4);
+}
+.rs-seance {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3, 12px);
+  min-height: 4rem;
+  padding-block: var(--space-2);
+}
+.rs-seance + .rs-seance {
+  border-top: 1px solid var(--c-border);
+}
+.rs-seance > .ligne__textes {
+  flex: 1;
+  min-width: 0;
+}
+.rs-seance__date {
+  flex: none;
+  display: grid;
+  justify-items: center;
+  width: 3rem;
+  padding-block: 0.3125rem;
+  border-radius: var(--radius-inner);
+  background: var(--c-structure);
+  color: var(--c-on-structure);
+  font: var(--t-petit);
+  line-height: 1.2;
+}
+.rs-seance__date b {
+  font: var(--t-section);
+  font-size: 1.125rem;
+  line-height: 1.25;
+}
+.rs-seance[data-passee] .rs-seance__date {
+  background: var(--c-sunken);
+  color: var(--c-text);
+}
+.rs-etat {
+  flex: none;
+  padding: 0.25rem 0.5rem;
+  border-radius: var(--radius-inner);
+  background: var(--c-sunken);
+  color: var(--c-text);
+  font: var(--t-petit-fort);
+}
+.rs-etat[data-etat='present'] {
+  background: var(--c-structure-accent);
+  color: var(--c-on-primary);
+}
+.rs-etat[data-etat='absent'] {
+  background: color-mix(in srgb, var(--c-error) 14%, var(--c-surface));
+  color: color-mix(in srgb, var(--c-error) 80%, var(--c-text));
+}
+.rs-seances__mois {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0 var(--space-4);
+}
+.rs-seances__mois .rs-section {
+  margin: 0;
+}
+.rs-seances__mois > .rs-petit {
+  color: var(--c-text-secondary);
+  text-align: end;
+}
+.rs-seances__liste + .rs-seances__mois {
+  margin-top: var(--space-4);
+}
+.rs-seances__dossier .dossier__onglet {
+  flex: 1;
+  justify-content: center;
+}
+.rs-seances__dossier .dossier__panneau {
+  padding-block: var(--space-2);
+}
+.rs-seances__nb {
+  color: var(--c-text-secondary);
+}
+.rs-bilan {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-2);
+  margin: 0;
+}
+.rs-bilan > div {
+  display: flex;
+  flex-direction: column-reverse;
+  padding: var(--space-2) var(--space-4);
+  border-radius: var(--radius-control);
+  background: var(--c-surface);
+}
+.rs-bilan dt {
+  color: var(--c-text-secondary);
+  font: var(--t-petit);
+}
+.rs-bilan dd {
+  margin: 0;
+  font: var(--t-section);
+}
+/* la prochaine, en grand */
+.rs-prochaine {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-4);
+  border-radius: var(--radius-card);
+  background: var(--c-structure);
+  color: var(--c-on-structure);
+}
+.rs-prochaine__haut,
+.rs-prochaine__gestes {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+.rs-prochaine__petit {
+  margin: 0;
+  color: var(--c-on-structure-secondary);
+  font: var(--t-petit);
+}
+.rs-prochaine__quand {
+  padding: 0.25rem 0.5rem;
+  border-radius: var(--radius-inner);
+  background: var(--c-structure-accent);
+  color: var(--c-on-primary);
+  font: var(--t-petit-fort);
+}
+.rs-prochaine__titre {
+  margin: 0;
+  font: var(--t-section);
+  text-transform: uppercase;
+  text-wrap: balance;
+}
+.rs-prochaine__gestes {
+  margin-top: var(--space-2);
+}
+.rs-prochaine__gestes .bouton {
+  flex: 1;
+  background: var(--c-structure-raised);
+  color: var(--c-on-structure);
+}
+/* le mois : plein = faite, accent = à venir, contour = absent */
+.rs-cal__jour--seance {
+  display: grid;
+  place-items: center;
+  background: none;
+}
+.rs-cal__jour--seance > span {
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  width: 2.25rem;
+  height: 2.25rem;
+  border: 2px solid transparent;
+  border-radius: 50%;
+  corner-shape: round;
+}
+.rs-cal__jour--seance[aria-current] {
+  box-shadow: none;
+}
+.rs-cal__jour--seance[aria-current]:not([data-etat]) > span {
+  border-color: var(--c-text-secondary);
+}
+.rs-cal__jour--seance[aria-current]:disabled {
+  opacity: 1;
+}
+.rs-cal__jour--seance[aria-pressed='true'] {
+  background: var(--c-sunken);
+  color: var(--c-text);
+}
+.rs-cal__jour--seance[data-etat='avenir'] > span,
+.rs-legende [data-etat='avenir']::before {
+  background: var(--c-structure);
+  color: var(--c-on-structure);
+}
+.rs-cal__jour--seance[data-etat='faite'] > span,
+.rs-legende [data-etat='faite']::before {
+  border-color: var(--c-on-primary);
+  background: var(--c-structure-accent);
+  color: var(--c-on-primary);
+}
+.rs-cal__jour--seance[data-etat='absent'] > span,
+.rs-legende [data-etat='absent']::before {
+  border-color: var(--c-error);
+}
+.rs-legende {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+  margin: var(--space-4) 0 0;
+  color: var(--c-text-secondary);
+  font: var(--t-petit);
+}
+.rs-legende span {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.rs-legende span::before {
+  content: '';
+  box-sizing: border-box;
+  width: 0.875rem;
+  height: 0.875rem;
+  border: 2px solid transparent;
+  border-radius: 50%;
+  corner-shape: round;
+}
+[data-mode='nuit'] .rs-cal__jour--seance[data-etat='avenir'] > span,
+[data-mode='nuit'] .rs-legende [data-etat='avenir']::before {
+  border-color: var(--c-on-structure-secondary);
+}
+/* une formule et ses séances : la formule en cours, ouverte, prend la couleur de la structure */
+.rs-bloc {
+  border-radius: var(--radius-card);
+  background: var(--c-surface);
+}
+.rs-bloc h2 {
+  margin: 0;
+}
+.rs-bloc__tete {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  min-height: 4rem;
+  padding: var(--space-4);
+  border: 0;
+  border-radius: var(--radius-card);
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.rs-bloc__tete > .ligne__textes {
+  flex: 1;
+  min-width: 0;
+}
+.rs-bloc__reste {
+  flex: none;
+  font: var(--t-petit-fort);
+}
+.rs-bloc__chevron {
+  flex: none;
+}
+.rs-bloc[data-ouvert] .rs-bloc__chevron {
+  transform: rotate(180deg);
+}
+.rs-bloc__corps {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  padding: 0 var(--space-4) var(--space-4);
+}
+.rs-bloc[data-ouvert]:not([data-fini]) {
+  background: var(--c-structure);
+  color: var(--c-on-structure);
+}
+.rs-bloc[data-ouvert]:not([data-fini]) :is(.rs-bloc__tete .ligne__detail, .rs-seances__rien) {
+  color: var(--c-on-structure-secondary);
+}
+.rs-bloc[data-ouvert]:not([data-fini]) .rs-bloc__reste {
+  color: var(--c-structure-accent);
+}
+.rs-bloc[data-ouvert]:not([data-fini]) .rs-bloc__liste {
+  padding-inline: var(--space-4);
+  border-radius: calc(var(--radius-card) - var(--space-2));
+  background: var(--c-surface);
+  color: var(--c-text);
+}
+.rs-bloc .co-ronds {
+  gap: 0.375rem;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .rs-bloc__chevron {
+    transition: transform 200ms var(--ease-vif);
+  }
+}
+@media (hover: hover) {
+  .rs-bloc:not([data-ouvert]) .rs-bloc__tete:hover,
+  .rs-cal__jour--seance:not(:disabled):hover {
+    background: var(--c-sunken);
+  }
+}
+@media (min-width: 768px) {
+  .rs-deux-parts {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+  }
+}
+@media (min-width: 1100px) {
+  .rs-deux-parts {
+    gap: var(--space-6);
+  }
 }

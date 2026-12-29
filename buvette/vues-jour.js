@@ -311,10 +311,24 @@
     S.mois = d.d.slice(0, 7);
     BV.redessiner();
   };
-  BV.A.moisAgenda = d => {
+  const moisAgenda = n => {
     const x = BV.date((S.mois || BV.auj().slice(0, 7)) + '-01');
-    x.setMonth(x.getMonth() + +d.v);
-    S.mois = BV.iso(x).slice(0, 7);
+    x.setMonth(x.getMonth() + n);
+    return BV.iso(x).slice(0, 7);
+  };
+  /* le mois d'à côté, prêt derrière le bord */
+  window.Socle.transitions.voisines(n => {
+    if (BV.S.vue !== 'agenda' || BV.affichage('agenda') !== 'b') return '';
+    const garde = S.mois;
+    S.mois = moisAgenda(n);
+    try {
+      return V.agenda.b();
+    } finally {
+      S.mois = garde;
+    }
+  });
+  BV.A.moisAgenda = d => {
+    S.mois = moisAgenda(+d.v);
     BV.redessiner();
   };
 

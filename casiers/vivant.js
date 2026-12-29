@@ -179,7 +179,8 @@
     jours: joursDe(),
     tuiles: tuiles(),
     anneau: nombre($$('.ve-anneau .ve-gros')[0]?.textContent || ''),
-    periode: $$('[data-periode]')[0]?.dataset.periode || ''
+    periode: $$('[data-periode]')[0]?.dataset.periode || '',
+    genre: $$('[data-periode]')[0]?.dataset.genre || ''
   });
 
   /* ---------- 1 à 7. cocher et décocher, sur les cartes et sur les portes ---------- */
@@ -396,8 +397,9 @@
         an(b, [{ transform: 'scale(1.25)' }, { transform: 'none' }], 420, { e: REBOND });
       }
     });
-    const p = $$('[data-periode]')[0]?.dataset.periode || '';
-    if (p !== a.periode) vie();
+    // une période amenée par la bande est déjà là, entière ; une autre vue du calendrier, elle, prend vie
+    const g = $$('[data-periode]')[0]?.dataset || {};
+    if ((g.periode || '') !== a.periode && (!$$('[data-pas]').length || (g.genre || '') !== a.genre)) vie();
   }
   function couler(t, vieux) {
     const c = getComputedStyle(t).backgroundColor,
@@ -535,41 +537,6 @@
     const fin = () => el.remove();
     an(el, [{ opacity: 1 }, { opacity: 0 }], 500, { d: d + duree + 700, f: 'forwards' }).finished.then(fin, fin);
   }
-  /* 23. la page du mois se tourne (au doigt, elle suit le doigt : c'est le socle qui la fait glisser) */
-  T.relier('mois', {
-    avant: zone => {
-      const el = zone.querySelector('[data-periode][data-genre="mois"]:has(.ve-mois)');
-      return el && doigt.pas && doigt.vrai && recent(900) && !el.style.transform
-        ? { v: el.dataset.periode, copie: el.cloneNode(true), r: rect(el), hote: el.parentElement }
-        : null;
-    },
-    apres: (zone, a, { calme }) => {
-      const el = zone.querySelector('[data-periode][data-genre="mois"]:has(.ve-mois)');
-      if (calme || !el || el.dataset.periode === a.v) return false;
-      T.arreter('periode');
-      el.getAnimations().forEach(x => x.cancel());
-      // elle bascule derrière les bords de sa boîte, sans en sortir
-      const boite = rect(el.closest('.carte') || el.parentElement);
-      T.couper(el, 480);
-      const loin = { transform: 'perspective(60rem) rotateX(100deg)', transformOrigin: 'top', opacity: 1 },
-        pose = { transform: 'perspective(60rem)', transformOrigin: 'top', opacity: 1 };
-      if (el.dataset.periode < a.v) an(el, [loin, pose], 460, { e: 'ease-out' });
-      else {
-        const h = T.fantome('mois', a.copie, a.r, a.hote);
-        Object.assign(h.style, {
-          boxShadow: 'none',
-          border: 0,
-          background: 'none',
-          clipPath: `inset(${boite.top - a.r.top}px ${a.r.right - boite.right}px ${a.r.bottom - boite.bottom}px ${boite.left - a.r.left}px)`
-        });
-        a.copie.style.backfaceVisibility = 'hidden';
-        const fin = () => T.effacer('mois', h);
-        an(a.copie, [pose, loin], 460, { e: 'ease-in', f: 'both' }).finished.then(fin, fin);
-      }
-      return true;
-    }
-  });
-
   /* ---------- 11 à 14. un nouvel écran ---------- */
   const blocs = () =>
     [...$('ve-page').children].flatMap(e => {

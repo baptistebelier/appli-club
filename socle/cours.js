@@ -124,7 +124,8 @@
   /* ---------- la carte à poinçonner ---------- */
   const MOIS = 'jfmamjjasond';
   /* neufs : un nombre, ou les dates choisies [{ d, t }] ; chacune s'inscrit alors dans son rond */
-  function ronds(total, faits, choix = 0) {
+  /* prevues : déjà posées, pas encore faites */
+  function ronds(total, faits, choix = 0, prevues = 0) {
     const n = Math.min(total, 20),
       poses = Array.isArray(choix) ? choix : [],
       neufs = Array.isArray(choix) ? choix.length : choix;
@@ -140,7 +141,7 @@
       const p = i >= faits && poses[i - faits];
       return p ? ` data-pose="${esc(p.d + '@' + p.t)}"` : '';
     };
-    return `<span class="co-ronds" aria-hidden="true">${Array.from({ length: n }, (_, i) => `<span class="co-rond"${i < faits ? ' data-fait' : i < faits + neufs ? ' data-neuf' : ''}${pose(i)} style="--i:${Math.max(0, i - faits)}">${dedans(i)}</span>`).join('')}${total > n ? `<span class="co-rond co-rond--plus">+${total - n}</span>` : ''}</span>`;
+    return `<span class="co-ronds" aria-hidden="true">${Array.from({ length: n }, (_, i) => `<span class="co-rond"${i < faits ? ' data-fait' : i < faits + neufs ? ' data-neuf' : i < faits + neufs + prevues ? ' data-prevu' : ''}${pose(i)} style="--i:${Math.max(0, i - faits)}">${dedans(i)}</span>`).join('')}${total > n ? `<span class="co-rond co-rond--plus">+${total - n}</span>` : ''}</span>`;
   }
   function packs(l, toutes, choisi, attr, simple, dates = []) {
     return `<div class="co-cartes"${simple ? '' : ' role="radiogroup" aria-label="Packs"'}>${l

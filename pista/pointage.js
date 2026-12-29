@@ -81,6 +81,7 @@
   /* ---------- la télécommande TV ---------- */
   const VUES = [
     ['live', 'jouer', 'Terrains en direct'],
+    ['results', 'cocher', 'Derniers résultats'],
     ['schedule', 'agenda', 'Programme'],
     ['bracket', 'tableau', 'Tableau final'],
     ['classif', 'filtre', 'Tableau de classement'],

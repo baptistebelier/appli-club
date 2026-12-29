@@ -1501,9 +1501,15 @@ dialog[data-sortie]::backdrop { animation: socle-fondu 200ms var(--ease-sortie) 
 .fantome--vol { z-index: 45; }
 /* Une période qui glisse (socle/transitions.js) : le doigt la pousse de côté, la page garde le défilement et le zoom */
 [data-periode] { touch-action: pan-y pinch-zoom; }
+/* les périodes voisines, posées de chaque côté : elles ne répondent à rien */
+.bande-copie { pointer-events: none; }
 /* c'est la boîte, immobile, qui coupe ce qui glisse dedans */
 .coupe-boite { overflow: hidden; overflow: clip; isolation: isolate; }
+/* les copies y sont posées en absolu : sans ce repère, la boîte ne les couperait pas */
+:where(.coupe-boite, .coupe-page) { position: relative; }
 .coupe-page { clip-path: inset(-100vmax -16px); }
+/* la voisine attend hors de l'écran : la page ne se met pas à défiler de côté */
+html:has(.coupe-page), html:has(.coupe-page) > body { overflow-x: clip; }
 /* les couleurs, ou le thème, se répandent en cercle (couleurs.js, casiers/vivant.js) : seule la nouvelle page s'anime, tout se touche */
 ::view-transition { pointer-events: none; }
 ::view-transition-old(root), ::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
