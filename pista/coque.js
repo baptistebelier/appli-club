@@ -167,7 +167,7 @@
     if (D.mode === 'demo')
       return `<div class="bandeau pi-bandeau">${P('info')}<span class="bandeau__textes"><span class="bandeau__titre">Tournoi de démonstration</span><span class="bandeau__detail">Tu n’es pas connecté sur cet appareil.</span></span>${/^https?:$/.test(location.protocol) ? `<a class="bouton bouton--surface bouton--petit" href="${esc(D.adresseConnexion())}">Se connecter</a>` : ''}</div>`;
     if (D.mode === 'live' && D.tid && !D.connecte && !D.enRoute)
-      return `<div class="bandeau bandeau--attention pi-bandeau">${P('horsligne')}<span class="bandeau__textes"><span class="bandeau__titre">Hors ligne</span><span class="bandeau__detail">Tes actions sont gardées et partiront au retour du réseau.</span></span></div>`;
+      return `<div class="bandeau bandeau--attention pi-bandeau" data-reseau>${P('horsligne')}<span class="bandeau__textes"><span class="bandeau__titre">Hors ligne</span><span class="bandeau__detail">Tes actions sont gardées et partiront au retour du réseau.</span></span></div>`;
     return '';
   }
 
@@ -178,7 +178,8 @@
   PI.redessiner = () => demander(false);
   function demander(nouvelEcran) {
     neuf = neuf || !!nouvelEcran;
-    if (prevu) return;
+    // un match est en main : la page attend qu'on le lâche (PI.enGlisse, pista/grille.js)
+    if (prevu || PI.enGlisse) return;
     prevu = true;
     const faire = () => {
       const n = neuf;

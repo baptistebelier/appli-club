@@ -1,0 +1,35 @@
+/* Nouvelle /Pista — pista/vivant.css : ce dont les animations de /Pista ont besoin (vivant.js). */
+/* 34. le retard : jaune, puis orange ; il ne clignote jamais, le texte le dit aussi */
+.pi-terrain[data-retard] { outline: 3px solid var(--c-warning, #d9a400); outline-offset: -3px; }
+.pi-terrain[data-retard="2"] { outline-color: #d8622a; }
+/* 35. balle de match : un trait rouge qui respire sous la paire */
+.pi-equipe[data-balle] { position: relative; }
+.pi-equipe[data-balle]::after { content: ''; position: absolute; left: 0; right: 0; bottom: -1px; height: 3px; border-radius: 2px; background: var(--c-error); transform-origin: 0 50%; animation: pi-respire 1600ms ease-in-out infinite; }
+@keyframes pi-respire { 50% { transform: scaleX(0.55); opacity: 0.55; } }
+.pi-enveloppe { color: var(--c-text); }
+.fx-scene .pi-enveloppe .picto { width: 1.75rem; height: 1.75rem; }
+/* 42. le trait entre deux matchs trop proches */
+.pi-fil { position: fixed; inset: 0; z-index: 13; pointer-events: none; }
+.pi-fil svg { width: 100%; height: 100%; fill: none; stroke: var(--c-error); stroke-width: 3; stroke-linecap: round; }
+.pi-fil b { position: absolute; transform: translate(-50%, -50%); padding: 0.125rem 0.5rem; border-radius: var(--radius-inner); background: var(--c-error); color: var(--c-surface); font: var(--t-petit-fort); white-space: nowrap; }
+/* 43. les noms qui défilent */
+.pi-rouleau { display: grid; place-items: center; padding: var(--space-2); overflow: hidden; border-radius: var(--radius-inner); background: var(--c-structure); color: var(--c-on-structure); text-align: center; }
+.pi-rouleau b { font: var(--t-corps-fort); overflow-wrap: anywhere; }
+.pi-rouleau[data-fin] { background: var(--c-primary); color: var(--c-on-primary); }
+/* 45. suivre une paire */
+.pi-arbre .pi-boite { transition: opacity var(--duree-courte) linear; }
+.pi-arbre[data-suit] .pi-boite:not([data-suivie]) { opacity: 0.4; }
+.pi-arbre .pi-boite[data-suivie] { outline: 2px solid var(--c-text); outline-offset: 1px; }
+/* 46. au-dessus de la ligne verte, on passe */
+.pi-poule tr[data-passe] td:first-child { box-shadow: inset 4px 0 0 var(--c-success); }
+.pi-poule tr[data-ligne-verte] td { border-bottom: 2px solid var(--c-success); }
+/* 47. le podium */
+.pi-podium { inset: 0; display: grid; justify-items: center; align-content: end; background: color-mix(in srgb, var(--c-background) 93%, transparent); }
+.pi-podium img { width: min(11rem, 40vw); height: auto; margin-bottom: -0.5rem; }
+.pi-podium > div { display: grid; grid-template-columns: repeat(3, minmax(0, 11rem)); gap: var(--space-1); align-items: end; width: min(100vw - 1.5rem, 34rem); }
+.pi-podium__marche { display: flex; flex-direction: column; justify-content: space-between; gap: var(--space-2); padding: var(--space-3, 0.75rem) var(--space-2); border-radius: var(--radius-control) var(--radius-control) 0 0; background: var(--c-structure); color: var(--c-on-structure); text-align: center; font: var(--t-petit-fort); overflow-wrap: anywhere; min-height: 26vh; }
+.pi-podium__marche[data-k="1"] { min-height: 38vh; background: var(--c-primary); color: var(--c-on-primary); }
+.pi-podium__marche[data-k="3"] { min-height: 19vh; }
+.pi-podium__marche b { font: var(--t-ecran); }
+@media (prefers-reduced-motion: reduce) { .pi-equipe[data-balle]::after { animation: none; } .pi-arbre .pi-boite { transition: none; } }
+@media print { .pi-fil { display: none; } }

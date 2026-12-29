@@ -227,7 +227,8 @@
         if (p && visible(rect(p))) T.voler(nom, copie, r, rect(p), 420);
         else if (reste) anime(T.fantome(nom, copie, r), [{ opacity: 1 }, { opacity: 0 }], 160, { fill: 'both' });
         fin();
-        if (!p && reste) setTimeout(() => T.arreter(nom), 170);
+        // sa place est hors de l'écran, ou n'existe pas : rien ne vole, rien ne reste
+        if (!(p && visible(rect(p)))) setTimeout(() => T.arreter(nom), 170);
       }, depart);
       return true;
     }

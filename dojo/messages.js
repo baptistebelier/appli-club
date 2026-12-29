@@ -59,7 +59,26 @@
       .filter(c => c.der || c.sorte === 'groupe')
       .sort((a, b) => b.at - a.at);
   };
-  M.conversationsAffichees = () => D.reunir(M.conversations).sort((a, b) => b.at - a.at);
+  /* les discussions épinglées sur cet appareil : en haut de la liste */
+  const epingles = (() => {
+    try {
+      return new Set(JSON.parse(localStorage.getItem('dojo-epingles') || '[]'));
+    } catch (e) {
+      return new Set();
+    }
+  })();
+  const epinglee = c => epingles.has((c.dans || D.club) + ' ' + c.cid);
+  DJ.epingler = (cid, dans = D.club) => {
+    const n = dans + ' ' + cid;
+    if (!epingles.delete(n)) epingles.add(n);
+    try {
+      localStorage.setItem('dojo-epingles', JSON.stringify([...epingles]));
+    } catch (e) {
+      /* mémoire de l'appareil fermée : l'épingle tient jusqu'à la prochaine ouverture */
+    }
+    DJ.redessiner();
+  };
+  M.conversationsAffichees = () => D.reunir(M.conversations).sort((a, b) => epinglee(b) - epinglee(a) || b.at - a.at);
   DJ.nonLus = () => M.conversationsAffichees().filter(c => c.nonLu && !c.muet).length;
   const titreConv = cid => {
     const id = cid.slice(2);
@@ -95,7 +114,7 @@
     l.length ? B.bloc(titre, detail, l.map(c => ligne(c, choisi, quand && quand(c))).join('')) : '';
   /* la liste façon messagerie : la plus récente en haut, l'heure et le nombre à droite */
   const rang = (c, choisi) =>
-    `<a class="ligne dj-conv${c.nonLu ? ' dj-non-lu' : ''}" href="${esc(lien(c))}"${c.cid === choisi && c.dans === D.club ? ' aria-selected="true"' : ''}>${c.sorte === 'eleve' ? DJ.avatar(c.nom) : `<span class="avatar">${P('groupe')}</span>`}<span class="ligne__textes"><span class="dj-conv__haut"><span class="ligne__titre">${esc(c.nom)}</span><time>${esc(c.der ? DJ.moment(c.der.at) : '')}</time></span><span class="dj-conv__bas"><span class="ligne__detail">${c.der ? coches(c) + esc((c.der.by === D.moi ? 'Toi : ' : c.sorte === 'groupe' ? DJ.prenom(M.nom(c.der.by)) + ' : ' : '') + dit(c.der).slice(0, 90)) : 'Pas encore de message'}</span>${c.muet ? `<span class="dj-muet">${P('interdit')}<span class="lecteur">Notifications coupées</span></span>` : ''}${compte(c)}</span></span></a>`;
+    `<a class="ligne dj-conv${c.nonLu ? ' dj-non-lu' : ''}" href="${esc(lien(c))}"${c.dans === D.club ? ` data-conv="${esc(c.cid)}" data-at="${c.at || ''}"` : ''}${epinglee(c) ? ' data-epingle' : ''}${c.cid === choisi && c.dans === D.club ? ' aria-selected="true"' : ''}>${c.sorte === 'eleve' ? DJ.avatar(c.nom) : `<span class="avatar">${P('groupe')}</span>`}<span class="ligne__textes"><span class="dj-conv__haut"><span class="ligne__titre">${esc(c.nom)}</span><time>${esc(c.der ? DJ.moment(c.der.at) : '')}</time></span><span class="dj-conv__bas"><span class="ligne__detail">${c.der ? coches(c) + esc((c.der.by === D.moi ? 'Toi : ' : c.sorte === 'groupe' ? DJ.prenom(M.nom(c.der.by)) + ' : ' : '') + dit(c.der).slice(0, 90)) : 'Pas encore de message'}</span>${c.muet ? `<span class="dj-muet">${P('interdit')}<span class="lecteur">Notifications coupées</span></span>` : ''}${epinglee(c) ? `<span class="dj-epingle">${P('epingle')}<span class="lecteur">Épinglée</span></span>` : ''}${compte(c)}</span></span></a>`;
   const FILTRES = [
     ['tout', 'Tout', () => true],
     ['nonlus', 'Non lus', c => c.nonLu],

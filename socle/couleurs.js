@@ -133,7 +133,22 @@
     if (!b) return;
     const [, action, structure, fond] = TOUTES[+b.dataset.harmonie];
     S = { action, structure, fond };
-    rafraichir();
+    // les nouvelles couleurs se répandent en cercle depuis le doigt ; sans cette possibilité, elles changent d'un coup
+    if (!doc.startViewTransition || matchMedia('(prefers-reduced-motion: reduce)').matches) return rafraichir();
+    const r = b.getBoundingClientRect(),
+      x = ev.clientX || r.left + r.width / 2,
+      y = ev.clientY || r.top + r.height / 2,
+      loin = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));
+    doc
+      .startViewTransition(() => rafraichir())
+      .ready.then(
+        () =>
+          doc.documentElement.animate(
+            { clipPath: [`circle(0 at ${x}px ${y}px)`, `circle(${loin}px at ${x}px ${y}px)`] },
+            { duration: 520, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)', pseudoElement: '::view-transition-new(root)' }
+          ),
+        () => {}
+      );
   });
 
   appliquer();

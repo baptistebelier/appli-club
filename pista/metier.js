@@ -184,7 +184,8 @@
   };
   /* repos trop court avant un match à venir : minutes de repos qu'il aura, celles qu'il faudrait (0 = rien à dire) */
   let cachePs = null;
-  M.repos = m => {
+  /* debut : l'heure qu'il aurait ailleurs (la grille, pendant qu'on le glisse) */
+  M.repos = (m, ailleurs) => {
     if (!T() || !T().draw || M.etat(m) === 'done' || M.etat(m) === 'live') return null;
     const tl = M.horaires();
     if (!cachePs || cachePs.tl !== tl) {
@@ -194,7 +195,7 @@
         cachePs = { tl, ps: {} };
       }
     }
-    const debut = tl[m.id] && tl[m.id].start,
+    const debut = ailleurs || (tl[m.id] && tl[m.id].start),
       r = D.R[m.id];
     if (!debut) return null;
     let pire = null;

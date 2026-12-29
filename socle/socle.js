@@ -812,6 +812,8 @@
     };
     courant = h;
     if (duree) h.t = setTimeout(h.fermer, duree);
+    // vivant.js y pose l'anneau du temps qui reste
+    doc.dispatchEvent(new CustomEvent('message-pose', { detail: { el, duree, annuler: o.action?.nom === 'Annuler' } }));
     return h;
   }
   /* Un seul message pour une opération : en cours, puis réussi ou erreur */

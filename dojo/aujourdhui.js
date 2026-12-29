@@ -60,13 +60,22 @@
   DJ.carteSeance = (x, titreLien = true) => {
     const detail = [x.club && x.club.name, x.lieu, x.s && x.s.theme].filter(Boolean).join(' · ');
     const titre = esc(x.g.name || 'Cours');
+    const n = M.eleves(x.g).length,
+      faits = Object.keys(M.presences(x)).filter(k => M.eleves(x.g).includes(k)).length,
+      du = DJ.minutes(x.h),
+      au = du + (window.REGLES.durMin(x.dur) || 60),
+      d = new Date(),
+      la = d.getHours() * 60 + d.getMinutes(),
+      enCours = !x.annulee && x.d === DJ.auj() && la >= du && la < au;
     return `<section class="dj-seance${x.annulee ? ' dj-seance--annulee' : ''}" aria-label="${titre}">
       <div class="dj-seance__tete">
-        <span class="dj-seance__heure">${x.d === DJ.auj() ? '' : esc(DJ.quand(x.d)) + ' · '}${esc(DJ.plage(x.h, x.dur))}</span>
+        <span class="dj-seance__heure">${x.d === DJ.auj() ? '' : esc(DJ.quand(x.d)) + ' · '}${esc(DJ.plage(x.h, x.dur))}${enCours ? '<span data-reste></span>' : ''}</span>
         <span class="dj-seance__pointes">${x.annulee ? 'Annulée' : M.eleves(x.g).length ? esc(DJ.pointes(x)) : ''}</span>
         <h2 class="dj-seance__titre">${titreLien ? `<a href="#/seance/${encodeURIComponent(D.ref(x, x.id))}">${titre}</a>` : titre}</h2>
         ${detail ? `<p class="dj-seance__detail">${esc(detail)}</p>` : ''}
         ${DJ.blocObjectif(x)}
+        ${enCours ? `<i class="dj-avance" data-avance="${du}-${au}" aria-hidden="true"></i>` : ''}
+        ${x.annulee || !n || n > 40 ? '' : `<span class="dj-cases-appel" aria-hidden="true">${Array.from({ length: n }, (_, i) => `<i${i < faits ? ' data-plein' : ''}></i>`).join('')}</span>`}
       </div>
       ${x.annulee ? '' : DJ.appel(x)}
       <div class="dj-seance__actions">

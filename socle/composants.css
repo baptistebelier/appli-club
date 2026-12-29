@@ -1504,6 +1504,9 @@ dialog[data-sortie]::backdrop { animation: socle-fondu 200ms var(--ease-sortie) 
 /* c'est la boîte, immobile, qui coupe ce qui glisse dedans */
 .coupe-boite { overflow: hidden; overflow: clip; isolation: isolate; }
 .coupe-page { clip-path: inset(-100vmax -16px); }
+/* les couleurs, ou le thème, se répandent en cercle (couleurs.js, casiers/vivant.js) : seule la nouvelle page s'anime, tout se touche */
+::view-transition { pointer-events: none; }
+::view-transition-old(root), ::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
 /* « Réduire les animations » : ce qui vient de changer reste éclairé une seconde, sans bouger */
 .allumee { box-shadow: inset 0 0 0 2px var(--c-primary) !important; }
 .depliee { z-index: 40; left: 0; right: 0; bottom: 0; background: var(--c-surface); }

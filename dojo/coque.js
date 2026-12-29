@@ -249,7 +249,7 @@
   }
   function bandeauDemo() {
     if (D.mode === 'live' && D.horsLigne)
-      return `<div class="bandeau bandeau--attention dj-demo">${P('horsligne')}<span class="bandeau__textes"><span class="bandeau__titre">Hors ligne</span><span class="bandeau__detail">Voici tes dernières données. Tes changements partiront au retour du réseau.</span></span></div>`;
+      return `<div class="bandeau bandeau--attention dj-demo" data-reseau>${P('horsligne')}<span class="bandeau__textes"><span class="bandeau__titre">Hors ligne</span><span class="bandeau__detail">Voici tes dernières données. Tes changements partiront au retour du réseau.</span></span></div>`;
     if (D.mode !== 'demo') return '';
     const servi = /^https?:$/.test(location.protocol);
     return `<div class="bandeau dj-demo">${P('info')}<span class="bandeau__textes"><span class="bandeau__titre">Club de démonstration</span><span class="bandeau__detail">Tu n’es pas connecté sur cet appareil.</span></span>${servi ? `<a class="bouton bouton--surface bouton--petit" href="${esc(D.adresseConnexion())}">Se connecter</a>` : ''}</div>`;

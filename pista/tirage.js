@@ -286,11 +286,14 @@
     D.T.poules
       .map(p => {
         const st = E.pouleStandings(D.T, D.R, p.id),
-          ms = D.T.matches.filter(m => m.phase === 'P' && m.poule === p.id).sort((a, b) => a.num - b.num);
+          ms = D.T.matches.filter(m => m.phase === 'P' && m.poule === p.id).sort((a, b) => a.num - b.num),
+          // la ligne verte : ceux du dessus vont au tableau final ; ils la passent quand la poule est finie
+          n = D.T.tournament.formula === 'poules_tf' && p.id !== 'NQ' ? +D.T.tournament.pouleQualif || 2 : 0,
+          finie = ms.length > 0 && ms.every(m => M.etat(m) === 'done');
         return `<section class="pi-poule"><h2 class="pi-section">${esc(E.pouleLabel(p))}</h2><div class="pi-table"><table><thead><tr><th>Place</th><th>Paire</th><th>Joués</th><th>Gagnés</th><th>Points</th><th>Sets</th><th>Jeux</th></tr></thead><tbody>${st.rows
           .map(
             x =>
-              `<tr><td>${x.rank}</td><td>${esc(M.nomPaire(x.pair))}</td><td>${x.played}</td><td>${x.won}</td><td><b>${x.pts}</b></td><td>${x.sw - x.sl > 0 ? '+' : ''}${x.sw - x.sl}</td><td>${x.gw - x.gl > 0 ? '+' : ''}${x.gw - x.gl}</td></tr>`
+              `<tr${n && x.rank === n ? ' data-ligne-verte' : ''}${finie && x.rank <= n ? ` data-passe="${esc(x.pair)}"` : ''}><td>${x.rank}</td><td>${esc(M.nomPaire(x.pair))}</td><td>${x.played}</td><td>${x.won}</td><td><b>${x.pts}</b></td><td>${x.sw - x.sl > 0 ? '+' : ''}${x.sw - x.sl}</td><td>${x.gw - x.gl > 0 ? '+' : ''}${x.gw - x.gl}</td></tr>`
           )
           .join('')}</tbody></table></div><div class="pi-creneau">${ms.map(boite).join('')}</div></section>`;
       })

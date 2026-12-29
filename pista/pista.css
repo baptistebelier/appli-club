@@ -454,7 +454,7 @@ button.pi-terrain:focus-visible {
   outline: 2px solid var(--c-primary);
   outline-offset: 2px;
 }
-.pi-match[draggable='true'] {
+.pi-match[data-prenable] {
   cursor: grab;
 }
 .pi-match__tete {
@@ -497,52 +497,6 @@ button.pi-terrain:focus-visible {
 }
 .pi-match--alerte .picto {
   color: var(--c-warning);
-}
-.pi-match--glisse {
-  opacity: 0.4;
-}
-
-/* ---------- programme : la grille terrains × heures (ordinateur, iPad) ---------- */
-.pi-grille {
-  display: grid;
-  gap: var(--space-1);
-  padding: var(--space-2);
-  border-radius: var(--radius-card);
-  background: var(--c-surface);
-  box-shadow: var(--elevation-1);
-  overflow-x: auto;
-}
-.pi-grille__ligne {
-  display: grid;
-  grid-template-columns: 3.5rem repeat(var(--nb), minmax(8.5rem, 1fr));
-  gap: var(--space-1);
-  align-items: stretch;
-}
-.pi-grille__tete span {
-  padding: var(--space-1) var(--space-2);
-  font: var(--t-petit-fort);
-  color: var(--c-text-secondary);
-  text-align: center;
-}
-.pi-grille__heure {
-  padding-top: var(--space-2);
-  font: var(--t-petit-fort);
-  font-variant-numeric: tabular-nums;
-}
-.pi-grille__case {
-  min-height: 4.25rem;
-  border-radius: var(--radius-control);
-  background: var(--c-sunken);
-}
-.pi-grille__case:has(.pi-match) {
-  background: none;
-}
-.pi-grille__case--vise {
-  outline: 2px dashed var(--c-primary);
-  outline-offset: -2px;
-}
-.pi-grille__case .pi-match {
-  height: 100%;
 }
 
 /* ---------- pointage ---------- */

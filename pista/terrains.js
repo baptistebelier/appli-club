@@ -11,12 +11,28 @@
     esc = PI.esc;
 
   /* ---------- la carte d'un terrain ---------- */
-  const lignesScore = (m, sc) => {
+  /* le côté qui joue une balle de match */
+  const balleDe = m => {
+    if (!(m.points || []).length) return '';
+    try {
+      const f = E.pointFlags(E.formatOf(D.T, m), m.points, m.firstServer);
+      return ['A', 'B'].find(s => f[s] === 'BALLE DE MATCH') || '';
+    } catch (e) {
+      return '';
+    }
+  };
+  /* un match prêt attend son terrain : minutes passées depuis que le terrain est libre, au-delà du temps de s'installer */
+  const INSTALLER = 5;
+  const retardDe = x => {
+    const fini = D.T.matches.filter(m => m.court === x.c.id && m.endedAt).map(m => m.endedAt);
+    return fini.length ? Math.max(0, PI.minutes(Date.now() - Math.max(...fini)) - INSTALLER) : 0;
+  };
+  const lignesScore = (m, sc, balle) => {
     const g = sc && sc.gagnant;
     return ['A', 'B']
       .map(
         s =>
-          `<div class="pi-equipe${g === s ? ' pi-equipe--gagne' : ''}"><span class="pi-equipe__nom">${esc(M.cote(m, s))}</span>${
+          `<div class="pi-equipe${g === s ? ' pi-equipe--gagne' : ''}"${balle === s ? ' data-balle' : ''}><span class="pi-equipe__nom">${esc(M.cote(m, s))}${balle === s ? '<span class="lecteur">, balle de match</span>' : ''}</span>${
             sc
               ? `<span class="pi-equipe__jeux">${sc.sets.map(x => `<span${x.enCours ? ' class="pi-jeu-en-cours"' : ''}>${x[s]}</span>`).join('')}</span>`
               : ''
@@ -29,11 +45,12 @@
     if (x.live) {
       const m = x.live,
         min = m.startedAt ? PI.minutes(Date.now() - m.startedAt) : 0;
-      return `<button class="pi-terrain pi-terrain--direct" type="button" data-court="${esc(x.c.id)}" data-ligne="t:${esc(x.c.id)}" data-match="${esc(m.id)}" data-direct data-a="saisir" data-id="${esc(m.id)}" aria-label="Saisir le score du match ${m.num} sur ${esc(x.c.name)}">${sig}<span class="pi-terrain__corps"><span class="pi-terrain__etat pi-rouge">Match ${m.num} · ${min} min</span>${lignesScore(m, M.score(m))}</span></button>`;
+      return `<button class="pi-terrain pi-terrain--direct" type="button" data-court="${esc(x.c.id)}" data-ligne="t:${esc(x.c.id)}" data-match="${esc(m.id)}" data-direct data-a="saisir" data-id="${esc(m.id)}" aria-label="Saisir le score du match ${m.num} sur ${esc(x.c.name)}">${sig}<span class="pi-terrain__corps"><span class="pi-terrain__etat pi-rouge">Match ${m.num} · ${min} min</span>${lignesScore(m, M.score(m), balleDe(m))}</span></button>`;
     }
     if (x.pret) {
-      const m = x.suivant;
-      return `<div class="pi-terrain" data-court="${esc(x.c.id)}" data-ligne="t:${esc(x.c.id)}" data-match="${esc(m.id)}">${sig}<span class="pi-terrain__corps"><span class="pi-terrain__etat">Match ${m.num} · à suivre</span>${lignesScore(m, null)}<button class="bouton bouton--principal bouton--plein pi-lancer" type="button" data-a="lancer" data-id="${esc(m.id)}">${P('jouer')}<span class="bouton__nom">Lancer le match</span></button></span></div>`;
+      const m = x.suivant,
+        retard = retardDe(x);
+      return `<div class="pi-terrain"${retard ? ` data-retard="${retard < 10 ? 1 : 2}"` : ''} data-court="${esc(x.c.id)}" data-ligne="t:${esc(x.c.id)}" data-match="${esc(m.id)}">${sig}<span class="pi-terrain__corps"><span class="pi-terrain__etat">Match ${m.num} · ${retard ? `${retard} min de retard` : 'à suivre'}</span>${lignesScore(m, null)}<button class="bouton bouton--principal bouton--plein pi-lancer" type="button" data-a="lancer" data-id="${esc(m.id)}">${P('jouer')}<span class="bouton__nom">Lancer le match</span></button></span></div>`;
     }
     return `<div class="pi-terrain pi-terrain--libre" data-court="${esc(x.c.id)}" data-ligne="t:${esc(x.c.id)}">${sig}<span class="pi-terrain__corps"><span class="pi-terrain__etat">Libre</span><span class="t-corps">${
       x.suivant ? `Match ${x.suivant.num} prévu à ${esc(PI.heure(x.heure))}` : 'Plus de match prévu'

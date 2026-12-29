@@ -1,8 +1,7 @@
 /* Nouvelle /Pista — pista/programme.js : la programmation (maquettes Figma 21:609, 40:3730, 40:3870, 40:3965,
    40:4020, 40:4082 au téléphone ; grille de 23:1400 sur ordinateur et iPad).
    Téléphone : toucher un match = ses actions (lancer, score, changer de terrain, avancer / reculer, échanger).
-   Ordinateur et iPad : la grille terrains × heures, glisser un match sur une case (schedule/move) ou sur un autre
-   match (schedule/swap). Les horaires viennent du moteur (Engine.timeline). */
+   Ordinateur et iPad : la grille à l'échelle des heures, où l'on glisse les matchs (pista/grille.js). */
 (function () {
   const PI = window.PI,
     D = PI.D,
@@ -13,12 +12,16 @@
   const S = (PI.S.programme = { vue: 'heure' });
 
   /* ---------- la carte d'un match ---------- */
-  PI.carteMatch = (m, avecTerrain) => {
+  /* dans la grille : { h, style, taille } — l'heure de début, sa place, et ce qui tient dans sa hauteur */
+  PI.carteMatch = (m, avecTerrain, grille) => {
     const et = M.etat(m),
       rep = M.repos(m),
       genre = et === 'done' ? 'fait' : et === 'live' ? 'direct' : rep ? 'alerte' : '';
     const signe = et === 'done' ? P('cocher') : et === 'live' ? P('jouer') : rep ? P('attention') : '';
-    return `<button class="pi-match${genre ? ' pi-match--' + genre : ''}" type="button" data-a="ouvrirMatch" data-id="${esc(m.id)}" draggable="${et !== 'done' && et !== 'live'}" data-glisser="${esc(m.id)}"><span class="pi-match__tete"><b>M${m.num}${avecTerrain && m.court ? ' · ' + esc(M.sigleTerrain(m.court)) : ''}</b>${signe}</span><span class="pi-match__qui">${esc(M.cote(m, 'A'))}</span><span class="pi-match__qui pi-match__qui--b">${esc(M.cote(m, 'B'))}</span></button>`;
+    const quand = !grille
+      ? ''
+      : `<span class="pi-match__h">${et === 'done' ? 'Joué' : et === 'live' ? 'En cours' : rep ? P('attention') + esc(grille.h) : esc(grille.h)}</span>`;
+    return `<button class="pi-match${genre ? ' pi-match--' + genre : ''}" type="button" data-a="ouvrirMatch" data-id="${esc(m.id)}"${et !== 'done' && et !== 'live' && PI.large() ? ' data-prenable' : ''} data-glisser="${esc(m.id)}"${grille ? ` style="${grille.style}" data-taille="${grille.taille}"` : ''}><span class="pi-match__tete"><b>M${m.num}${avecTerrain && m.court ? ' · ' + esc(M.sigleTerrain(m.court)) : ''}</b>${grille ? quand : signe}</span><span class="pi-match__qui">${esc(M.cote(m, 'A'))}</span><span class="pi-match__qui pi-match__qui--b">${esc(M.cote(m, 'B'))}</span></button>`;
   };
 
   /* ---------- téléphone ---------- */
@@ -217,89 +220,4 @@
       b = M.match(d.avec);
     D.agir('schedule/swap', { a: a.id, b: b.id }).then(deplace(a, `Échangé avec le match ${b.num}`));
   };
-
-  /* ---------- ordinateur et iPad : la grille à glisser ---------- */
-  PI.grilleProgramme = () => {
-    const l = M.programme(),
-      cs = D.T.courts;
-    if (!l.length && !M.nonProgrammes().length)
-      return PI.etat('agenda', 'Rien à programmer', 'Les matchs apparaissent ici après le tirage.');
-    const reste = M.nonProgrammes();
-    return `<div class="pi-grille" style="--nb:${cs.length}" role="grid" aria-label="Programmation">
-      <div class="pi-grille__ligne pi-grille__tete" role="row"><span></span>${cs.map(c => `<span role="columnheader">${esc(c.name)}</span>`).join('')}</div>
-      ${l
-        .map(
-          x =>
-            `<div class="pi-grille__ligne" role="row"><span class="pi-grille__heure">${esc(PI.heure(x.h))}</span>${cs
-              .map(c => {
-                const m = x.ms.find(y => y.court === c.id);
-                return `<div class="pi-grille__case" role="gridcell" data-poser="${esc(c.id)}" data-rang="${x.rang}">${m ? PI.carteMatch(m) : ''}</div>`;
-              })
-              .join('')}</div>`
-        )
-        .join('')}
-    </div>${
-      reste.length
-        ? `<h2 class="pi-section">Pas encore programmés</h2><div class="pi-creneau pi-creneau--large">${reste.map(m => PI.carteMatch(m)).join('')}</div><p class="t-petit t-second">Glisse un match sur la grille, ou lance la programmation automatique.</p>`
-        : ''
-    }`;
-  };
-  let glisse = null,
-    prise = { x: 0, y: 0 }; // où la souris tient la carte
-  document.addEventListener('dragstart', ev => {
-    const c = ev.target.closest('[data-glisser]');
-    if (!c || c.getAttribute('draggable') !== 'true') return;
-    glisse = c.dataset.glisser;
-    const r0 = c.getBoundingClientRect();
-    prise = { x: ev.clientX - r0.left, y: ev.clientY - r0.top, width: r0.width, height: r0.height };
-    ev.dataTransfer.effectAllowed = 'move';
-    ev.dataTransfer.setData('text/plain', glisse);
-    c.classList.add('pi-match--glisse');
-  });
-  document.addEventListener('dragend', ev => {
-    glisse = null;
-    document
-      .querySelectorAll('.pi-match--glisse, .pi-grille__case--vise')
-      .forEach(x => x.classList.remove('pi-match--glisse', 'pi-grille__case--vise'));
-  });
-  document.addEventListener('dragover', ev => {
-    const c = glisse && ev.target.closest('[data-poser]');
-    if (!c) return;
-    ev.preventDefault();
-    document
-      .querySelectorAll('.pi-grille__case--vise')
-      .forEach(x => x !== c && x.classList.remove('pi-grille__case--vise'));
-    c.classList.add('pi-grille__case--vise');
-  });
-  document.addEventListener('drop', ev => {
-    const c = glisse && ev.target.closest('[data-poser]');
-    if (!c) return;
-    ev.preventDefault();
-    const m = M.match(glisse),
-      autre = c.querySelector('[data-glisser]');
-    glisse = null;
-    if (autre && autre.dataset.glisser === m.id) return;
-    // la carte finit son chemin depuis la souris ; l'autre match d'un échange la croise
-    const carte = id => `.pi-grille [data-glisser="${CSS.escape(id)}"]`;
-    window.Socle.transitions.deplacer([
-      {
-        sel: carte(m.id),
-        r: { left: ev.clientX - prise.x, top: ev.clientY - prise.y, width: prise.width, height: prise.height }
-      },
-      ...(autre ? [{ sel: carte(autre.dataset.glisser) }] : [])
-    ]);
-    if (autre) {
-      const b = M.match(autre.dataset.glisser);
-      return D.agir('schedule/swap', { a: m.id, b: b.id }).then(
-        () => PI.fait(`Match ${m.num} déplacé`, `Échangé avec le match ${b.num}`),
-        () => {}
-      );
-    }
-    // case vide : le match prend ce rang sur ce terrain (fin de file si le terrain a moins de matchs)
-    const court = c.dataset.poser;
-    D.agir('schedule/move', { id: m.id, court, index: +c.dataset.rang }).then(
-      () => PI.fait(`Match ${m.num} déplacé`, M.nomTerrain(court)),
-      () => {}
-    );
-  });
 })();

@@ -189,7 +189,17 @@
     if (e.clientX < BORD || e.clientX > innerWidth - BORD || !libre() || zoome()) return;
     if (t.closest(GARDENT) || (t.closest('[data-periode]') && doc.querySelector('[data-pas]'))) return;
     if (rang(A.vue()) < 0 || defileSurCote(t, page.parentElement)) return;
-    g = { id: e.pointerId, x: e.clientX, y: e.clientY, dx: 0, l: innerWidth, voisines: {}, pas: [] };
+    const ligne = t.closest('[data-balaye]'); // elle garde pour elle les sens où elle a une action (vivant.js)
+    g = {
+      id: e.pointerId,
+      x: e.clientX,
+      y: e.clientY,
+      prend: ligne ? ligne.dataset.balaye : '',
+      dx: 0,
+      l: innerWidth,
+      voisines: {},
+      pas: []
+    };
   });
 
   function voisine(sens) {
@@ -232,7 +242,7 @@
     if (!g.pris) {
       if (Math.abs(dy) > 12 && Math.abs(dy) > Math.abs(dx)) return void (g = null);
       if (Math.abs(dx) < 10 || Math.abs(dx) < 1.5 * Math.abs(dy)) return;
-      if (!libre()) return void (g = null);
+      if (!libre() || g.prend.includes(dx > 0 ? 'droite' : 'gauche')) return void (g = null);
       if (finir) finir();
       g.vue = A.vue();
       g.pris = true;

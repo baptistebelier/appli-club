@@ -197,7 +197,7 @@
                 : x.coach !== DJ.D.moi
                   ? ' dj-bloc--autre'
                   : '';
-            return `<a class="dj-bloc${genre}" draggable="false"${x.annulee || x.club ? '' : ` data-glisse="${esc(x.id)}"`} href="#/seance/${encodeURIComponent(x.id)}" style="${pos.get(x.id)}top:${y(m)};height:calc(${dur / 60} * var(--pas) - 3px)" title="${esc([x.g.name, x.h, DJ.quiVient(x)].filter(Boolean).join(' · '))}">${nomme(x.g.name)}<span>${esc(x.h)}${x.club ? ' · ' + esc(x.club.name) : ''}${x.annulee ? ' · annulée' : ''}</span>${DJ.quiVient(x) ? `<span>${esc(DJ.quiVient(x))}</span>` : ''}</a>`;
+            return `<a class="dj-bloc${genre}" draggable="false"${x.annulee || x.club ? '' : ` data-glisse="${esc(x.id)}"${toucher ? '' : ' data-etire'}`} href="#/seance/${encodeURIComponent(x.id)}" style="${pos.get(x.id)}top:${y(m)};height:calc(${dur / 60} * var(--pas) - 3px)" title="${esc([x.g.name, x.h, DJ.quiVient(x)].filter(Boolean).join(' · '))}">${nomme(x.g.name)}<span>${esc(x.h)}${x.club ? ' · ' + esc(x.club.name) : ''}${x.annulee ? ' · annulée' : ''}</span>${DJ.quiVient(x) ? `<span>${esc(DJ.quiVient(x))}</span>` : ''}</a>`;
           })
           .join('');
         const bloques = DJ.creneauxDu(d)
@@ -212,7 +212,11 @@
               `<button class="dj-bloc dj-bloc--tournoi" type="button" data-a="tournoi" data-id="${esc(b.id)}" data-dans="${esc(b.dans || '')}" style="${pos.get('t:' + b.id)}top:${y(b.du)};height:calc(${(b.au - b.du) / 60} * var(--pas) - 3px)" title="${esc(b.nom)}">${nomme(b.nom)}<span>${DJ.heure(b.du)} · /Pista${DJ.D.tous ? ' · ' + esc(DJ.D.nomDe(b.dans)) : ''}</span></button>`
           )
           .join('');
-        return `<div class="dj-semaine__col" data-rang="${d}" data-jour="${d}"${toucher && d === jour() ? ' data-ici' : ''} data-h0="${h0}" data-h1="${h1}"${DJ.congeDu(d) ? ' data-conge' : ''} style="height:${haut}">${traits.join('')}${blocsT}${bloques}${blocs}</div>`;
+        const ligneHeure =
+          d === DJ.auj() && minNow >= h0 * 60 && minNow <= h1 * 60
+            ? `<i class="dj-maintenant" style="top:${y(minNow)}" aria-hidden="true"></i>`
+            : '';
+        return `<div class="dj-semaine__col" data-rang="${d}" data-jour="${d}"${toucher && d === jour() ? ' data-ici' : ''} data-h0="${h0}" data-h1="${h1}"${DJ.congeDu(d) ? ' data-conge' : ''} style="height:${haut}">${traits.join('')}${blocsT}${bloques}${blocs}${ligneHeure}</div>`;
       })
       .join('');
     // tournois sans heure de début (tournois internes sur plusieurs semaines) : au-dessus de la grille
@@ -369,27 +373,81 @@
     const m = minutesA(col, ev.clientY - 14, 30);
     DJ.A.nouveau({ jour: col.dataset.jour, h: DJ.heure(m) });
   });
-  /* à la souris ou au stylet ; au doigt, la page défile et « Déplacer » se trouve dans la séance */
+  /* à la souris ou au stylet, la séance se prend tout de suite, et s'étire par son bord du bas ; au doigt, on la tient un
+     instant : elle se soulève (sinon la page défile). « Déplacer » se trouve aussi dans la séance. */
   document.addEventListener('pointerdown', ev => {
-    const bloc = ev.target.closest('[data-glisse]');
-    if (!bloc || ev.button || ev.pointerType === 'touch') return;
+    const bloc = ev.target.closest('.dj-bloc[data-glisse]');
+    if (!bloc || ev.button || DJ.enGlisse || !ev.isPrimary) return;
+    if (ev.pointerType === 'touch') return tenir(bloc, ev);
+    const r = bloc.getBoundingClientRect();
+    if (bloc.matches('[data-etire]') && r.bottom - ev.clientY < 10 && r.height > 26) return etirer(bloc, ev);
+    prendre(bloc, ev);
+  });
+  const TENUE = 380; // ms, le doigt posé sans bouger
+  function tenir(bloc, ev) {
+    const garder = e => DJ.enGlisse && e.cancelable && e.preventDefault(), // la séance suit le doigt, pas la page
+      menu = e => DJ.enGlisse && e.preventDefault(),
+      finir = () => {
+        clearTimeout(attente);
+        removeEventListener('pointermove', bouge);
+        removeEventListener('pointerup', fin);
+        removeEventListener('pointercancel', fin);
+      },
+      bouge = e => Math.hypot(e.clientX - ev.clientX, e.clientY - ev.clientY) > 8 && fin(),
+      fin = () => {
+        finir();
+        setTimeout(() => {
+          document.removeEventListener('touchmove', garder);
+          document.removeEventListener('contextmenu', menu);
+        });
+      };
+    document.addEventListener('touchmove', garder, { passive: false });
+    document.addEventListener('contextmenu', menu);
+    const attente = setTimeout(() => {
+      finir();
+      if (!bloc.isConnected) return fin();
+      if (navigator.vibrate) navigator.vibrate(12);
+      prendre(bloc, ev, true);
+      addEventListener('pointerup', fin, { once: true });
+      addEventListener('pointercancel', fin, { once: true });
+    }, TENUE);
+    addEventListener('pointermove', bouge);
+    addEventListener('pointerup', fin);
+    addEventListener('pointercancel', fin);
+  }
+  function prendre(bloc, ev, soulevee) {
     const x0 = ev.clientX,
       y0 = ev.clientY,
       haut0 = scrollY,
       prise = y0 - bloc.getBoundingClientRect().top;
     let cible = null,
       vise = null;
+    const semaine = bloc.closest('.dj-semaine');
+    const soulever = () => {
+      DJ.enGlisse = true;
+      bloc.classList.add('dj-bloc--glisse');
+      vise = document.createElement('span');
+      vise.className = 'dj-vise';
+      vise.style.height = bloc.offsetHeight + 'px';
+      if (!soulevee) return;
+      // les jours où la séance peut aller s'éclairent
+      const x = M.trouver(bloc.dataset.glisse);
+      semaine.setAttribute('data-souleve', '');
+      semaine.querySelectorAll('.dj-semaine__col').forEach(c => {
+        const d = c.dataset.jour;
+        c.toggleAttribute('data-prise', !!x && d !== x.d && M.seances(d, d, 'tous').some(s => s.g.id === x.g.id));
+      });
+      bloc.style.transition = 'transform 160ms cubic-bezier(0.2, 0.8, 0.2, 1)';
+      bloc.style.transform = 'scale(1.08) rotate(-2deg)';
+      setTimeout(() => (bloc.style.transition = ''), 160);
+    };
     const bouge = e => {
       if (!DJ.enGlisse) {
         if (Math.hypot(e.clientX - x0, e.clientY - y0) < 6) return;
-        DJ.enGlisse = true;
-        bloc.classList.add('dj-bloc--glisse');
-        vise = document.createElement('span');
-        vise.className = 'dj-vise';
-        vise.style.height = bloc.offsetHeight + 'px';
+        soulever();
       }
       e.preventDefault();
-      bloc.style.transform = `translate(${e.clientX - x0}px, ${e.clientY - y0 + scrollY - haut0}px)`;
+      bloc.style.transform = `translate(${e.clientX - x0}px, ${e.clientY - y0 + scrollY - haut0}px)${soulevee ? ' scale(1.08) rotate(-2deg)' : ''}`;
       const cols = [...document.querySelectorAll('.dj-semaine__col')],
         col = cols.find(c => {
           const r = c.getBoundingClientRect();
@@ -412,6 +470,7 @@
       vientDeGlisser = true;
       setTimeout(() => (vientDeGlisser = false), 50);
       if (vise) vise.remove();
+      semaine.removeAttribute('data-souleve');
       const x = M.trouver(bloc.dataset.glisse);
       // du curseur jusqu'à sa case, ou retour à sa place si rien ne change
       const r = bloc.getBoundingClientRect(),
@@ -419,7 +478,10 @@
       vers(bloc.dataset.glisse);
       if (!annule && x && cible && (cible.jour !== x.d || cible.m !== DJ.minutes(x.h))) {
         vers(idAu(x, cible.jour));
-        if (!poser(x, cible.jour, DJ.heure(cible.m))) vers(x.id);
+        if (!poser(x, cible.jour, DJ.heure(cible.m))) {
+          vers(x.id);
+          document.dispatchEvent(new CustomEvent('seance-refusee', { detail: { id: x.id } }));
+        }
       }
       DJ.dessiner();
     };
@@ -430,7 +492,8 @@
     addEventListener('pointerup', lache);
     addEventListener('pointercancel', stop);
     addEventListener('keydown', echap);
-  });
+    if (soulevee) soulever();
+  }
   const selBloc = id => `.dj-bloc[data-glisse="${CSS.escape(id)}"]`;
   /* le nom d'une séance finit par son jour */
   const idAu = (x, d) => (x.id.endsWith(x.d) ? x.id.slice(0, -10) + d : x.id);
@@ -449,6 +512,7 @@
       avant = DJ.copie(DJ.D.get(coll, x.g.id)),
       seance = x.s ? DJ.copie(x.s) : null;
     M.deplacer(x, jour2, h, x.lieu);
+    if (autre) document.dispatchEvent(new CustomEvent('seance-refusee', { detail: { id: autre.id } }));
     window.Socle.message({
       etat: autre ? 'attention' : 'reussi',
       titre: `${DJ.jourCourt(jour2)}, ${h}`,
@@ -472,6 +536,97 @@
     });
     return true;
   }
+
+  /* ---------- étirer une séance par son bord du bas (souris, stylet) ---------- */
+  function etirer(bloc, ev) {
+    const x = M.trouver(bloc.dataset.glisse);
+    if (!x || M.inscriptionsFigees(x.id)) return;
+    ev.preventDefault();
+    const col = bloc.closest('.dj-semaine__col'),
+      debut = DJ.minutes(x.h),
+      avant = window.REGLES.durMin(x.dur) || 60,
+      fin0 = +col.dataset.h1 * 60,
+      dit = bloc.querySelector('span:not(.lecteur)'),
+      texte = dit.textContent;
+    let dur = avant;
+    DJ.enGlisse = true;
+    bloc.classList.add('dj-bloc--etire');
+    const bouge = e => {
+      const heure = col.offsetHeight / (col.dataset.h1 - col.dataset.h0),
+        tire = avant + ((e.clientY - ev.clientY) / heure) * 60;
+      dur = Math.max(30, Math.min(fin0 - debut, Math.round(tire / 15) * 15));
+      bloc.style.height = `calc(${dur / 60} * var(--pas) - 3px)`;
+      dit.textContent = DJ.duree(dur);
+    };
+    const finir = garde => {
+      removeEventListener('pointermove', bouge);
+      removeEventListener('pointerup', oui);
+      removeEventListener('pointercancel', non);
+      removeEventListener('keydown', echap);
+      DJ.enGlisse = false;
+      vientDeGlisser = true;
+      setTimeout(() => (vientDeGlisser = false), 50);
+      bloc.classList.remove('dj-bloc--etire');
+      dit.textContent = texte;
+      if (garde && dur !== avant) durer(x, dur);
+      DJ.dessiner();
+    };
+    const oui = () => finir(true),
+      non = () => finir(false),
+      echap = e => e.key === 'Escape' && finir(false);
+    addEventListener('pointermove', bouge);
+    addEventListener('pointerup', oui);
+    addEventListener('pointercancel', non);
+    addEventListener('keydown', echap);
+  }
+  /* la durée de cette séance seule ; « Annuler » remet le groupe comme avant */
+  function durer(x, min) {
+    const coll = M.coll(x.g),
+      avant = DJ.copie(DJ.D.get(coll, x.g.id)),
+      dur = DJ.duree(min);
+    DJ.D.modifier(coll, x.g.id, g => {
+      if (g.once) {
+        g.dur = dur;
+        g.sub = `${x.d.split('-').reverse().join('/')} ${x.h} · ${dur}`;
+      } else g.du = Object.assign({}, g.du, { [x.d]: dur });
+    });
+    window.Socle.message({
+      etat: 'reussi',
+      titre: `${x.g.name || 'Cours'} : ${dur}`,
+      detail: DJ.plage(x.h, dur),
+      action: {
+        nom: 'Annuler',
+        faire: msg => {
+          DJ.D.modifier(coll, x.g.id, g => {
+            Object.keys(g).forEach(k => k in avant || delete g[k]);
+            Object.assign(g, avant);
+          });
+          msg.fermer();
+        }
+      }
+    });
+  }
+
+  /* ---------- à la souris, le créneau libre suit et dit son heure ---------- */
+  let libre = null;
+  const cacher = () => {
+    if (libre) libre.remove();
+    libre = null;
+  };
+  document.addEventListener('pointermove', ev => {
+    const col = ev.pointerType === 'mouse' && !ev.buttons && !DJ.enGlisse && ev.target.closest('.dj-semaine__col');
+    if (!col || ev.target.closest('.dj-bloc')) return cacher();
+    const m = minutesA(col, ev.clientY - 14, 30);
+    if (!libre || !libre.isConnected) {
+      libre = document.createElement('span');
+      libre.className = 'dj-creneau-souris';
+      libre.setAttribute('aria-hidden', 'true');
+      libre.style.height = 'calc(var(--pas) / 2)';
+    }
+    if (libre.parentElement !== col) col.append(libre);
+    libre.style.top = `calc(${(m - col.dataset.h0 * 60) / 60} * var(--pas))`;
+    libre.textContent = '+ ' + DJ.heure(m);
+  });
 
   DJ.A.planJour = d => {
     S.jour = d.id;

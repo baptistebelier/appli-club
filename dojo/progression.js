@@ -153,7 +153,7 @@
       niv = e.lvl ? nb.find((l, i) => (l.n || i + 1) === +e.lvl) : null,
       coups = COUPS[sp].filter(c => notes[c]);
     return `${B.partie('Niveau', { nom: e.lvl ? 'Changer' : 'Choisir', attrs: `data-a="changerNiveau" data-id="${esc(k)}"` })}
-      ${e.lvl ? `<p class="t-corps-fort">${esc(nomNiveau(sp, e.lvl).replace(' · ', ', '))}</p>` : B.dit('Pas encore évalué.')}
+      ${e.lvl ? `<p class="t-corps-fort" data-niveau="${+e.lvl}">${esc(nomNiveau(sp, e.lvl).replace(' · ', ', '))}</p>` : B.dit('Pas encore évalué.')}
       ${niv && (niv.att || []).length ? B.dit(`À travailler : ${niv.att.join(', ')}`) : ''}
       ${
         court && !e.lvl && !coups.length

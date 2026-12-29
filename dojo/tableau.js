@@ -113,6 +113,125 @@
       30
     );
   });
+  /* ---------- déplacer une fiche : à la souris tout de suite, au doigt en la tenant un instant ----------
+     La même chose se fait dans la fiche, champ « Colonne ». */
+  let vientDePorter = 0;
+  document.addEventListener(
+    'click',
+    ev => {
+      if (performance.now() - vientDePorter > 80) return;
+      vientDePorter = 0;
+      ev.preventDefault();
+      ev.stopImmediatePropagation();
+    },
+    true
+  );
+  document.addEventListener('pointerdown', ev => {
+    const f = ev.target.closest('.dj-fiche-tache');
+    if (!f || ev.button || !ev.isPrimary || DJ.enGlisse) return;
+    const doigt = ev.pointerType === 'touch',
+      seuil = doigt ? 8 : 6;
+    let porte = null,
+      attente = 0;
+    const loin = e => Math.hypot(e.clientX - ev.clientX, e.clientY - ev.clientY) > seuil;
+    const garder = e => porte && e.cancelable && e.preventDefault(),
+      menu = e => porte && e.preventDefault();
+    const lever = () => {
+      if (!f.isConnected) return fin(false);
+      const r = f.getBoundingClientRect(),
+        zone = f.closest('.dj-tableau');
+      porte = { r, x: zone.scrollLeft, y: scrollY, zone, col: f.closest('.dj-colonne'), rang: 0 };
+      porte.rang = autres(porte.col).filter(x => x.getBoundingClientRect().top < r.top).length;
+      porte.depart = { col: porte.col, rang: porte.rang };
+      DJ.enGlisse = true;
+      if (doigt && navigator.vibrate) navigator.vibrate(12);
+      f.classList.add('dj-fiche-tache--porte');
+      suivre(ev);
+    };
+    const autres = col => [...col.querySelectorAll('.dj-fiche-tache')].filter(x => x !== f);
+    /* les autres fiches s'écartent : celles du dessous descendent dans la colonne visée, remontent dans celle qu'on quitte */
+    const ecarter = () => {
+      const h = porte.r.height + 8;
+      porte.zone.querySelectorAll('.dj-colonne').forEach(col => {
+        col.toggleAttribute('data-vise', col === porte.col);
+        autres(col).forEach((x, i) => {
+          const y =
+            (col === porte.col && i >= porte.rang ? h : 0) -
+            (col === porte.depart.col && i >= porte.depart.rang ? h : 0);
+          x.style.transition = 'transform 180ms cubic-bezier(0.2, 0.8, 0.2, 1)';
+          x.style.transform = y ? `translateY(${y}px)` : '';
+        });
+      });
+    };
+    const suivre = e => {
+      const dx = e.clientX - ev.clientX + porte.zone.scrollLeft - porte.x,
+        dy = e.clientY - ev.clientY + scrollY - porte.y;
+      f.style.transform = `translate(${dx}px, ${dy}px) rotate(3deg)`;
+      const col = [...porte.zone.querySelectorAll('.dj-colonne')].find(c => {
+        const r = c.getBoundingClientRect();
+        return e.clientX >= r.left && e.clientX < r.right;
+      });
+      if (col) porte.col = col;
+      const milieu = porte.r.top + dy - (scrollY - porte.y) + porte.r.height / 2;
+      // la place des autres sans leur écart : leur milieu d'origine
+      porte.rang = autres(porte.col).filter(x => {
+        const r = x.getBoundingClientRect(),
+          t = new DOMMatrixReadOnly(getComputedStyle(x).transform).m42;
+        return r.top - t + r.height / 2 < milieu;
+      }).length;
+      ecarter();
+    };
+    const bouge = e => {
+      if (porte) return suivre(e);
+      if (!loin(e)) return;
+      if (doigt) fin(false);
+      else lever();
+    };
+    const fin = garde => {
+      clearTimeout(attente);
+      removeEventListener('pointermove', bouge);
+      removeEventListener('pointerup', oui);
+      removeEventListener('pointercancel', non);
+      removeEventListener('keydown', echap);
+      setTimeout(() => {
+        document.removeEventListener('touchmove', garder);
+        document.removeEventListener('contextmenu', menu);
+      });
+      if (!porte) return;
+      const p = porte;
+      porte = null;
+      DJ.enGlisse = false;
+      vientDePorter = performance.now();
+      const r = f.getBoundingClientRect(),
+        col = p.col.querySelector('[data-form="ajoutFiche"]').dataset.col;
+      window.Socle.transitions.deplacer([{ sel: `.dj-fiche-tache[data-id="${CSS.escape(f.dataset.id)}"]`, r }]);
+      if (garde && (p.col !== p.depart.col || p.rang !== p.depart.rang)) placer(f.dataset.id, col, p.rang);
+      DJ.dessiner();
+    };
+    const oui = () => fin(true),
+      non = () => fin(false),
+      echap = e => e.key === 'Escape' && fin(false);
+    if (doigt) {
+      document.addEventListener('touchmove', garder, { passive: false });
+      document.addEventListener('contextmenu', menu);
+      attente = setTimeout(lever, 380);
+    }
+    addEventListener('pointermove', bouge);
+    addEventListener('pointerup', oui);
+    addEventListener('pointercancel', non);
+    addEventListener('keydown', echap);
+  });
+  /* la fiche prend ce rang dans la colonne : entre ses deux voisines, sans réécrire les autres */
+  function placer(id, col, rang) {
+    fixer();
+    const l = fiches(col).filter(x => x.id !== id),
+      a = l[rang - 1],
+      b = l[rang];
+    D.modifier('tache', id, c => {
+      c.col = col;
+      c.ord = a && b ? ((a.ord || 0) + (b.ord || 0)) / 2 : a ? (a.ord || 0) + 1 : b ? (b.ord || 0) - 1 : 1;
+    });
+  }
   DJ.A.ficheTache = d => {
     const c = D.get('tache', d.id);
     if (!c) return;

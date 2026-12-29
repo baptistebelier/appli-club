@@ -1,0 +1,49 @@
+/* Socle /RAM — socle/vivant.css : ce dont les animations de /Dojo et /Pista ont besoin (vivant.js). */
+
+/* un moment à fêter */
+.fx-fete { inset: 0; display: grid; place-content: center; justify-items: center; gap: var(--space-1); padding: var(--space-6); text-align: center; background: color-mix(in srgb, var(--c-background) 93%, transparent); }
+.fx-fete img { width: min(12rem, 48vw); height: auto; }
+.fx-fete b { font: var(--t-ecran); text-transform: uppercase; }
+.fx-fete span { font: var(--t-corps); color: var(--c-text-secondary); }
+.fx-tampon { padding: 0.25rem 0.875rem; border: 3px solid currentColor; border-radius: var(--radius-inner); background: var(--c-surface); color: var(--c-success); font: var(--t-section); text-transform: uppercase; white-space: nowrap; }
+
+/* une ligne balayée au doigt : son action se découvre au bord */
+[data-balaye] { position: relative; touch-action: pan-y; }
+[data-balaye="glisse"] { overflow: hidden; user-select: none; -webkit-user-select: none; }
+.balaye { position: absolute; z-index: 1; top: 0; bottom: 0; display: flex; align-items: center; gap: var(--space-2); overflow: hidden; padding: 0; border-radius: var(--radius-inner); background: var(--c-info); color: var(--c-surface); font: var(--t-petit-fort); white-space: nowrap; opacity: 0.75; pointer-events: none; }
+.balaye[data-cote="droite"] { left: 0; }
+.balaye[data-cote="gauche"] { right: 0; flex-direction: row-reverse; }
+.balaye > .picto { flex: none; width: 1.25rem; height: 1.25rem; margin-inline: var(--space-3, 0.75rem) 0; color: inherit; }
+.balaye[data-cote="gauche"] > .picto { margin-inline: 0 0.75rem; }
+.balaye[data-pret] { opacity: 1; }
+.balaye[data-sorte="reussi"] { background: var(--c-success); }
+.balaye[data-sorte="danger"] { background: var(--c-error); }
+
+/* 57. la balle qui descend avec le doigt */
+@media (max-width: 767px) { html:has(.dj, .pi) { overscroll-behavior-y: none; } }
+.balle-tiree { position: fixed; z-index: 12; left: 50%; top: calc(var(--safe-haut, 0px) + 0.75rem); width: 2rem; height: 2rem; transform: translate(-50%, -3rem); pointer-events: none; }
+.balle-tiree > i { display: block; width: 100%; height: 100%; border-radius: 50%; corner-shape: round; background: radial-gradient(circle at -12% 50%, transparent 46%, var(--c-surface) 47% 53%, transparent 54%), radial-gradient(circle at 112% 50%, transparent 46%, var(--c-surface) 47% 53%, transparent 54%), var(--c-primary); box-shadow: 0 0 0 2px var(--c-structure); }
+.balle-tiree:not([data-pret]) { opacity: 0.7; }
+
+/* 58. l'anneau du temps qui reste */
+.message__action { position: relative; }
+.anneau { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+.anneau rect { x: 1.5px; y: 1.5px; width: calc(100% - 3px); height: calc(100% - 3px); rx: 10px; fill: none; stroke: var(--c-structure-accent); stroke-width: 3; }
+
+/* 61. l'en-tête se resserre : la hauteur perdue passe dans la marge, rien ne saute dessous */
+@media (max-width: 767px) and (min-height: 480px) {
+  :is(.dj-entete, .pi-entete) .entete__titre { transition: transform var(--duree-entree) var(--ease-vif); transform-origin: 0 50%; }
+  :is(.dj-entete, .pi-entete)[data-serre] .entete__titre { transform: scale(0.72); }
+  :is(.dj-entete, .pi-entete)[data-serre] { min-height: 3.5rem; padding-bottom: 0; margin-bottom: 0.5rem; }
+}
+
+/* 63. le trait de feutre */
+.feutre { color: inherit; background: linear-gradient(color-mix(in srgb, var(--c-primary) 42%, transparent) 0 0) 0 0 / 100% 100% no-repeat; border-radius: 3px; }
+
+/* 64. le réseau est revenu */
+.fx-retour { display: flex; align-items: center; justify-content: center; gap: var(--space-2); min-height: 3rem; border-radius: var(--radius-control); background: var(--c-success); color: var(--c-surface); font: var(--t-corps-fort); }
+
+@media (prefers-reduced-motion: reduce) {
+  :is(.dj-entete, .pi-entete), :is(.dj-entete, .pi-entete) .entete__titre { transition: none; }
+}
+@media print { .balle-tiree, .balaye { display: none; } }
